@@ -1,7 +1,9 @@
 import type { Usuario } from '../../shared/dominio/usuario'
 import type { CasosDeUsoClientes } from '../aplicacao/clientes'
 import type { CasosDeUsoCobrancas } from '../aplicacao/cobrancas'
+import type { CasosDeUsoContas } from '../aplicacao/contas'
 import type { CasosDeUsoContratos } from '../aplicacao/contratos'
+import type { CasosDeUsoDespesasFixas } from '../aplicacao/despesas-fixas'
 import type { CasosDeUsoImpressoras } from '../aplicacao/impressoras'
 import type { CasosDeUsoLeituras } from '../aplicacao/leituras'
 import type { CasosDeUsoPainel } from '../aplicacao/painel'
@@ -14,6 +16,8 @@ export type Dependencias = {
   contratos: CasosDeUsoContratos
   leituras: CasosDeUsoLeituras
   cobrancas: CasosDeUsoCobrancas
+  contas: CasosDeUsoContas
+  despesasFixas: CasosDeUsoDespesasFixas
   painel: CasosDeUsoPainel
   autenticar: (requisicao: Request) => Promise<string>
 }

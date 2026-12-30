@@ -5,10 +5,9 @@ import {
   vencimentoDe,
   type Cobranca,
   type CobrancaDetalhada,
-  type Pagamento,
   type ResumoCobranca,
-  type SituacaoCobranca,
 } from '../../shared/dominio/cobranca'
+import { type Pagamento, type Situacao } from '../../shared/dominio/pagamento'
 import { competenciaDe } from '../../shared/dominio/data'
 import type { Usuario } from '../../shared/dominio/usuario'
 import { ErroAplicacao } from './erros'
@@ -25,7 +24,7 @@ export class CasosDeUsoCobrancas {
 
   async listar(
     ator: Usuario,
-    filtro: { busca?: string; competencia?: string; situacao?: SituacaoCobranca; pagina: number },
+    filtro: { busca?: string; competencia?: string; situacao?: Situacao; pagina: number },
   ): Promise<Pagina<ResumoCobranca>> {
     exigirPermissao(ator, 'cobrancas')
     const { pagina, busca, competencia, situacao } = filtro

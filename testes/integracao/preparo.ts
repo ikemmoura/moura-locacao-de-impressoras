@@ -25,6 +25,8 @@ beforeAll(async () => {
 afterAll(() => proxy?.dispose())
 beforeEach(async () => {
   for (const t of [
+    'contas',
+    'despesas_fixas',
     'cobrancas',
     'leituras',
     'contrato_impressoras',

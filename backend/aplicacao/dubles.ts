@@ -2,6 +2,7 @@ import type { Cobranca, CobrancaDetalhada, ContratoACobrar } from '../../shared/
 import type { Cliente } from '../../shared/dominio/cliente'
 import type { ContratoDetalhado, Instalacao } from '../../shared/dominio/contrato'
 import type { Impressora, StatusImpressora } from '../../shared/dominio/impressora'
+import type { Conta, DespesaFixa, ResumoConta } from '../../shared/dominio/despesa'
 import type { Leitura } from '../../shared/dominio/leitura'
 import type { Papel, Usuario } from '../../shared/dominio/usuario'
 import type {
@@ -9,7 +10,9 @@ import type {
   RegistroAuditoria,
   RepositorioClientes,
   RepositorioCobrancas,
+  RepositorioContas,
   RepositorioContratos,
+  RepositorioDespesasFixas,
   RepositorioImpressoras,
   RepositorioLeituras,
   RepositorioUsuarios,
@@ -136,6 +139,45 @@ export class CobrancasEmMemoria implements RepositorioCobrancas {
     this.itens = this.itens.map((c) => (c.id === cobranca.id ? { ...c, ...cobranca } : c))
     this.auditorias.push(auditoria)
   }
+}
+
+/** As duas partes de despesas usam as mesmas contas, como no banco. */
+export class ContasEmMemoria implements RepositorioContas {
+  itens: Conta[] = []
+  auditorias: RegistroAuditoria[] = []
+  filtros: unknown[] = []
+  listar = async (filtro: unknown) => {
+    this.filtros.push(filtro)
+    return { itens: this.itens.map(semPrevisao), total: this.itens.length }
+  }
+  abertasAte = async (data: string) =>
+    this.itens.filter((c) => c.status === 'aberta' && c.vencimento <= data).map(semPrevisao)
+  buscar = async (id: string) => this.itens.find((c) => c.id === id)
+  totais = async () => ({ aPagarCentavos: 4, atrasadoCentavos: 5, pagoCentavos: 6 })
+  inserir = async (conta: Conta, auditoria: RegistroAuditoria) => this.gravar([conta], auditoria)
+  alterar = async (conta: Conta, auditoria: RegistroAuditoria) => this.gravar([conta], auditoria)
+  gravar(contas: Conta[], auditoria: RegistroAuditoria) {
+    const ids = contas.map((c) => c.id)
+    this.itens = [...this.itens.filter((c) => !ids.includes(c.id)), ...contas]
+    this.auditorias.push(auditoria)
+  }
+}
+const semPrevisao = (conta: Conta): ResumoConta => ({ ...conta, prevista: false })
+
+export class DespesasFixasEmMemoria implements RepositorioDespesasFixas {
+  itens: DespesaFixa[] = []
+  constructor(private readonly contas: ContasEmMemoria) {}
+  listar = async () => this.itens
+  buscar = async (id: string) => this.itens.find((d) => d.id === id)
+  contasLancadas = async (id: string, desde: string) =>
+    this.contas.itens.filter((c) => c.despesaFixaId === id && c.competencia! >= desde)
+  lancadasDesde = async (desde: string) =>
+    this.contas.itens.filter((c) => c.competencia && c.competencia >= desde)
+  gravar = async (despesa: DespesaFixa, contas: Conta[], auditoria: RegistroAuditoria) => {
+    this.itens = [...this.itens.filter((d) => d.id !== despesa.id), despesa]
+    this.contas.gravar(contas, auditoria)
+  }
+  lancar = async (contas: Conta[], auditoria: RegistroAuditoria) => this.contas.gravar(contas, auditoria)
 }
 
 export function idsEmSequencia(): GeradorDeId {

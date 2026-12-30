@@ -1,6 +1,6 @@
 # Moura · Locação de impressoras
 
-Sistema interno de gestão da Moura. Pronto até a fase 2: login, clientes, impressoras, contratos (valor fixo ou por páginas com franquia), leituras, cobranças, importação de planilhas, usuários e painel.
+Sistema interno de gestão da Moura. Pronto até a fase 3: login, clientes, impressoras, contratos (valor fixo ou por páginas com franquia), leituras, cobranças, despesas fixas e avulsas com avisos de vencimento, importação de planilhas, usuários e painel.
 
 - [Arquitetura, com diagramas](docs/arquitetura.md)
 - [Identidade visual](docs/identidade-visual.md)
@@ -40,3 +40,18 @@ Abra http://localhost:5173. No computador o login é simulado pelo e-mail em `.d
 3. No painel da Cloudflare, em Zero Trust > Access, crie uma aplicação para o endereço do sistema e libere os e-mails da equipe.
 4. Preencha `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` e `ADMIN_EMAIL` em `wrangler.jsonc`. Sem os dois primeiros, a API recusa todos os acessos.
 5. Publique com `npm run deploy`. O primeiro acesso com o `ADMIN_EMAIL` cria o administrador; os demais usuários são cadastrados na tela Usuários.
+
+## Avisos por e-mail
+
+Os avisos na tela funcionam sem configurar nada. Para receber também por e-mail, com um domínio que use o DNS da Cloudflare:
+
+1. No painel da Cloudflare, abra Email Service e ative o envio (Email Sending) para o seu domínio.
+2. No plano gratuito, cadastre em Destination addresses o e-mail de cada administrador e do financeiro. Cada pessoa confirma pelo link que recebe.
+3. Em `wrangler.jsonc`, tire o comentário da linha `send_email` e preencha `EMAIL_REMETENTE` com um endereço do domínio.
+4. Publique com `npm run deploy`.
+
+A rotina roda todo dia às 7h de Brasília. Para testar no computador, com `npm run dev` ligado:
+
+```bash
+curl http://localhost:8787/cdn-cgi/handler/scheduled
+```

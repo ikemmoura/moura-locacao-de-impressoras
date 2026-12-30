@@ -5,17 +5,25 @@ import type {
   CobrancaDetalhada,
   ContratoACobrar,
   ResumoCobranca,
-  SituacaoCobranca,
   TotaisCobranca,
 } from '../../shared/dominio/cobranca'
+import { SITUACOES, type Situacao } from '../../shared/dominio/pagamento'
 import type { Contrato, ContratoDetalhado, Instalacao, ResumoContrato } from '../../shared/dominio/contrato'
+import type {
+  CategoriaDespesa,
+  Conta,
+  DespesaFixa,
+  ResumoConta,
+  TotaisContas,
+} from '../../shared/dominio/despesa'
 import type { Leitura, LeituraDoMes } from '../../shared/dominio/leitura'
 import type { Usuario } from '../../shared/dominio/usuario'
 
 // Interfaces que a aplicação exige do mundo externo. A camada de infra as implementa.
 
 export type RegistroAuditoria = {
-  usuarioId: string
+  /** null: feito pela rotina diária. */
+  usuarioId: string | null
   acao:
     | 'criar'
     | 'alterar'
@@ -25,9 +33,11 @@ export type RegistroAuditoria = {
     | 'reajustar'
     | 'encerrar'
     | 'receber'
+    | 'pagar'
     | 'reabrir'
     | 'cancelar'
-  entidade: 'cliente' | 'impressora' | 'usuario' | 'contrato' | 'leitura' | 'cobranca'
+  entidade:
+    'cliente' | 'impressora' | 'usuario' | 'contrato' | 'leitura' | 'cobranca' | 'despesa-fixa' | 'conta'
   entidadeId: string | null
   dados: unknown
 }
@@ -89,7 +99,7 @@ export interface RepositorioLeituras {
   gravar(leitura: Leitura, auditoria: RegistroAuditoria): Promise<void>
 }
 
-export type FiltroCobrancas = { competencia?: string; situacao?: SituacaoCobranca; hoje: string }
+export type FiltroCobrancas = { competencia?: string; situacao?: Situacao; hoje: string }
 
 export interface RepositorioCobrancas {
   listar(filtro: Recorte & FiltroCobrancas): Promise<Listagem<ResumoCobranca>>
@@ -100,6 +110,39 @@ export interface RepositorioCobrancas {
   totais(hoje: string): Promise<TotaisCobranca>
   inserir(cobrancas: Cobranca[], auditoria: RegistroAuditoria): Promise<void>
   alterar(cobranca: Cobranca, auditoria: RegistroAuditoria): Promise<void>
+}
+
+export interface RepositorioDespesasFixas {
+  listar(): Promise<DespesaFixa[]>
+  buscar(id: string): Promise<DespesaFixa | undefined>
+  /** Contas de uma despesa a partir da competência. */
+  contasLancadas(despesaId: string, desde: string): Promise<Conta[]>
+  /** O que já foi lançado, de todas as despesas, a partir da competência. */
+  lancadasDesde(competencia: string): Promise<Pick<Conta, 'despesaFixaId' | 'competencia'>[]>
+  /** Cria ou altera a despesa junto com as contas dela. */
+  gravar(despesa: DespesaFixa, contas: Conta[], auditoria: RegistroAuditoria): Promise<void>
+  lancar(contas: Conta[], auditoria: RegistroAuditoria): Promise<void>
+}
+
+/** "pendentes" junta as contas a pagar e as atrasadas. */
+export const FILTROS_SITUACAO_CONTA = ['pendentes', ...SITUACOES, 'todas'] as const
+export type FiltroSituacaoConta = (typeof FILTROS_SITUACAO_CONTA)[number]
+export type FiltroContas = { situacao: FiltroSituacaoConta; categoria?: CategoriaDespesa; hoje: string }
+
+export interface RepositorioContas {
+  listar(filtro: Recorte & FiltroContas): Promise<Listagem<ResumoConta>>
+  /** Contas em aberto com vencimento até a data, inclusive as atrasadas. */
+  abertasAte(data: string): Promise<ResumoConta[]>
+  buscar(id: string): Promise<Conta | undefined>
+  /** Pago é o que saiu no mês de `hoje`. */
+  totais(hoje: string): Promise<TotaisContas>
+  inserir(conta: Conta, auditoria: RegistroAuditoria): Promise<void>
+  alterar(conta: Conta, auditoria: RegistroAuditoria): Promise<void>
+}
+
+export type MensagemDeEmail = { para: string; assunto: string; texto: string }
+export interface Carteiro {
+  enviar(mensagem: MensagemDeEmail): Promise<void>
 }
 
 export type GeradorDeId = () => string

@@ -44,3 +44,15 @@ test('no celular, o que não cabe na barra fica em "Mais"', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Mais' }))
   expect(usuarios.className).not.toContain('max-md:hidden')
 })
+
+const conta = (id: string) => ({ id, descricao: id, vencimento: '2026-05-10', valorCentavos: 1 })
+
+test('o menu conta as despesas que pedem atenção', async () => {
+  simularApi({
+    'GET /eu': usuario('financeiro'),
+    'GET /painel': painel,
+    'GET /contas/avisos': [conta('a'), conta('b')],
+  })
+  renderizar(<App />, { rota: '/usuarios' })
+  expect(await screen.findByRole('link', { name: /Despesas.*2 contas pedem atenção/ })).toBeTruthy()
+})

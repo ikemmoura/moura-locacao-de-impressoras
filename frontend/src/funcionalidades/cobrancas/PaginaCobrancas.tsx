@@ -2,12 +2,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import type { ResultadoGeracao } from '../../../../shared/contratos/respostas'
-import {
-  NOME_SITUACAO,
-  situacaoDe,
-  SITUACOES_COBRANCA,
-  type ResumoCobranca,
-} from '../../../../shared/dominio/cobranca'
+import { NOME_SITUACAO, type ResumoCobranca } from '../../../../shared/dominio/cobranca'
+import { situacaoDe, SITUACOES } from '../../../../shared/dominio/pagamento'
 import {
   competenciaDe,
   formatarCompetencia,
@@ -21,6 +17,7 @@ import {
   Aviso,
   Botao,
   CampoBusca,
+  EtiquetaSituacao,
   Filtro,
   Paginacao,
   SeletorDeMes,
@@ -30,7 +27,6 @@ import {
 } from '../../compartilhado/ui'
 import { useLista } from '../../compartilhado/useLista'
 import { DetalheCobranca } from './DetalheCobranca'
-import { Situacao } from './Situacao'
 
 export function PaginaCobrancas() {
   const { data, error, filtros, filtrar } = useLista<ResumoCobranca>('cobrancas')
@@ -49,10 +45,7 @@ export function PaginaCobrancas() {
         <Filtro
           rotulo="Situação"
           valor={filtros.get('situacao') ?? ''}
-          opcoes={[
-            ['', 'Todas as situações'],
-            ...SITUACOES_COBRANCA.map((s) => [s, NOME_SITUACAO[s]] as const),
-          ]}
+          opcoes={[['', 'Todas as situações'], ...SITUACOES.map((s) => [s, NOME_SITUACAO[s]] as const)]}
           mudar={(v) => filtrar('situacao', v)}
         />
       </div>
@@ -75,7 +68,10 @@ export function PaginaCobrancas() {
                 ),
               },
               { titulo: 'Vencimento', soTelaGrande: true, celula: (c) => formatarData(c.vencimento) },
-              { titulo: 'Situação', celula: (c) => <Situacao valor={situacaoDe(c, hoje)} /> },
+              {
+                titulo: 'Situação',
+                celula: (c) => <EtiquetaSituacao valor={situacaoDe(c, hoje)} nomes={NOME_SITUACAO} />,
+              },
               {
                 titulo: 'Valor',
                 direita: true,

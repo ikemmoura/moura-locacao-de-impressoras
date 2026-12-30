@@ -37,7 +37,7 @@ export function Menu({ paginas }: { paginas: PaginaDoSistema[] }) {
           <Fita className="h-8" />
         </div>
         <nav aria-label="Principal" className="grid grid-cols-5 md:mt-4 md:grid-cols-1 md:gap-1 md:px-3">
-          {paginas.map(({ rota, nome, Icone }, indice) => (
+          {paginas.map(({ rota, nome, Icone, Selo }, indice) => (
             <NavLink
               key={rota}
               to={rota}
@@ -47,6 +47,7 @@ export function Menu({ paginas }: { paginas: PaginaDoSistema[] }) {
             >
               <Icone size={20} />
               {nome}
+              {Selo && <Selo />}
             </NavLink>
           ))}
           {temMais && (

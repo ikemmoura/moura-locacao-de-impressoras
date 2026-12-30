@@ -3,7 +3,9 @@ import type { RespostaErro } from '../../shared/contratos/respostas'
 import { ErroAplicacao, type TipoErro } from '../aplicacao/erros'
 import { rotasClientes } from './rotas/clientes'
 import { rotasCobrancas } from './rotas/cobrancas'
+import { rotasContas } from './rotas/contas'
 import { rotasContratos } from './rotas/contratos'
+import { rotasDespesasFixas } from './rotas/despesas-fixas'
 import { rotasImpressoras } from './rotas/impressoras'
 import { rotasLeituras } from './rotas/leituras'
 import { rotasUsuarios } from './rotas/usuarios'
@@ -40,6 +42,8 @@ export function criarApp(casos: Dependencias) {
   app.route('/contratos', rotasContratos(casos.contratos))
   app.route('/leituras', rotasLeituras(casos.leituras))
   app.route('/cobrancas', rotasCobrancas(casos.cobrancas))
+  app.route('/contas', rotasContas(casos.contas))
+  app.route('/despesas-fixas', rotasDespesasFixas(casos.despesasFixas))
   app.route('/usuarios', rotasUsuarios(casos.usuarios))
 
   app.notFound((c) => c.json<RespostaErro>({ erro: 'Endereço não encontrado' }, 404))

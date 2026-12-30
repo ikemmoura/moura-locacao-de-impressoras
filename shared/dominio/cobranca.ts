@@ -15,21 +15,9 @@ import {
   somarMeses,
 } from './data'
 import { valorDasPaginas } from './dinheiro'
+import type { Pagamento, Situacao, StatusPagamento } from './pagamento'
 
-export const FORMAS_PAGAMENTO = ['pix', 'boleto', 'transferencia', 'dinheiro', 'cartao'] as const
-export type FormaPagamento = (typeof FORMAS_PAGAMENTO)[number]
-export const NOME_FORMA: Record<FormaPagamento, string> = {
-  pix: 'Pix',
-  boleto: 'Boleto',
-  transferencia: 'Transferência',
-  dinheiro: 'Dinheiro',
-  cartao: 'Cartão',
-}
-
-export type StatusCobranca = 'aberta' | 'paga' | 'cancelada'
-export const SITUACOES_COBRANCA = ['aberta', 'atrasada', 'paga', 'cancelada'] as const
-export type SituacaoCobranca = (typeof SITUACOES_COBRANCA)[number]
-export const NOME_SITUACAO: Record<SituacaoCobranca, string> = {
+export const NOME_SITUACAO: Record<Situacao, string> = {
   aberta: 'A receber',
   atrasada: 'Atrasada',
   paga: 'Paga',
@@ -37,7 +25,6 @@ export const NOME_SITUACAO: Record<SituacaoCobranca, string> = {
 }
 
 export type ItemCobranca = { descricao: string; valorCentavos: number }
-export type Pagamento = { data: string; valorCentavos: number; forma: FormaPagamento }
 /** Guarda os valores calculados: mudanças futuras no contrato não alteram o que já foi cobrado. */
 export type Cobranca = {
   id: string
@@ -45,7 +32,7 @@ export type Cobranca = {
   competencia: string
   vencimento: string
   totalCentavos: number
-  status: StatusCobranca
+  status: StatusPagamento
   pagamento: Pagamento | null
   motivoCancelamento: string | null
   itens: ItemCobranca[]
@@ -53,13 +40,6 @@ export type Cobranca = {
 export type ResumoCobranca = Omit<Cobranca, 'itens'> & { contratoNumero: number; clienteNome: string }
 export type CobrancaDetalhada = ResumoCobranca & { itens: ItemCobranca[] }
 export type TotaisCobranca = Record<'aReceberCentavos' | 'atrasadoCentavos' | 'recebidoCentavos', number>
-
-export function situacaoDe(
-  cobranca: Pick<Cobranca, 'status' | 'vencimento'>,
-  hoje: string,
-): SituacaoCobranca {
-  return cobranca.status === 'aberta' && cobranca.vencimento < hoje ? 'atrasada' : cobranca.status
-}
 
 /** O mês é cobrado depois de encerrado: vence no mês seguinte. */
 export const vencimentoDe = (competencia: string, dia: number) =>

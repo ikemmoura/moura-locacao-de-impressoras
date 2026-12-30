@@ -18,9 +18,9 @@ flowchart LR
     end
     back --> d1[("D1<br/>banco SQL")]
     back -.-> r2[("R2<br/>contratos e fotos")]
-    cron["Rotina diária"] -.-> back
+    cron["Rotina diária<br/>7h"] --> back
   end
-  back -.-> email["E-mails de aviso"]
+  back --> email["E-mails de aviso<br/>para a equipe"]
 ```
 
 Linhas tracejadas são partes planejadas, ainda não construídas.
@@ -34,11 +34,11 @@ flowchart TB
   index["index.ts<br/>monta o sistema"]
   subgraph externo["Detalhes que podem ser trocados"]
     http["http<br/>rotas e status HTTP"]
-    infra["infra<br/>D1 e Cloudflare Access"]
+    infra["infra<br/>D1, Access e e-mail"]
   end
   subgraph app["aplicacao"]
     casos["casos de uso<br/>cadastrar, alterar, importar"]
-    portas["portas<br/>interfaces dos repositórios"]
+    portas["portas<br/>interfaces do banco, e-mail e relógio"]
   end
   contratos["shared/contratos<br/>formato e validação dos dados"]
   dominio["shared/dominio<br/>regras do negócio, sem dependências"]
@@ -97,8 +97,8 @@ Organizado por funcionalidade. Uma funcionalidade nunca importa outra; o que é 
 ```mermaid
 flowchart TB
   app["app<br/>menu, rotas e tela de entrada"]
-  app --> painel & clientes & impressoras & contratos & leituras & cobrancas & importacao & usuarios
-  painel & clientes & impressoras & contratos & leituras & cobrancas & importacao & usuarios --> comp["compartilhado<br/>API, sessão, botões, tabelas"]
+  app --> painel & clientes & impressoras & contratos & leituras & cobrancas & despesas & importacao & usuarios
+  painel & clientes & impressoras & contratos & leituras & cobrancas & despesas & importacao & usuarios --> comp["compartilhado<br/>API, sessão, botões, tabelas"]
   comp --> shared["shared<br/>mesmas regras do backend"]
   app --> marca["marca<br/>logo e fita"]
 ```
@@ -117,6 +117,7 @@ erDiagram
   CLIENTE_ENDERECOS |o--o{ CONTRATO_IMPRESSORAS : abriga
   CONTRATO_IMPRESSORAS ||--o{ LEITURAS : recebe
   CONTRATOS ||--o{ COBRANCAS : gera
+  DESPESAS_FIXAS |o--o{ CONTAS : lança
   USUARIOS ||--o{ LOG_AUDITORIA : gera
   CONTRATOS {
     int numero UK
@@ -141,19 +142,28 @@ erDiagram
     text status
     json itens
   }
+  DESPESAS_FIXAS {
+    int dia_vencimento
+    int valor_centavos
+    boolean valor_varia
+  }
+  CONTAS {
+    text competencia
+    text vencimento
+    text status
+  }
   IMPRESSORAS {
     text numero_serie UK
     text status
   }
 ```
 
-O próprio banco impede o que mais daria prejuízo: a mesma impressora em dois contratos e o mesmo mês cobrado duas vezes.
+O próprio banco impede o que mais daria prejuízo: a mesma impressora em dois contratos e o mesmo mês cobrado duas vezes, seja uma cobrança ou uma despesa fixa.
 
 **Planejado para as próximas fases:**
 
 ```mermaid
 erDiagram
-  DESPESAS_RECORRENTES ||--o{ CONTAS_A_PAGAR : gera
   PRODUTOS ||--o{ MOVIMENTOS_ESTOQUE : movimenta
   IMPRESSORAS ||--o{ MANUTENCOES : recebe
 ```
@@ -183,7 +193,28 @@ As regras, em `shared/dominio/cobranca.ts` e `contrato.ts`:
 - **Cobrança gerada não muda:** ela guarda os valores do dia em que foi gerada. O que alteraria um mês já cobrado é recusado até a cobrança ser cancelada.
 - **Reajuste:** liberado um ano depois do início ou do último reajuste, e só vale para cobranças futuras.
 
-## 7. Testes
+## 7. Despesas e avisos
+
+```mermaid
+flowchart TB
+  fixa["Despesa fixa<br/>aluguel, água, luz"] -->|ao cadastrar| conta["Conta a pagar<br/>deste mês e do próximo"]
+  cron["Rotina diária<br/>7h"] -->|lança o que falta| conta
+  avulsa["Conta avulsa"] --> conta
+  conta --> prazo{"Falta quanto<br/>para vencer?"}
+  prazo -->|7 dias ou menos, ou atrasada| tela["Aviso no Painel<br/>e no menu"]
+  prazo -->|7 dias, 3 dias, hoje ou atrasada| email["E-mail para<br/>administradores e financeiro"]
+  conta -->|pagar| paga["Paga<br/>o aviso some"]
+```
+
+As regras, em `shared/dominio/despesa.ts`:
+
+- **Valor previsto:** em despesas que variam, como luz, a conta nasce com uma estimativa, e quem paga digita o valor real.
+- **Mudar a despesa fixa** atualiza as contas em aberto que ainda não venceram, menos as que alguém já editou.
+- **Desativar** cancela essas mesmas contas; reativar as traz de volta.
+- **Cancelar uma conta** vale só para aquele mês, e a rotina não a lança de novo.
+- **A rotina pode falhar ou repetir** sem duplicar contas. O que ela faz fica na auditoria sem usuário.
+
+## 8. Testes
 
 | Tipo        | O que verifica                                        | Onde                           |
 | ----------- | ----------------------------------------------------- | ------------------------------ |
@@ -192,7 +223,7 @@ As regras, em `shared/dominio/cobranca.ts` e `contrato.ts`:
 | Arquitetura | Se as camadas respeitam as setas                      | `testes/arquitetura.test.ts`   |
 | Integração  | A API completa com um D1 local                        | `testes/integracao`            |
 
-## 8. Como criar uma funcionalidade
+## 9. Como criar uma funcionalidade
 
 1. Regras em `shared/dominio` e formato dos dados em `shared/contratos`.
 2. Interface do repositório em `backend/aplicacao/portas.ts` e o caso de uso ao lado.

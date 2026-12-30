@@ -1,5 +1,6 @@
 import { screen } from '@testing-library/react'
 import { expect, test } from 'vitest'
+import { hojeNoBrasil, somarDias } from '../../../../shared/dominio/data'
 import { renderizar, simularApi } from '../../compartilhado/testes'
 import { PaginaPainel } from './PaginaPainel'
 
@@ -36,4 +37,27 @@ test('mostra os valores só quando a API os envia', async () => {
   renderizar(<PaginaPainel />)
   await screen.findByRole('heading', { name: 'Painel' })
   expect(screen.queryByText('Atrasado')).toBeNull()
+})
+
+test('avisa das contas perto do vencimento, mas não ao técnico', async () => {
+  const hoje = hojeNoBrasil()
+  const conta = (id: string, dias: number) => ({
+    id,
+    descricao: `Conta ${id}`,
+    vencimento: somarDias(hoje, dias),
+    valorCentavos: 1000,
+  })
+  const rotas = {
+    'GET /painel': { clientesAtivos: 1, impressoras: zerado },
+    'GET /contas/avisos': [conta('a', -2), conta('b', 1)],
+  }
+  const chamadas = simularApi(rotas)
+  const { unmount } = renderizar(<PaginaPainel />)
+  expect(await screen.findByText('Venceu há 2 dias')).toBeTruthy()
+  expect(screen.getByText('Vence amanhã')).toBeTruthy()
+  unmount()
+  chamadas.length = 0
+  renderizar(<PaginaPainel />, { papel: 'tecnico' })
+  await screen.findByRole('heading', { name: 'Painel' })
+  expect(chamadas.map((c) => c.rota)).toEqual(['/painel'])
 })

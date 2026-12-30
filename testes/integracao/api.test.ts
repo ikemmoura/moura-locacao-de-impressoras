@@ -105,6 +105,7 @@ test('impressoras: série única, filtro e painel', async () => {
     clientesAtivos: 0,
     impressoras: { disponivel: 0, locada: 0, manutencao: 1, baixada: 0 },
     financeiro: { aReceberCentavos: 0, atrasadoCentavos: 0, recebidoCentavos: 0 },
+    despesas: { aPagarCentavos: 0, atrasadoCentavos: 0, pagoCentavos: 0 },
   })
 })
 

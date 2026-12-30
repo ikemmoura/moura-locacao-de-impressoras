@@ -1,19 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
-import {
-  FORMAS_PAGAMENTO,
-  NOME_FORMA,
-  situacaoDe,
-  type CobrancaDetalhada,
-  type FormaPagamento,
-} from '../../../../shared/dominio/cobranca'
+import { NOME_SITUACAO, type CobrancaDetalhada } from '../../../../shared/dominio/cobranca'
+import { NOME_FORMA, situacaoDe } from '../../../../shared/dominio/pagamento'
 import { formatarCompetencia, formatarData, hojeNoBrasil } from '../../../../shared/dominio/data'
-import { centavosParaTexto, formatarReais, lerCentavos } from '../../../../shared/dominio/dinheiro'
+import { formatarReais } from '../../../../shared/dominio/dinheiro'
 import { api } from '../../compartilhado/api'
-import { lerCampo } from '../../compartilhado/numeros'
-import { Aviso, Botao, Campo, JanelaFormulario, Selecao } from '../../compartilhado/ui'
-import { Situacao } from './Situacao'
+import { CamposDePagamento, usePagamento } from '../../compartilhado/CamposDePagamento'
+import { Aviso, Botao, Campo, EtiquetaSituacao, JanelaFormulario } from '../../compartilhado/ui'
 
 export function DetalheCobranca({ id, fechar }: { id: string; fechar: () => void }) {
   const { data, error } = useQuery({
@@ -34,20 +28,13 @@ function Detalhe({ cobranca, fechar }: { cobranca: CobrancaDetalhada; fechar: ()
   const cache = useQueryClient()
   const [cancelando, setCancelando] = useState(false)
   const [motivo, setMotivo] = useState('')
-  const [data, setData] = useState(hojeNoBrasil())
-  const [valor, setValor] = useState(centavosParaTexto(cobranca.totalCentavos))
-  const [forma, setForma] = useState<FormaPagamento>('pix')
+  const pagamento = usePagamento(cobranca.totalCentavos)
   const enviar = (acao: string, corpo: object) => api(`/cobrancas/${cobranca.id}/${acao}`, 'POST', corpo)
 
   const acoes = {
     receber: {
       botao: 'Registrar recebimento',
-      enviar: async () =>
-        enviar('pagamento', {
-          data,
-          forma,
-          valorCentavos: lerCampo(valor, lerCentavos, 'valorCentavos', 'Valor inválido. Exemplo: 300,00'),
-        }),
+      enviar: async () => enviar('pagamento', pagamento.ler()),
     },
     cancelar: { botao: 'Cancelar cobrança', enviar: async () => enviar('cancelamento', { motivo }) },
     reabrir: { botao: 'Desfazer recebimento', enviar: async () => enviar('reabertura', {}) },
@@ -86,23 +73,7 @@ function Detalhe({ cobranca, fechar }: { cobranca: CobrancaDetalhada; fechar: ()
               mudar={setMotivo}
             />
           ) : (
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Campo rotulo="Recebido em" nome="data" type="date" value={data} mudar={setData} />
-              <Campo
-                rotulo="Valor recebido (R$)"
-                nome="valorCentavos"
-                inputMode="decimal"
-                value={valor}
-                mudar={setValor}
-              />
-              <Selecao
-                rotulo="Forma"
-                nome="forma"
-                valor={forma}
-                opcoes={FORMAS_PAGAMENTO.map((f) => [f, NOME_FORMA[f]] as const)}
-                mudar={setForma}
-              />
-            </div>
+            <CamposDePagamento verbo="Recebido" {...pagamento} />
           )}
         </section>
       )}
@@ -114,7 +85,7 @@ function Resumo({ cobranca: c }: { cobranca: CobrancaDetalhada }) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
-        <Situacao valor={situacaoDe(c, hojeNoBrasil())} />
+        <EtiquetaSituacao valor={situacaoDe(c, hojeNoBrasil())} nomes={NOME_SITUACAO} />
         <span>Vence em {formatarData(c.vencimento)}</span>
         <Link to={`/contratos/${c.contratoId}`} className="text-marca underline">
           Contrato {c.contratoNumero}

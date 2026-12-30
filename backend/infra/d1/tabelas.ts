@@ -1,7 +1,9 @@
 import { sql } from 'drizzle-orm'
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
-import { FORMAS_PAGAMENTO, type ItemCobranca } from '../../../shared/dominio/cobranca'
+import { type ItemCobranca } from '../../../shared/dominio/cobranca'
+import { FORMAS_PAGAMENTO, STATUS_PAGAMENTO } from '../../../shared/dominio/pagamento'
 import { MODALIDADES } from '../../../shared/dominio/contrato'
+import { CATEGORIAS_DESPESA } from '../../../shared/dominio/despesa'
 import { STATUS_IMPRESSORA } from '../../../shared/dominio/impressora'
 import { PAPEIS } from '../../../shared/dominio/usuario'
 
@@ -183,7 +185,7 @@ export const cobrancas = sqliteTable(
     competencia: text().notNull(),
     vencimento: text().notNull(),
     totalCentavos: integer('total_centavos').notNull(),
-    status: text({ enum: ['aberta', 'paga', 'cancelada'] }).notNull(),
+    status: text({ enum: STATUS_PAGAMENTO }).notNull(),
     /** Itens como foram calculados. Nunca são consultados separadamente. */
     itens: text({ mode: 'json' }).$type<ItemCobranca[]>().notNull(),
     pagoEm: text('pago_em'),
@@ -201,13 +203,56 @@ export const cobrancas = sqliteTable(
   ],
 )
 
+export const despesasFixas = sqliteTable('despesas_fixas', {
+  id: id(),
+  descricao: text().notNull(),
+  categoria: text({ enum: CATEGORIAS_DESPESA }).notNull(),
+  fornecedor: text(),
+  valorCentavos: integer('valor_centavos').notNull(),
+  valorVaria: integer('valor_varia', { mode: 'boolean' }).notNull(),
+  diaVencimento: integer('dia_vencimento').notNull(),
+  inicio: text().notNull(),
+  fim: text(),
+  ativa: integer({ mode: 'boolean' }).notNull(),
+  observacoes: text(),
+  criadoEm: criadoEm(),
+})
+
+/** Contas a pagar: avulsas ou lançadas a partir de uma despesa fixa. */
+export const contas = sqliteTable(
+  'contas',
+  {
+    id: id(),
+    despesaFixaId: text('despesa_fixa_id').references(() => despesasFixas.id),
+    competencia: text(),
+    descricao: text().notNull(),
+    categoria: text({ enum: CATEGORIAS_DESPESA }).notNull(),
+    fornecedor: text(),
+    valorCentavos: integer('valor_centavos').notNull(),
+    vencimento: text().notNull(),
+    observacoes: text(),
+    ajustada: integer({ mode: 'boolean' }).notNull(),
+    status: text({ enum: STATUS_PAGAMENTO }).notNull(),
+    pagoEm: text('pago_em'),
+    valorPagoCentavos: integer('valor_pago_centavos'),
+    formaPagamento: text('forma_pagamento', { enum: FORMAS_PAGAMENTO }),
+    motivoCancelamento: text('motivo_cancelamento'),
+    busca: text().notNull(),
+    criadoEm: criadoEm(),
+  },
+  (t) => [
+    index('contas_vencimento').on(t.status, t.vencimento),
+    // Inclui as canceladas: a rotina diária não pode relançar um mês que alguém cancelou.
+    uniqueIndex('contas_despesa_competencia').on(t.despesaFixaId, t.competencia),
+  ],
+)
+
 export const logAuditoria = sqliteTable(
   'log_auditoria',
   {
     id: integer().primaryKey({ autoIncrement: true }),
-    usuarioId: text('usuario_id')
-      .notNull()
-      .references(() => usuarios.id),
+    /** Vazio quando foi a rotina diária. */
+    usuarioId: text('usuario_id').references(() => usuarios.id),
     acao: text().notNull(),
     entidade: text().notNull(),
     entidadeId: text('entidade_id'),

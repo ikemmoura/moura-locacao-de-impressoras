@@ -5,7 +5,7 @@ import {
   esquemaGeracao,
   esquemaPagamento,
 } from '../../../shared/contratos/cobranca'
-import { SITUACOES_COBRANCA } from '../../../shared/dominio/cobranca'
+import { SITUACOES } from '../../../shared/dominio/pagamento'
 import type { CasosDeUsoCobrancas } from '../../aplicacao/cobrancas'
 import { lerCorpo, lerPagina, validar } from '../entrada'
 import type { AmbienteHttp } from '../tipos'
@@ -18,7 +18,7 @@ export function rotasCobrancas(cobrancas: CasosDeUsoCobrancas) {
         await cobrancas.listar(c.get('usuario'), {
           busca: c.req.query('q'),
           competencia: competencia ? validar(competencia, esquemaCompetencia) : undefined,
-          situacao: SITUACOES_COBRANCA.find((s) => s === c.req.query('situacao')),
+          situacao: SITUACOES.find((s) => s === c.req.query('situacao')),
           pagina: lerPagina(c.req),
         }),
       )

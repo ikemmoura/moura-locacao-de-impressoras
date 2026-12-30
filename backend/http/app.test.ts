@@ -3,7 +3,9 @@ import { CasosDeUsoClientes } from '../aplicacao/clientes'
 import {
   ClientesEmMemoria,
   CobrancasEmMemoria,
+  ContasEmMemoria,
   ContratosEmMemoria,
+  DespesasFixasEmMemoria,
   idsEmSequencia,
   ImpressorasEmMemoria,
   LeiturasEmMemoria,
@@ -11,7 +13,9 @@ import {
   usuarioCom,
 } from '../aplicacao/dubles'
 import { CasosDeUsoCobrancas } from '../aplicacao/cobrancas'
+import { CasosDeUsoContas } from '../aplicacao/contas'
 import { CasosDeUsoContratos } from '../aplicacao/contratos'
+import { CasosDeUsoDespesasFixas } from '../aplicacao/despesas-fixas'
 import { CasosDeUsoImpressoras } from '../aplicacao/impressoras'
 import { CasosDeUsoLeituras } from '../aplicacao/leituras'
 import { CasosDeUsoPainel } from '../aplicacao/painel'
@@ -28,6 +32,7 @@ beforeEach(() => {
   const contratos = new ContratosEmMemoria()
   const leituras = new LeiturasEmMemoria()
   const cobrancas = new CobrancasEmMemoria()
+  const contas = new ContasEmMemoria()
   const hoje = () => '2026-05-15'
   app = criarApp({
     clientes: new CasosDeUsoClientes(clientes, contratos, idsEmSequencia()),
@@ -36,7 +41,9 @@ beforeEach(() => {
     contratos: new CasosDeUsoContratos(contratos, clientes, impressoras, leituras, idsEmSequencia()),
     leituras: new CasosDeUsoLeituras(leituras, contratos, idsEmSequencia(), hoje),
     cobrancas: new CasosDeUsoCobrancas(cobrancas, idsEmSequencia(), hoje),
-    painel: new CasosDeUsoPainel(clientes, impressoras, cobrancas, hoje),
+    contas: new CasosDeUsoContas(contas, idsEmSequencia(), hoje),
+    despesasFixas: new CasosDeUsoDespesasFixas(new DespesasFixasEmMemoria(contas), idsEmSequencia(), hoje),
+    painel: new CasosDeUsoPainel(clientes, impressoras, cobrancas, contas, hoje),
     autenticar: async (r) => r.headers.get('email') ?? 'admin@x.com',
   })
 })
@@ -106,4 +113,30 @@ test('competência ausente ou inválida é recusada', async () => {
   expect((await app.request('/api/leituras?competencia=2026-04')).status).toBe(200)
   expect((await app.request('/api/cobrancas?competencia=abril')).status).toBe(400)
   expect((await app.request('/api/cobrancas')).status).toBe(200)
+})
+
+test('despesas: situação desconhecida vira "pendentes" e os dados são validados', async () => {
+  expect((await app.request('/api/contas?situacao=xyz')).status).toBe(200)
+  expect((await app.request('/api/contas/avisos')).status).toBe(200)
+  const enviar = (corpo: object) =>
+    app.request('/api/despesas-fixas', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(corpo),
+    })
+  const luz = {
+    descricao: 'Luz',
+    categoria: 'energia',
+    valorCentavos: 1,
+    diaVencimento: 10,
+    inicio: '2026-05',
+  }
+  expect((await enviar(luz)).status).toBe(201)
+  for (const [parte, campo] of [
+    [{ diaVencimento: 32 }, 'diaVencimento'],
+    [{ fim: '2026-04' }, 'fim'],
+    [{ valorCentavos: 0 }, 'valorCentavos'],
+    [{ categoria: 'festa' }, 'categoria'],
+  ] as const)
+    expect(await (await enviar({ ...luz, ...parte })).json()).toMatchObject({ campo })
 })

@@ -19,10 +19,15 @@
       "migrations_dir": "backend/infra/d1/migracoes",
     },
   ],
+  // Rotina diária às 7h de Brasília (10h UTC): lança as contas do mês e envia os avisos.
+  "triggers": { "crons": ["0 10 * * *"] },
+  // Para receber avisos por e-mail, siga o README e tire o comentário da linha abaixo.
+  // "send_email": [{ "name": "EMAIL" }],
   // Preencha antes do primeiro deploy (veja o README). Vazio = a API recusa todos os acessos.
   "vars": {
     "ACCESS_TEAM_DOMAIN": "", // ex.: minhaempresa.cloudflareaccess.com
     "ACCESS_AUD": "", // Application Audience (AUD) Tag
     "ADMIN_EMAIL": "", // vira administrador no primeiro acesso
+    "EMAIL_REMETENTE": "", // quem assina os avisos, ex.: avisos@suaempresa.com.br
   },
 }

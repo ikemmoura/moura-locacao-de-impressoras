@@ -1,12 +1,12 @@
 import { describe, expect, test } from 'vitest'
 import {
   calcularCobranca,
-  situacaoDe,
   somar,
   vencimentoDe,
   type ContratoACobrar,
   type InstalacaoACobrar,
 } from './cobranca'
+import { situacaoDe } from './pagamento'
 
 const instalacao = (parte: Partial<InstalacaoACobrar> = {}): InstalacaoACobrar => ({
   id: 'i1',

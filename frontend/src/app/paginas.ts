@@ -7,6 +7,7 @@ import {
   Receipt,
   UserCog,
   Users,
+  Wallet,
   type LucideIcon,
 } from 'lucide-react'
 import type { ComponentType } from 'react'
@@ -15,11 +16,14 @@ import { PaginaClientes } from '../funcionalidades/clientes/PaginaClientes'
 import { PaginaCobrancas } from '../funcionalidades/cobrancas/PaginaCobrancas'
 import { PaginaContrato } from '../funcionalidades/contratos/PaginaContrato'
 import { PaginaContratos } from '../funcionalidades/contratos/PaginaContratos'
+import { PaginaDespesas } from '../funcionalidades/despesas/PaginaDespesas'
+import { PaginaDespesasFixas } from '../funcionalidades/despesas/PaginaDespesasFixas'
 import { PaginaImportacao } from '../funcionalidades/importacao/PaginaImportacao'
 import { PaginaImpressoras } from '../funcionalidades/impressoras/PaginaImpressoras'
 import { PaginaLeituras } from '../funcionalidades/leituras/PaginaLeituras'
 import { PaginaPainel } from '../funcionalidades/painel/PaginaPainel'
 import { PaginaUsuarios } from '../funcionalidades/usuarios/PaginaUsuarios'
+import { SeloDeAvisos } from './SeloDeAvisos'
 
 export type PaginaDoSistema = {
   rota: string
@@ -28,6 +32,8 @@ export type PaginaDoSistema = {
   Pagina: ComponentType
   /** Só aparece para quem pode editar esta área. */
   area?: Area
+  /** Contador ao lado do nome. */
+  Selo?: ComponentType
 }
 
 export const PAGINAS: PaginaDoSistema[] = [
@@ -37,6 +43,14 @@ export const PAGINAS: PaginaDoSistema[] = [
   { rota: '/contratos', nome: 'Contratos', Icone: FileSignature, Pagina: PaginaContratos, area: 'contratos' },
   { rota: '/leituras', nome: 'Leituras', Icone: Gauge, Pagina: PaginaLeituras, area: 'leituras' },
   { rota: '/cobrancas', nome: 'Cobranças', Icone: Receipt, Pagina: PaginaCobrancas, area: 'cobrancas' },
+  {
+    rota: '/despesas',
+    nome: 'Despesas',
+    Icone: Wallet,
+    Pagina: PaginaDespesas,
+    area: 'despesas',
+    Selo: SeloDeAvisos,
+  },
   { rota: '/importar', nome: 'Importar', Icone: FileUp, Pagina: PaginaImportacao, area: 'importacao' },
   { rota: '/usuarios', nome: 'Usuários', Icone: UserCog, Pagina: PaginaUsuarios, area: 'usuarios' },
 ]
@@ -44,4 +58,5 @@ export const PAGINAS: PaginaDoSistema[] = [
 /** Telas abertas a partir de outra, sem item próprio no menu. */
 export const PAGINAS_INTERNAS: Pick<PaginaDoSistema, 'rota' | 'Pagina' | 'area'>[] = [
   { rota: '/contratos/:id', Pagina: PaginaContrato, area: 'contratos' },
+  { rota: '/despesas/fixas', Pagina: PaginaDespesasFixas, area: 'despesas' },
 ]
