@@ -1,0 +1,194 @@
+import { beforeEach, describe, expect, test } from 'vitest'
+import { esquemaCliente } from '../../shared/contratos/cliente'
+import type { DadosInstalacao, DadosRetirada } from '../../shared/contratos/contrato'
+import { esquemaImpressora } from '../../shared/contratos/impressora'
+import type { DadosContrato } from '../../shared/dominio/contrato'
+import { CasosDeUsoContratos } from './contratos'
+import {
+  ClientesEmMemoria,
+  ContratosEmMemoria,
+  idsEmSequencia,
+  ImpressorasEmMemoria,
+  LeiturasEmMemoria,
+  usuarioCom,
+} from './dubles'
+
+const ator = usuarioCom('financeiro')
+const paginas = { valorMinimoCentavos: 30_000, franquiaPb: 3000, franquiaCor: 0, precoPb: 800, precoCor: 0 }
+const fixo: DadosContrato = {
+  clienteId: 'sol',
+  modalidade: 'fixo',
+  inicio: '2026-01-10',
+  vigenciaAte: null,
+  primeiraCompetencia: '2026-01',
+  diaVencimento: 10,
+  paginas: null,
+  observacoes: null,
+}
+const instalacao = (parte: Partial<DadosInstalacao> = {}): DadosInstalacao => ({
+  impressoraId: 'p1',
+  enderecoId: 'matriz',
+  valorMensalCentavos: 30_000,
+  instaladaEm: '2026-01-10',
+  contadorInicial: { pb: 100, cor: 0 },
+  ...parte,
+})
+const retirada = (parte: Partial<DadosRetirada> = {}): DadosRetirada => ({
+  retiradaEm: '2026-05-10',
+  contadorFinal: { pb: 500, cor: 0 },
+  destino: 'disponivel',
+  ...parte,
+})
+
+let repositorio: ContratosEmMemoria
+let leituras: LeiturasEmMemoria
+let contratos: CasosDeUsoContratos
+beforeEach(() => {
+  const endereco = {
+    ...esquemaCliente.parse({ tipo: 'PJ', nome: 'x', enderecos: [{ descricao: 'M', logradouro: 'R' }] })
+      .enderecos[0]!,
+    id: 'matriz',
+  }
+  const cliente = {
+    ...esquemaCliente.parse({ tipo: 'PJ', nome: 'Sol' }),
+    contatos: [],
+    enderecos: [endereco],
+  }
+  const impressora = esquemaImpressora.parse({ numeroSerie: 'S1', marca: 'HP', modelo: 'M1' })
+  repositorio = new ContratosEmMemoria()
+  leituras = new LeiturasEmMemoria(() => repositorio.itens.flatMap((c) => c.instalacoes))
+  contratos = new CasosDeUsoContratos(
+    repositorio,
+    new ClientesEmMemoria([
+      { ...cliente, id: 'sol' },
+      { ...cliente, id: 'inativo', ativo: false },
+    ]),
+    new ImpressorasEmMemoria([
+      { ...impressora, id: 'p1' },
+      { ...impressora, id: 'quebrada', status: 'manutencao' },
+    ]),
+    leituras,
+    idsEmSequencia(),
+  )
+})
+const comImpressora = async (dados = fixo) => {
+  const { id } = await contratos.criar(ator, dados)
+  const contrato = await contratos.instalar(ator, id, instalacao())
+  return { id, instalada: contrato.instalacoes[0]!.id }
+}
+
+test('técnico não vê nem altera contratos', async () => {
+  const tecnico = usuarioCom('tecnico')
+  await expect(contratos.listar(tecnico, { pagina: 1 })).rejects.toMatchObject({ tipo: 'sem-permissao' })
+  await expect(contratos.criar(tecnico, fixo)).rejects.toMatchObject({ tipo: 'sem-permissao' })
+})
+test('cria só para cliente ativo', async () => {
+  expect(await contratos.criar(ator, fixo)).toMatchObject({ numero: 1, encerradoEm: null })
+  await expect(contratos.criar(ator, { ...fixo, clienteId: 'inativo' })).rejects.toMatchObject({
+    campo: 'clienteId',
+  })
+})
+test('altera os termos, mas não a modalidade', async () => {
+  const { id } = await contratos.criar(ator, fixo)
+  const termos = { vigenciaAte: '2027-01-10', diaVencimento: 5, paginas: null, observacoes: 'x' }
+  expect(await contratos.alterar(ator, id, termos)).toMatchObject(termos)
+  await expect(contratos.alterar(ator, id, { ...termos, paginas })).rejects.toMatchObject({
+    campo: 'paginas',
+  })
+})
+
+describe('instalar', () => {
+  test('marca a impressora como locada', async () => {
+    const { id } = await comImpressora()
+    expect((await contratos.buscar(ator, id)).instalacoes).toHaveLength(1)
+    expect(repositorio.statusGravados).toEqual(['locada'])
+    expect(repositorio.auditorias.at(-1)).toMatchObject({ acao: 'instalar', entidadeId: id })
+  })
+  test('recusa impressora ocupada ou em manutenção, local de outro cliente e data antes do contrato', async () => {
+    const { id } = await comImpressora()
+    const casos: [Partial<DadosInstalacao>, string][] = [
+      [{}, 'impressoraId'],
+      [{ impressoraId: 'quebrada' }, 'impressoraId'],
+      [{ enderecoId: 'de-outro' }, 'enderecoId'],
+      [{ instaladaEm: '2026-01-09' }, 'instaladaEm'],
+    ]
+    for (const [parte, campo] of casos)
+      await expect(contratos.instalar(ator, id, instalacao(parte))).rejects.toMatchObject({ campo })
+  })
+  test('não muda um mês já cobrado', async () => {
+    const { id } = await contratos.criar(ator, fixo)
+    repositorio.cobradas = ['2026-02']
+    await expect(contratos.instalar(ator, id, instalacao())).rejects.toThrow('02/2026')
+    await contratos.instalar(ator, id, instalacao({ instaladaEm: '2026-03-01' }))
+  })
+})
+
+describe('retirar', () => {
+  test('guarda o contador final e libera a impressora', async () => {
+    const { id, instalada } = await comImpressora()
+    const depois = await contratos.retirar(ator, id, instalada, retirada({ destino: 'manutencao' }))
+    expect(depois.instalacoes[0]).toMatchObject({
+      retiradaEm: '2026-05-10',
+      contadorFinal: { pb: 500, cor: 0 },
+    })
+    expect(repositorio.statusGravados.at(-1)).toBe('manutencao')
+    await expect(contratos.retirar(ator, id, instalada, retirada())).rejects.toMatchObject({
+      tipo: 'nao-encontrado',
+    })
+  })
+  test('confere datas e contadores com a última leitura', async () => {
+    const { id, instalada } = await comImpressora({ ...fixo, modalidade: 'paginas', paginas })
+    leituras.leituras = [
+      {
+        id: 'l',
+        instalacaoId: instalada,
+        competencia: '2026-04',
+        data: '2026-04-30',
+        contador: { pb: 400, cor: 0 },
+      },
+    ]
+    const tentar = (parte: Partial<DadosRetirada>) => contratos.retirar(ator, id, instalada, retirada(parte))
+    await expect(tentar({ retiradaEm: '2026-01-10' })).rejects.toMatchObject({ campo: 'retiradaEm' })
+    await expect(tentar({ retiradaEm: '2026-04-01' })).rejects.toMatchObject({ campo: 'retiradaEm' })
+    await expect(tentar({ contadorFinal: { pb: 399, cor: 0 } })).rejects.toMatchObject({
+      campo: 'contadorFinal',
+    })
+    repositorio.cobradas = ['2026-04']
+    // Dia 1º fecha abril, já cobrado: só aceita se não houver páginas novas.
+    await expect(tentar({ retiradaEm: '2026-05-01' })).rejects.toThrow('04/2026')
+    await tentar({ retiradaEm: '2026-05-01', contadorFinal: { pb: 400, cor: 0 } })
+  })
+})
+
+describe('reajustar', () => {
+  test('só depois de um ano, e muda valores fixos', async () => {
+    const { id } = await comImpressora()
+    await expect(contratos.reajustar(ator, id, { data: '2027-01-09', percentual: 500 })).rejects.toThrow(
+      '10/01/2027',
+    )
+    const depois = await contratos.reajustar(ator, id, { data: '2027-01-10', percentual: 500 })
+    expect(depois).toMatchObject({
+      ultimoReajuste: '2027-01-10',
+      instalacoes: [{ valorMensalCentavos: 31_500 }],
+    })
+  })
+  test('muda mínimo e preços por página', async () => {
+    const { id } = await comImpressora({ ...fixo, modalidade: 'paginas', paginas })
+    const depois = await contratos.reajustar(ator, id, { data: '2027-01-10', percentual: 1000 })
+    expect(depois.paginas).toEqual({ ...paginas, valorMinimoCentavos: 33_000, precoPb: 880 })
+  })
+})
+
+test('altera o valor de uma impressora só em contrato fixo', async () => {
+  const { id, instalada } = await comImpressora()
+  const depois = await contratos.alterarValor(ator, id, instalada, 25_000)
+  expect(depois.instalacoes[0]!.valorMensalCentavos).toBe(25_000)
+})
+test('encerra só sem impressoras, e depois nada mais muda', async () => {
+  const { id, instalada } = await comImpressora()
+  await expect(contratos.encerrar(ator, id, '2026-06-01')).rejects.toThrow('Retire todas')
+  await contratos.retirar(ator, id, instalada, retirada())
+  await expect(contratos.encerrar(ator, id, '2026-05-09')).rejects.toMatchObject({ campo: 'encerradoEm' })
+  expect(await contratos.encerrar(ator, id, '2026-05-10')).toMatchObject({ encerradoEm: '2026-05-10' })
+  await expect(contratos.instalar(ator, id, instalacao())).rejects.toMatchObject({ tipo: 'conflito' })
+})

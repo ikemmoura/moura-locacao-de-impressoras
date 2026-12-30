@@ -23,3 +23,15 @@ function dataExiste(texto: string): boolean {
   return !isNaN(data.getTime()) && data.toISOString().startsWith(texto)
 }
 export const dataOpcional = textoOpcional(10).refine((v) => !v || dataExiste(v), 'Data inválida')
+
+export const dataObrigatoria = (mensagem: string) =>
+  z.string({ error: mensagem }).refine(dataExiste, mensagem)
+export const competencia = z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/, 'Mês inválido')
+
+export const inteiro = (oque: string, max = 1_000_000_000) =>
+  z
+    .number({ error: `${oque}: valor inválido` })
+    .int(`${oque}: valor inválido`)
+    .min(0, `${oque}: não pode ser negativo`)
+    .max(max, `${oque}: valor alto demais`)
+export const contadores = z.object({ pb: inteiro('Contador P&B'), cor: inteiro('Contador colorido') })

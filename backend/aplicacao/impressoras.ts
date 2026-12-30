@@ -5,21 +5,26 @@ import type { Usuario } from '../../shared/dominio/usuario'
 import { ErroAplicacao } from './erros'
 import { montarPagina, recorteDaPagina } from './paginacao'
 import { exigirPermissao } from './permissao'
-import type { GeradorDeId, RepositorioImpressoras } from './portas'
+import type { GeradorDeId, RepositorioContratos, RepositorioImpressoras } from './portas'
 
 export class CasosDeUsoImpressoras {
   constructor(
     private readonly impressoras: RepositorioImpressoras,
+    private readonly contratos: Pick<RepositorioContratos, 'impressoraEstaInstalada'>,
     private readonly novoId: GeradorDeId,
   ) {}
 
   async listar(filtro: {
     busca?: string
     status?: StatusImpressora
+    livre?: boolean
     pagina: number
   }): Promise<Pagina<Impressora>> {
     const recorte = recorteDaPagina(filtro.pagina, filtro.busca)
-    return montarPagina(await this.impressoras.listar({ ...recorte, status: filtro.status }), filtro.pagina)
+    return montarPagina(
+      await this.impressoras.listar({ ...recorte, status: filtro.status, livre: filtro.livre }),
+      filtro.pagina,
+    )
   }
 
   async buscar(id: string): Promise<Impressora> {
@@ -44,6 +49,13 @@ export class CasosDeUsoImpressoras {
   async alterar(ator: Usuario, id: string, dados: DadosImpressora): Promise<Impressora> {
     exigirPermissao(ator, 'impressoras')
     const antes = await this.buscar(id)
+    const mudouStatus = antes.status !== dados.status
+    if (mudouStatus && dados.status !== 'locada' && (await this.contratos.impressoraEstaInstalada(id)))
+      throw new ErroAplicacao(
+        'conflito',
+        'Esta impressora está em um contrato. Faça a retirada por lá.',
+        'status',
+      )
     const depois = { ...dados, id }
     await this.impressoras.alterar(depois, {
       usuarioId: ator.id,

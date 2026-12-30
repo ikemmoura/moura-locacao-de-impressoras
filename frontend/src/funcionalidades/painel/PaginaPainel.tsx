@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import type { ResumoPainel } from '../../../../shared/contratos/respostas'
+import type { TotaisCobranca } from '../../../../shared/dominio/cobranca'
+import { formatarReais } from '../../../../shared/dominio/dinheiro'
 import { NOME_STATUS, STATUS_IMPRESSORA } from '../../../../shared/dominio/impressora'
 import { Aviso, classeBotao, COR_STATUS, Titulo } from '../../compartilhado/ui'
 import { api } from '../../compartilhado/api'
@@ -33,6 +35,7 @@ export function PaginaPainel() {
           </div>
         </div>
       )}
+      {data.financeiro && <Financeiro {...data.financeiro} />}
       <div className="grid gap-5 lg:grid-cols-[1fr_16rem]">
         <section className="rounded-lg border border-linha bg-white p-5">
           <div className="flex items-baseline justify-between">
@@ -70,5 +73,37 @@ export function PaginaPainel() {
         </Link>
       </div>
     </>
+  )
+}
+
+function Financeiro({ atrasadoCentavos, aReceberCentavos, recebidoCentavos }: TotaisCobranca) {
+  const valores = [
+    {
+      nome: 'Atrasado',
+      situacao: 'atrasada',
+      centavos: atrasadoCentavos,
+      cor: atrasadoCentavos ? 'text-erro' : '',
+    },
+    { nome: 'A receber', situacao: 'aberta', centavos: aReceberCentavos, cor: '' },
+    { nome: 'Recebido neste mês', situacao: 'paga', centavos: recebidoCentavos, cor: '' },
+  ]
+  return (
+    <section
+      aria-label="Cobranças"
+      className="mb-5 grid divide-y divide-linha rounded-lg border border-linha bg-white sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+    >
+      {valores.map((v) => (
+        <Link
+          key={v.nome}
+          to={`/cobrancas?situacao=${v.situacao}`}
+          className="px-5 py-4 hover:bg-marca-clara"
+        >
+          <span className="text-suave">{v.nome}</span>
+          <span className={`block text-2xl font-semibold tabular-nums ${v.cor}`}>
+            {formatarReais(v.centavos)}
+          </span>
+        </Link>
+      ))}
+    </section>
   )
 }

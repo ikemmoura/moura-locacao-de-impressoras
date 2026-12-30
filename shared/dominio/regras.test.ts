@@ -4,6 +4,8 @@ import { separarRepetidos } from './importacao'
 import { perderiaOProprioAcesso, podeEditar, type Usuario } from './usuario'
 
 test('permissões por perfil', () => {
+  expect(podeEditar('tecnico', 'leituras')).toBe(true)
+  expect(podeEditar('tecnico', 'cobrancas')).toBe(false)
   expect(podeEditar('admin', 'usuarios')).toBe(true)
   expect(podeEditar('financeiro', 'usuarios')).toBe(false)
   expect(podeEditar('financeiro', 'importacao')).toBe(true)

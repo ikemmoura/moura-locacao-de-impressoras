@@ -14,6 +14,10 @@ const SERIE_REPETIDA = new ErroAplicacao(
 
 const buscaDe = (i: Impressora) => textoDeBusca(i.numeroSerie, i.patrimonio, i.marca, i.modelo)
 
+// "Locada" sem contrato é uma impressora importada, à espera do cadastro do contrato.
+const LIVRE_PARA_INSTALAR = sql`${impressoras.status} IN ('disponivel', 'locada') AND NOT EXISTS (
+  SELECT 1 FROM contrato_impressoras ci WHERE ci.impressora_id = ${impressoras.id} AND ci.retirada_em IS NULL)`
+
 const colunas = {
   id: impressoras.id,
   numeroSerie: impressoras.numeroSerie,
@@ -32,11 +36,12 @@ const colunas = {
 export class RepositorioImpressorasD1 implements RepositorioImpressoras {
   constructor(private readonly banco: Banco) {}
 
-  async listar(filtro: Recorte & { status?: StatusImpressora }) {
+  async listar(filtro: Recorte & { status?: StatusImpressora; livre?: boolean }) {
     const db = this.banco.consultas
     const onde = and(
       filtroDeBusca(impressoras.busca, filtro.busca),
       filtro.status && eq(impressoras.status, filtro.status),
+      filtro.livre ? LIVRE_PARA_INSTALAR : undefined,
     )
     const [itens, totais] = await db.batch([
       db

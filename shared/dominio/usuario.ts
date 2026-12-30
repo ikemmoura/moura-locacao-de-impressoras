@@ -10,14 +10,21 @@ export const NOME_PAPEL: Record<Papel, string> = {
 export type DadosUsuario = { email: string; nome: string; papel: Papel; ativo: boolean }
 export type Usuario = DadosUsuario & { id: string }
 
-export type Area = 'clientes' | 'impressoras' | 'importacao' | 'usuarios'
+export type Area =
+  'clientes' | 'impressoras' | 'importacao' | 'usuarios' | 'contratos' | 'leituras' | 'cobrancas'
 
-/** Quem pode alterar cada área. Consultar clientes e impressoras é livre para todo usuário ativo. */
+/**
+ * Quem pode alterar cada área. Consultar clientes e impressoras é livre para todo usuário ativo;
+ * nas demais, quem não altera também não consulta.
+ */
 const QUEM_EDITA: Record<Area, readonly Papel[]> = {
   clientes: ['admin', 'financeiro'],
   impressoras: ['admin', 'financeiro', 'tecnico'],
   importacao: ['admin', 'financeiro'],
   usuarios: ['admin'],
+  contratos: ['admin', 'financeiro'],
+  leituras: ['admin', 'financeiro', 'tecnico'],
+  cobrancas: ['admin', 'financeiro'],
 }
 
 export function podeEditar(papel: Papel, area: Area): boolean {

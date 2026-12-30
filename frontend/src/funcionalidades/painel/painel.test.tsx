@@ -23,3 +23,17 @@ test('mostra a falha da API', async () => {
   renderizar(<PaginaPainel />)
   expect((await screen.findByRole('alert')).textContent).toMatch('Erro interno')
 })
+test('mostra os valores só quando a API os envia', async () => {
+  const impressoras = { disponivel: 0, locada: 0, manutencao: 0, baixada: 0 }
+  const financeiro = { aReceberCentavos: 100_000, atrasadoCentavos: 30_000, recebidoCentavos: 0 }
+  simularApi({ 'GET /painel': { clientesAtivos: 1, impressoras, financeiro } })
+  const { unmount } = renderizar(<PaginaPainel />)
+  const atrasado = await screen.findByRole('link', { name: /Atrasado/ })
+  expect(atrasado.textContent).toMatch(/300,00/)
+  expect(atrasado.getAttribute('href')).toBe('/cobrancas?situacao=atrasada')
+  unmount()
+  simularApi({ 'GET /painel': { clientesAtivos: 1, impressoras } })
+  renderizar(<PaginaPainel />)
+  await screen.findByRole('heading', { name: 'Painel' })
+  expect(screen.queryByText('Atrasado')).toBeNull()
+})

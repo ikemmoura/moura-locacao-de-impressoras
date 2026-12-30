@@ -33,11 +33,18 @@ export class Banco {
         }),
       )
     } catch (erro) {
-      throw violouUnicidade(erro) ? emConflito : erro
+      if (violou('UNIQUE', erro)) throw emConflito
+      if (violou('FOREIGN KEY', erro)) throw EM_USO
+      throw erro
     }
   }
 }
 
-const violouUnicidade = (erro: unknown) => erro instanceof Error && erro.message.includes('UNIQUE constraint')
+const violou = (restricao: string, erro: unknown) =>
+  erro instanceof Error && erro.message.includes(`${restricao} constraint`)
+const EM_USO = new ErroAplicacao(
+  'conflito',
+  'Um dos itens removidos está em uso, como um local com impressora em contrato, e não pode ser apagado',
+)
 
 export const agora = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z')

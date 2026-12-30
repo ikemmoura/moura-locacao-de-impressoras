@@ -12,12 +12,16 @@ export function JanelaFormulario({
   fechar,
   salvar,
   podeSalvar = true,
+  textoSalvar = 'Salvar',
+  textoFechar = 'Cancelar',
   children,
 }: {
   titulo: string
   fechar: () => void
   salvar: () => Promise<void>
   podeSalvar?: boolean
+  textoSalvar?: string
+  textoFechar?: string
   children: ReactNode
 }) {
   const [erro, setErro] = useState<{ mensagem: string; campo?: string }>()
@@ -65,11 +69,11 @@ export function JanelaFormulario({
               )}
               <div className="flex justify-end gap-2">
                 <Botao variante="secundario" onClick={fechar} disabled={salvando}>
-                  {podeSalvar ? 'Cancelar' : 'Fechar'}
+                  {podeSalvar ? textoFechar : 'Fechar'}
                 </Botao>
                 {podeSalvar && (
                   <Botao type="submit" disabled={salvando}>
-                    {salvando ? 'Salvando…' : 'Salvar'}
+                    {salvando ? 'Salvando…' : textoSalvar}
                   </Botao>
                 )}
               </div>

@@ -2,12 +2,18 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import { CasosDeUsoClientes } from '../aplicacao/clientes'
 import {
   ClientesEmMemoria,
+  CobrancasEmMemoria,
+  ContratosEmMemoria,
   idsEmSequencia,
   ImpressorasEmMemoria,
+  LeiturasEmMemoria,
   UsuariosEmMemoria,
   usuarioCom,
 } from '../aplicacao/dubles'
+import { CasosDeUsoCobrancas } from '../aplicacao/cobrancas'
+import { CasosDeUsoContratos } from '../aplicacao/contratos'
 import { CasosDeUsoImpressoras } from '../aplicacao/impressoras'
+import { CasosDeUsoLeituras } from '../aplicacao/leituras'
 import { CasosDeUsoPainel } from '../aplicacao/painel'
 import { CasosDeUsoUsuarios } from '../aplicacao/usuarios'
 import { criarApp } from './app'
@@ -19,11 +25,18 @@ beforeEach(() => {
   clientes = new ClientesEmMemoria()
   impressoras = new ImpressorasEmMemoria()
   const usuarios = new UsuariosEmMemoria([usuarioCom('admin'), usuarioCom('tecnico')])
+  const contratos = new ContratosEmMemoria()
+  const leituras = new LeiturasEmMemoria()
+  const cobrancas = new CobrancasEmMemoria()
+  const hoje = () => '2026-05-15'
   app = criarApp({
-    clientes: new CasosDeUsoClientes(clientes, idsEmSequencia()),
-    impressoras: new CasosDeUsoImpressoras(impressoras, idsEmSequencia()),
+    clientes: new CasosDeUsoClientes(clientes, contratos, idsEmSequencia()),
+    impressoras: new CasosDeUsoImpressoras(impressoras, contratos, idsEmSequencia()),
     usuarios: new CasosDeUsoUsuarios(usuarios, idsEmSequencia()),
-    painel: new CasosDeUsoPainel(clientes, impressoras),
+    contratos: new CasosDeUsoContratos(contratos, clientes, impressoras, leituras, idsEmSequencia()),
+    leituras: new CasosDeUsoLeituras(leituras, contratos, idsEmSequencia(), hoje),
+    cobrancas: new CasosDeUsoCobrancas(cobrancas, idsEmSequencia(), hoje),
+    painel: new CasosDeUsoPainel(clientes, impressoras, cobrancas, hoje),
     autenticar: async (r) => r.headers.get('email') ?? 'admin@x.com',
   })
 })
@@ -85,4 +98,12 @@ test('falha inesperada não vaza detalhes', async () => {
 })
 test('respostas não ficam em cache', async () => {
   expect((await app.request('/api/eu')).headers.get('Cache-Control')).toBe('no-store')
+})
+
+test('competência ausente ou inválida é recusada', async () => {
+  expect((await app.request('/api/leituras')).status).toBe(400)
+  expect((await app.request('/api/leituras?competencia=2026-13')).status).toBe(400)
+  expect((await app.request('/api/leituras?competencia=2026-04')).status).toBe(200)
+  expect((await app.request('/api/cobrancas?competencia=abril')).status).toBe(400)
+  expect((await app.request('/api/cobrancas')).status).toBe(200)
 })

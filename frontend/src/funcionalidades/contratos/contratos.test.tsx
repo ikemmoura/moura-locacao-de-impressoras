@@ -1,0 +1,193 @@
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { Route, Routes } from 'react-router'
+import { expect, test } from 'vitest'
+import { hojeNoBrasil } from '../../../../shared/dominio/data'
+import { pagina, renderizar, simularApi } from '../../compartilhado/testes'
+import { condicoesParaTexto, lerCondicoes } from './condicoes'
+import { PaginaContrato } from './PaginaContrato'
+import { PaginaContratos } from './PaginaContratos'
+import { mesesParaComecar, mesSugerido } from './primeiraCobranca'
+
+const paginas = {
+  valorMinimoCentavos: 30_000,
+  franquiaPb: 3000,
+  franquiaCor: 0,
+  precoPb: 850,
+  precoCor: 5000,
+}
+const base = {
+  id: 'c1',
+  numero: 7,
+  clienteId: 'sol',
+  clienteNome: 'Escola Sol',
+  modalidade: 'fixo',
+  inicio: hojeNoBrasil(),
+  vigenciaAte: null,
+  primeiraCompetencia: '2026-01',
+  diaVencimento: 10,
+  paginas: null,
+  observacoes: null,
+  ultimoReajuste: null,
+  encerradoEm: null,
+}
+const instalada = {
+  id: 'i1',
+  contratoId: 'c1',
+  impressoraId: 'p1',
+  enderecoId: null,
+  valorMensalCentavos: 30_000,
+  instaladaEm: '2026-01-10',
+  contadorInicial: { pb: 0, cor: 0 },
+  retiradaEm: null,
+  contadorFinal: null,
+  impressora: 'HP M428',
+  numeroSerie: 'S1',
+  local: 'Matriz',
+}
+const sol = { id: 'sol', nome: 'Escola Sol', enderecos: [{ id: 'matriz', descricao: 'Matriz' }] }
+const livre = {
+  id: 'p2',
+  marca: 'Epson',
+  modelo: 'L15150',
+  numeroSerie: 'S2',
+  colorida: true,
+  contadorPb: 900,
+  contadorCor: 40,
+}
+
+const abrirContrato = (contrato: object, rotas = {}) => {
+  const chamadas = simularApi({ 'GET /contratos/c1': contrato, 'GET /clientes/sol': sol, ...rotas })
+  renderizar(
+    <Routes>
+      <Route path="/contratos/:id" element={<PaginaContrato />} />
+    </Routes>,
+    { rota: '/contratos/c1' },
+  )
+  return chamadas
+}
+const clicar = async (nome: string | RegExp) =>
+  userEvent.click(await screen.findByRole('button', { name: nome }))
+const janelaFechou = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+test('condições por página: ida e volta entre texto e valores', () => {
+  const texto = condicoesParaTexto(paginas)
+  expect(texto).toMatchObject({ valorMinimoCentavos: '300,00', precoPb: '0,085', precoCor: '0,5' })
+  expect(lerCondicoes(texto)).toEqual(paginas)
+  expect(() => lerCondicoes({ ...texto, precoPb: 'x' })).toThrow('Preço da página P&B')
+  expect(() => lerCondicoes(condicoesParaTexto(null))).toThrow('Valor mínimo')
+})
+test('contrato antigo começa a ser cobrado no mês atual, e o novo no mês do início', () => {
+  expect(mesSugerido('2020-03-10', '2026-05-15')).toBe('2026-05')
+  expect(mesSugerido('2026-05-10', '2026-05-15')).toBe('2026-05')
+  expect(mesSugerido('2026-06-01', '2026-05-15')).toBe('2026-06')
+  expect(mesesParaComecar('2020-03-10', '2026-05-15').map(([m]) => m)).toEqual([
+    '2020-03',
+    '2026-04',
+    '2026-05',
+    '2026-06',
+  ])
+  expect(mesesParaComecar('2026-05-10', '2026-05-15').map(([m]) => m)).toEqual(['2026-05', '2026-06'])
+})
+test('cria contrato por páginas com a franquia digitada', async () => {
+  const chamadas = simularApi({
+    'GET /contratos': pagina([]),
+    'GET /clientes': pagina([sol]),
+    'POST /contratos': base,
+  })
+  renderizar(<PaginaContratos />)
+  await clicar('Novo contrato')
+  await clicar('Escola Sol')
+  await userEvent.selectOptions(screen.getByLabelText('Tipo de contrato'), 'paginas')
+  await userEvent.type(screen.getByLabelText('Valor mínimo mensal (R$)'), '300')
+  await userEvent.type(screen.getByLabelText('Páginas P&B incluídas'), '3.000')
+  await userEvent.type(screen.getByLabelText('Página P&B excedente (R$)'), '0,085')
+  await clicar('Salvar')
+  await janelaFechou()
+  expect(chamadas.find((c) => c.metodo === 'POST')!.corpo).toMatchObject({
+    clienteId: 'sol',
+    modalidade: 'paginas',
+    diaVencimento: 10,
+    paginas: { ...paginas, precoCor: 0 },
+  })
+})
+test('sem cliente escolhido, avisa antes de enviar', async () => {
+  const chamadas = simularApi({ 'GET /contratos': pagina([]), 'GET /clientes': pagina([sol]) })
+  renderizar(<PaginaContratos />)
+  await clicar('Novo contrato')
+  await clicar('Salvar')
+  expect((await screen.findByRole('alert')).textContent).toBe('Escolha o cliente')
+  expect(chamadas.some((c) => c.metodo === 'POST')).toBe(false)
+})
+test('instala impressora partindo do contador dela', async () => {
+  const chamadas = abrirContrato(
+    { ...base, instalacoes: [] },
+    { 'GET /impressoras': pagina([livre]), 'POST /contratos/c1/instalacoes': base },
+  )
+  await clicar('Instalar impressora')
+  await clicar(/Epson L15150/)
+  await userEvent.selectOptions(screen.getByLabelText('Local'), 'matriz')
+  await userEvent.type(screen.getByLabelText('Valor mensal (R$)'), '250,00')
+  await clicar('Instalar')
+  await janelaFechou()
+  expect(chamadas.find((c) => c.metodo === 'POST')!.corpo).toMatchObject({
+    impressoraId: 'p2',
+    enderecoId: 'matriz',
+    valorMensalCentavos: 25_000,
+    contadorInicial: { pb: 900, cor: 40 },
+  })
+  expect(chamadas.find((c) => c.rota.startsWith('/impressoras'))!.rota).toContain('livre=1')
+})
+test('retira exigindo o contador final', async () => {
+  const chamadas = abrirContrato(
+    { ...base, instalacoes: [instalada] },
+    { 'POST /contratos/c1/instalacoes/i1/retirada': base },
+  )
+  await clicar('Retirar')
+  await clicar('Retirar')
+  expect((await screen.findByRole('alert')).textContent).toBe('Informe o contador final')
+  await userEvent.type(screen.getByLabelText('Contador final P&B'), '1.200')
+  await clicar('Retirar')
+  await janelaFechou()
+  expect(chamadas.find((c) => c.metodo === 'POST')!.corpo).toMatchObject({
+    destino: 'disponivel',
+    contadorFinal: { pb: 1200, cor: 0 },
+  })
+})
+test('muda o valor mensal de uma impressora', async () => {
+  const chamadas = abrirContrato(
+    { ...base, instalacoes: [instalada] },
+    { 'PUT /contratos/c1/instalacoes/i1': base },
+  )
+  await clicar('Mudar valor')
+  const valor = screen.getByLabelText('Valor mensal (R$)')
+  await userEvent.clear(valor)
+  await userEvent.type(valor, '320,50')
+  await clicar('Salvar')
+  await janelaFechou()
+  expect(chamadas.find((c) => c.metodo === 'PUT')!.corpo).toEqual({ valorMensalCentavos: 32_050 })
+})
+test('reajuste só aparece depois de um ano, e envia o percentual', async () => {
+  const chamadas = abrirContrato(
+    { ...base, inicio: '2020-01-01', instalacoes: [] },
+    { 'POST /contratos/c1/reajuste': base },
+  )
+  await clicar('Reajustar')
+  await userEvent.type(screen.getByLabelText('Percentual (%)'), '4,62')
+  await clicar('Reajustar')
+  await janelaFechou()
+  expect(chamadas.find((c) => c.metodo === 'POST')!.corpo).toMatchObject({ percentual: 462 })
+})
+test('encerrar só com todas as impressoras retiradas; encerrado não tem ações', async () => {
+  abrirContrato({ ...base, instalacoes: [instalada] })
+  await screen.findByRole('button', { name: 'Instalar impressora' })
+  expect(screen.queryByRole('button', { name: 'Encerrar' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Reajustar' })).toBeNull()
+})
+test('contrato encerrado é só leitura', async () => {
+  const retirada = { ...instalada, retiradaEm: '2026-05-10', contadorFinal: { pb: 1200, cor: 0 } }
+  abrirContrato({ ...base, encerradoEm: '2026-06-01', instalacoes: [retirada] })
+  expect(await screen.findByText('Encerrado em')).toBeTruthy()
+  expect(screen.getByText(/contador final: 1.200 P&B/)).toBeTruthy()
+  expect(screen.queryByRole('button')).toBeNull()
+})

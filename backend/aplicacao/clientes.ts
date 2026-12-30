@@ -11,11 +11,12 @@ import type { Usuario } from '../../shared/dominio/usuario'
 import { ErroAplicacao } from './erros'
 import { montarPagina, recorteDaPagina } from './paginacao'
 import { exigirPermissao } from './permissao'
-import type { GeradorDeId, RepositorioClientes } from './portas'
+import type { GeradorDeId, RepositorioClientes, RepositorioContratos } from './portas'
 
 export class CasosDeUsoClientes {
   constructor(
     private readonly clientes: RepositorioClientes,
+    private readonly contratos: Pick<RepositorioContratos, 'clienteTemContratoAtivo'>,
     private readonly novoId: GeradorDeId,
   ) {}
 
@@ -46,6 +47,8 @@ export class CasosDeUsoClientes {
   async alterar(ator: Usuario, id: string, dados: DadosCliente): Promise<Cliente> {
     exigirPermissao(ator, 'clientes')
     const antes = await this.buscar(id)
+    if (antes.ativo && !dados.ativo && (await this.contratos.clienteTemContratoAtivo(id)))
+      throw new ErroAplicacao('conflito', 'Encerre os contratos deste cliente antes de desativá-lo', 'ativo')
     const depois = this.montar(id, dados, antes)
     await this.clientes.alterar(depois, {
       usuarioId: ator.id,

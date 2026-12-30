@@ -1,5 +1,7 @@
 import { sql } from 'drizzle-orm'
-import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { FORMAS_PAGAMENTO, type ItemCobranca } from '../../../shared/dominio/cobranca'
+import { MODALIDADES } from '../../../shared/dominio/contrato'
 import { STATUS_IMPRESSORA } from '../../../shared/dominio/impressora'
 import { PAPEIS } from '../../../shared/dominio/usuario'
 
@@ -98,6 +100,105 @@ export const impressoras = sqliteTable(
     atualizadoEm: atualizadoEm(),
   },
   (t) => [index('impressoras_status').on(t.status)],
+)
+
+export const contratos = sqliteTable(
+  'contratos',
+  {
+    id: id(),
+    numero: integer().notNull().unique(),
+    clienteId: text('cliente_id')
+      .notNull()
+      .references(() => clientes.id),
+    modalidade: text({ enum: MODALIDADES }).notNull(),
+    inicio: text().notNull(),
+    vigenciaAte: text('vigencia_ate'),
+    primeiraCompetencia: text('primeira_competencia').notNull(),
+    diaVencimento: integer('dia_vencimento').notNull(),
+    /** Preenchidos só na modalidade "paginas". Preços em centésimos de centavo. */
+    valorMinimoCentavos: integer('valor_minimo_centavos'),
+    franquiaPb: integer('franquia_pb'),
+    franquiaCor: integer('franquia_cor'),
+    precoPb: integer('preco_pb'),
+    precoCor: integer('preco_cor'),
+    ultimoReajuste: text('ultimo_reajuste'),
+    encerradoEm: text('encerrado_em'),
+    observacoes: text(),
+    criadoEm: criadoEm(),
+  },
+  (t) => [index('contratos_cliente').on(t.clienteId)],
+)
+
+export const contratoImpressoras = sqliteTable(
+  'contrato_impressoras',
+  {
+    id: id(),
+    contratoId: text('contrato_id')
+      .notNull()
+      .references(() => contratos.id),
+    impressoraId: text('impressora_id')
+      .notNull()
+      .references(() => impressoras.id),
+    enderecoId: text('endereco_id').references(() => clienteEnderecos.id),
+    valorMensalCentavos: integer('valor_mensal_centavos').notNull(),
+    instaladaEm: text('instalada_em').notNull(),
+    contadorInicialPb: integer('contador_inicial_pb').notNull(),
+    contadorInicialCor: integer('contador_inicial_cor').notNull(),
+    retiradaEm: text('retirada_em'),
+    contadorFinalPb: integer('contador_final_pb'),
+    contadorFinalCor: integer('contador_final_cor'),
+  },
+  (t) => [
+    index('contrato_impressoras_contrato').on(t.contratoId),
+    index('contrato_impressoras_endereco').on(t.enderecoId),
+    // Uma impressora só pode estar em um lugar por vez.
+    uniqueIndex('contrato_impressoras_instalada')
+      .on(t.impressoraId)
+      .where(sql`retirada_em IS NULL`),
+  ],
+)
+
+export const leituras = sqliteTable(
+  'leituras',
+  {
+    id: id(),
+    instalacaoId: text('instalacao_id')
+      .notNull()
+      .references(() => contratoImpressoras.id),
+    competencia: text().notNull(),
+    data: text().notNull(),
+    contadorPb: integer('contador_pb').notNull(),
+    contadorCor: integer('contador_cor').notNull(),
+  },
+  (t) => [uniqueIndex('leituras_instalacao_competencia').on(t.instalacaoId, t.competencia)],
+)
+
+export const cobrancas = sqliteTable(
+  'cobrancas',
+  {
+    id: id(),
+    contratoId: text('contrato_id')
+      .notNull()
+      .references(() => contratos.id),
+    competencia: text().notNull(),
+    vencimento: text().notNull(),
+    totalCentavos: integer('total_centavos').notNull(),
+    status: text({ enum: ['aberta', 'paga', 'cancelada'] }).notNull(),
+    /** Itens como foram calculados. Nunca são consultados separadamente. */
+    itens: text({ mode: 'json' }).$type<ItemCobranca[]>().notNull(),
+    pagoEm: text('pago_em'),
+    valorPagoCentavos: integer('valor_pago_centavos'),
+    formaPagamento: text('forma_pagamento', { enum: FORMAS_PAGAMENTO }),
+    motivoCancelamento: text('motivo_cancelamento'),
+    criadoEm: criadoEm(),
+  },
+  (t) => [
+    index('cobrancas_vencimento').on(t.status, t.vencimento),
+    // Uma cobrança válida por contrato e mês; as canceladas ficam no histórico.
+    uniqueIndex('cobrancas_contrato_competencia')
+      .on(t.contratoId, t.competencia)
+      .where(sql`status <> 'cancelada'`),
+  ],
 )
 
 export const logAuditoria = sqliteTable(

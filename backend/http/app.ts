@@ -2,7 +2,10 @@ import { Hono } from 'hono'
 import type { RespostaErro } from '../../shared/contratos/respostas'
 import { ErroAplicacao, type TipoErro } from '../aplicacao/erros'
 import { rotasClientes } from './rotas/clientes'
+import { rotasCobrancas } from './rotas/cobrancas'
+import { rotasContratos } from './rotas/contratos'
 import { rotasImpressoras } from './rotas/impressoras'
+import { rotasLeituras } from './rotas/leituras'
 import { rotasUsuarios } from './rotas/usuarios'
 import type { AmbienteHttp, Dependencias } from './tipos'
 
@@ -17,7 +20,7 @@ const STATUS_HTTP = {
 
 const METODOS_DE_LEITURA = ['GET', 'HEAD']
 
-export function criarApp({ clientes, impressoras, usuarios, painel, autenticar }: Dependencias) {
+export function criarApp(casos: Dependencias) {
   const app = new Hono<AmbienteHttp>().basePath('/api')
 
   app.use(async (c, proximo) => {
@@ -26,15 +29,18 @@ export function criarApp({ clientes, impressoras, usuarios, painel, autenticar }
     if (!METODOS_DE_LEITURA.includes(c.req.method) && !enviaJson)
       return c.json<RespostaErro>({ erro: 'Envie os dados em JSON' }, 415)
     c.header('Cache-Control', 'no-store')
-    c.set('usuario', await usuarios.entrar(await autenticar(c.req.raw)))
+    c.set('usuario', await casos.usuarios.entrar(await casos.autenticar(c.req.raw)))
     await proximo()
   })
 
   app.get('/eu', (c) => c.json(c.get('usuario')))
-  app.get('/painel', async (c) => c.json(await painel.resumir()))
-  app.route('/clientes', rotasClientes(clientes))
-  app.route('/impressoras', rotasImpressoras(impressoras))
-  app.route('/usuarios', rotasUsuarios(usuarios))
+  app.get('/painel', async (c) => c.json(await casos.painel.resumir(c.get('usuario'))))
+  app.route('/clientes', rotasClientes(casos.clientes))
+  app.route('/impressoras', rotasImpressoras(casos.impressoras))
+  app.route('/contratos', rotasContratos(casos.contratos))
+  app.route('/leituras', rotasLeituras(casos.leituras))
+  app.route('/cobrancas', rotasCobrancas(casos.cobrancas))
+  app.route('/usuarios', rotasUsuarios(casos.usuarios))
 
   app.notFound((c) => c.json<RespostaErro>({ erro: 'Endereço não encontrado' }, 404))
   app.onError((erro, c) => {

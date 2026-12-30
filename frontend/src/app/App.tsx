@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { Navigate, Route, Routes } from 'react-router'
-import { podeEditar, type Usuario } from '../../../shared/dominio/usuario'
+import { podeEditar, type Area, type Usuario } from '../../../shared/dominio/usuario'
 import { api } from '../compartilhado/api'
 import { ContextoUsuario } from '../compartilhado/sessao'
 import { Botao } from '../compartilhado/ui'
 import { Menu } from './Menu'
-import { PAGINAS } from './paginas'
+import { PAGINAS, PAGINAS_INTERNAS } from './paginas'
 import { TelaDeEntrada } from './TelaDeEntrada'
 
 export function App() {
@@ -18,14 +18,15 @@ export function App() {
       </TelaDeEntrada>
     )
 
-  const paginas = PAGINAS.filter((p) => !p.area || podeEditar(usuario.papel, p.area))
+  const permitida = (p: { area?: Area }) => !p.area || podeEditar(usuario.papel, p.area)
+  const paginas = PAGINAS.filter(permitida)
   return (
     <ContextoUsuario value={usuario}>
       <div className="md:grid md:min-h-dvh md:grid-cols-[15rem_1fr]">
         <Menu paginas={paginas} />
         <main className="mx-auto w-full max-w-6xl min-w-0 p-4 pb-24 md:p-8">
           <Routes>
-            {paginas.map(({ rota, Pagina }) => (
+            {[...paginas, ...PAGINAS_INTERNAS.filter(permitida)].map(({ rota, Pagina }) => (
               <Route key={rota} path={rota} element={<Pagina />} />
             ))}
             <Route path="*" element={<Navigate to="/" replace />} />

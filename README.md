@@ -1,6 +1,6 @@
 # Moura · Locação de impressoras
 
-Sistema interno de gestão da Moura. Pronto na fase 1: login, clientes, impressoras, importação de planilhas, usuários e painel.
+Sistema interno de gestão da Moura. Pronto até a fase 2: login, clientes, impressoras, contratos (valor fixo ou por páginas com franquia), leituras, cobranças, importação de planilhas, usuários e painel.
 
 - [Arquitetura, com diagramas](docs/arquitetura.md)
 - [Identidade visual](docs/identidade-visual.md)

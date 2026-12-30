@@ -10,9 +10,14 @@ const dados = (parte: Partial<EntradaImpressora> = {}) =>
 
 let repositorio: ImpressorasEmMemoria
 let impressoras: CasosDeUsoImpressoras
+let instalada = false
 beforeEach(() => {
   repositorio = new ImpressorasEmMemoria()
-  impressoras = new CasosDeUsoImpressoras(repositorio, idsEmSequencia())
+  impressoras = new CasosDeUsoImpressoras(
+    repositorio,
+    { impressoraEstaInstalada: async () => instalada },
+    idsEmSequencia(),
+  )
 })
 
 test('listar repassa busca, status e página', async () => {
@@ -29,6 +34,17 @@ test('técnico cadastra e altera, com auditoria', async () => {
 test('impressora inexistente falha', async () => {
   await expect(impressoras.buscar('x')).rejects.toMatchObject({ tipo: 'nao-encontrado' })
   await expect(impressoras.alterar(tecnico, 'x', dados())).rejects.toMatchObject({ tipo: 'nao-encontrado' })
+})
+test('status de impressora em contrato só muda pela retirada', async () => {
+  const locada = await impressoras.cadastrar(tecnico, dados({ status: 'locada' }))
+  instalada = true
+  await expect(impressoras.alterar(tecnico, locada.id, dados({ status: 'baixada' }))).rejects.toMatchObject({
+    tipo: 'conflito',
+    campo: 'status',
+  })
+  const mesma = dados({ status: 'locada', patrimonio: 'P1' })
+  expect(await impressoras.alterar(tecnico, locada.id, mesma)).toMatchObject({ patrimonio: 'P1' })
+  instalada = false
 })
 test('importar ignora números de série repetidos', async () => {
   await impressoras.cadastrar(tecnico, dados())

@@ -97,58 +97,93 @@ Organizado por funcionalidade. Uma funcionalidade nunca importa outra; o que é 
 ```mermaid
 flowchart TB
   app["app<br/>menu, rotas e tela de entrada"]
-  app --> painel & clientes & impressoras & importacao & usuarios
-  painel & clientes & impressoras & importacao & usuarios --> comp["compartilhado<br/>API, sessão, botões, tabelas"]
+  app --> painel & clientes & impressoras & contratos & leituras & cobrancas & importacao & usuarios
+  painel & clientes & impressoras & contratos & leituras & cobrancas & importacao & usuarios --> comp["compartilhado<br/>API, sessão, botões, tabelas"]
   comp --> shared["shared<br/>mesmas regras do backend"]
   app --> marca["marca<br/>logo e fita"]
 ```
 
 ## 5. Dados
 
-**Construído na fase 1:**
+**Construído:**
 
 ```mermaid
 erDiagram
   CLIENTES ||--o{ CLIENTE_CONTATOS : tem
   CLIENTES ||--o{ CLIENTE_ENDERECOS : "instala em"
+  CLIENTES ||--o{ CONTRATOS : assina
+  CONTRATOS ||--o{ CONTRATO_IMPRESSORAS : inclui
+  IMPRESSORAS ||--o{ CONTRATO_IMPRESSORAS : "é locada em"
+  CLIENTE_ENDERECOS |o--o{ CONTRATO_IMPRESSORAS : abriga
+  CONTRATO_IMPRESSORAS ||--o{ LEITURAS : recebe
+  CONTRATOS ||--o{ COBRANCAS : gera
   USUARIOS ||--o{ LOG_AUDITORIA : gera
-  CLIENTES {
-    text documento UK
-    text nome
-    boolean ativo
+  CONTRATOS {
+    int numero UK
+    text modalidade
+    int valor_minimo_centavos
+    int franquia_pb
+    int preco_pb
+  }
+  CONTRATO_IMPRESSORAS {
+    int valor_mensal_centavos
+    text instalada_em
+    text retirada_em
+  }
+  LEITURAS {
+    text competencia
+    int contador_pb
+    int contador_cor
+  }
+  COBRANCAS {
+    text competencia
+    text vencimento
+    text status
+    json itens
   }
   IMPRESSORAS {
     text numero_serie UK
     text status
-    int contador_pb
-    int contador_cor
-  }
-  USUARIOS {
-    text email UK
-    text papel
-  }
-  LOG_AUDITORIA {
-    text acao
-    json dados
   }
 ```
+
+O próprio banco impede o que mais daria prejuízo: a mesma impressora em dois contratos e o mesmo mês cobrado duas vezes.
 
 **Planejado para as próximas fases:**
 
 ```mermaid
 erDiagram
-  CLIENTES ||--o{ CONTRATOS : assina
-  CONTRATOS ||--|{ CONTRATO_IMPRESSORAS : inclui
-  IMPRESSORAS ||--o{ CONTRATO_IMPRESSORAS : "é locada em"
-  CONTRATO_IMPRESSORAS ||--o{ LEITURAS : recebe
-  CONTRATOS ||--o{ COBRANCAS : gera
-  COBRANCAS ||--|{ COBRANCA_ITENS : detalha
   DESPESAS_RECORRENTES ||--o{ CONTAS_A_PAGAR : gera
   PRODUTOS ||--o{ MOVIMENTOS_ESTOQUE : movimenta
   IMPRESSORAS ||--o{ MANUTENCOES : recebe
 ```
 
-## 6. Testes
+## 6. Do contrato ao recebimento
+
+```mermaid
+flowchart TB
+  gerar["Gerar cobranças do mês"] --> tipo{"Tipo do contrato"}
+  tipo -->|valor fixo| fixo["Soma o valor de cada<br/>impressora instalada"]
+  tipo -->|por páginas| lida{"Todas as leituras<br/>foram feitas?"}
+  lida -->|não| pend["Fica pendente, com o motivo"]
+  lida -->|sim| paginas["Valor mínimo +<br/>páginas acima da franquia"]
+  fixo --> aberta["Aberta"]
+  paginas --> aberta
+  aberta -->|receber| paga["Paga"]
+  paga -->|desfazer| aberta
+  aberta -->|cancelar, com motivo| cancelada["Cancelada<br/>o mês pode ser cobrado de novo"]
+```
+
+As regras, em `shared/dominio/cobranca.ts` e `contrato.ts`:
+
+- **Franquia:** vale para o contrato todo. As páginas de todas as impressoras são somadas; P&B e coloridas têm franquias separadas.
+- **Mês incompleto:** valor fixo, mínimo e franquia são proporcionais aos dias. O dia da retirada não é cobrado.
+- **Vencimento:** no dia combinado do mês seguinte ao cobrado. Dia 31 vira o último dia em meses mais curtos.
+- **Ordem:** um contrato por páginas só cobra um mês depois de cobrar o anterior.
+- **Cobrança gerada não muda:** ela guarda os valores do dia em que foi gerada. O que alteraria um mês já cobrado é recusado até a cobrança ser cancelada.
+- **Reajuste:** liberado um ano depois do início ou do último reajuste, e só vale para cobranças futuras.
+
+## 7. Testes
 
 | Tipo        | O que verifica                                        | Onde                           |
 | ----------- | ----------------------------------------------------- | ------------------------------ |
@@ -157,7 +192,7 @@ erDiagram
 | Arquitetura | Se as camadas respeitam as setas                      | `testes/arquitetura.test.ts`   |
 | Integração  | A API completa com um D1 local                        | `testes/integracao`            |
 
-## 7. Como criar uma funcionalidade
+## 8. Como criar uma funcionalidade
 
 1. Regras em `shared/dominio` e formato dos dados em `shared/contratos`.
 2. Interface do repositório em `backend/aplicacao/portas.ts` e o caso de uso ao lado.

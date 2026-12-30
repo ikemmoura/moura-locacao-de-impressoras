@@ -10,9 +10,14 @@ const dados = (parte: Partial<EntradaCliente> = {}) =>
 
 let repositorio: ClientesEmMemoria
 let clientes: CasosDeUsoClientes
+let temContrato = false
 beforeEach(() => {
   repositorio = new ClientesEmMemoria()
-  clientes = new CasosDeUsoClientes(repositorio, idsEmSequencia())
+  clientes = new CasosDeUsoClientes(
+    repositorio,
+    { clienteTemContratoAtivo: async () => temContrato },
+    idsEmSequencia(),
+  )
 })
 
 test('listar traduz a página em recorte e repassa os filtros', async () => {
@@ -60,6 +65,19 @@ describe('alterar', () => {
     expect(depois.contatos.map((c) => c.id)).not.toContain('de-outro')
     expect(new Set(depois.contatos.map((c) => c.id)).size).toBe(3)
     expect(repositorio.auditorias[1]).toMatchObject({ acao: 'alterar', dados: { antes, depois } })
+  })
+  test('cliente com contrato ativo não pode ser desativado', async () => {
+    const cliente = await clientes.cadastrar(financeiro, dados())
+    temContrato = true
+    await expect(
+      clientes.alterar(financeiro, cliente.id, { ...cliente, ativo: false }),
+    ).rejects.toMatchObject({
+      tipo: 'conflito',
+    })
+    temContrato = false
+    expect(await clientes.alterar(financeiro, cliente.id, { ...cliente, ativo: false })).toMatchObject({
+      ativo: false,
+    })
   })
   test('técnico não pode e cliente inexistente falha', async () => {
     await expect(clientes.alterar(tecnico, 'x', dados())).rejects.toMatchObject({ tipo: 'sem-permissao' })

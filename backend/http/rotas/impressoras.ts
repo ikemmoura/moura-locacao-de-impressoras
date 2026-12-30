@@ -13,6 +13,7 @@ export function rotasImpressoras(impressoras: CasosDeUsoImpressoras) {
         await impressoras.listar({
           busca: c.req.query('q'),
           status: STATUS_IMPRESSORA.find((s) => s === c.req.query('status')),
+          livre: c.req.query('livre') === '1',
           pagina: lerPagina(c.req),
         }),
       ),

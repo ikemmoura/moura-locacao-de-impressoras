@@ -1,0 +1,196 @@
+import { and, count, desc, eq, gte, lt, or, sql, type SQL } from 'drizzle-orm'
+import type { Cobranca, ContratoACobrar, ResumoCobranca } from '../../../shared/dominio/cobranca'
+import { competenciaDe, primeiroDia, somarMeses } from '../../../shared/dominio/data'
+import { ErroAplicacao } from '../../aplicacao/erros'
+import type {
+  FiltroCobrancas,
+  Recorte,
+  RegistroAuditoria,
+  RepositorioCobrancas,
+} from '../../aplicacao/portas'
+import type { Banco } from './banco'
+import { filtroDeBusca } from './busca'
+import { paraContrato, paraInstalacaoDetalhada, selecionarInstalacoes } from './repositorio-contratos'
+import { clientes, cobrancas, contratoImpressoras, contratos, leituras } from './tabelas'
+
+const JA_COBRADO = new ErroAplicacao(
+  'conflito',
+  'Estas cobranças acabaram de ser geradas. Recarregue a página.',
+)
+
+const colunas = {
+  cobranca: cobrancas,
+  contratoNumero: contratos.numero,
+  clienteNome: sql<string>`${clientes.nome}`.as('cliente_nome'),
+}
+
+export class RepositorioCobrancasD1 implements RepositorioCobrancas {
+  constructor(private readonly banco: Banco) {}
+
+  async listar(filtro: Recorte & FiltroCobrancas) {
+    const db = this.banco.consultas
+    const onde = and(
+      filtroDeBusca(clientes.busca, filtro.busca),
+      filtro.competencia ? eq(cobrancas.competencia, filtro.competencia) : undefined,
+      filtroDeSituacao(filtro),
+    )
+    const [linhas, totais] = await db.batch([
+      db
+        .select(colunas)
+        .from(cobrancas)
+        .innerJoin(contratos, eq(contratos.id, cobrancas.contratoId))
+        .innerJoin(clientes, eq(clientes.id, contratos.clienteId))
+        .where(onde)
+        .orderBy(desc(cobrancas.vencimento), sql`${clientes.nome} COLLATE NOCASE`, cobrancas.id)
+        .limit(filtro.limite)
+        .offset(filtro.pular),
+      db
+        .select({ total: count() })
+        .from(cobrancas)
+        .innerJoin(contratos, eq(contratos.id, cobrancas.contratoId))
+        .innerJoin(clientes, eq(clientes.id, contratos.clienteId))
+        .where(onde),
+    ])
+    const itens = linhas.map(({ cobranca, ...resto }): ResumoCobranca => {
+      const { itens: _, ...resumo } = paraCobranca(cobranca)
+      return { ...resumo, ...resto }
+    })
+    return { itens, total: totais[0]!.total }
+  }
+
+  async buscar(id: string) {
+    const linha = await this.banco.consultas
+      .select(colunas)
+      .from(cobrancas)
+      .innerJoin(contratos, eq(contratos.id, cobrancas.contratoId))
+      .innerJoin(clientes, eq(clientes.id, contratos.clienteId))
+      .where(eq(cobrancas.id, id))
+      .get()
+    return (
+      linha && {
+        ...paraCobranca(linha.cobranca),
+        contratoNumero: linha.contratoNumero,
+        clienteNome: linha.clienteNome,
+      }
+    )
+  }
+
+  async contratosACobrar(competencia: string): Promise<ContratoACobrar[]> {
+    const db = this.banco.consultas
+    const aCobrar = and(
+      sql`${contratos.primeiraCompetencia} <= ${competencia}`,
+      sql`(${contratos.encerradoEm} IS NULL OR ${contratos.encerradoEm} > ${primeiroDia(competencia)})`,
+      sql`NOT EXISTS (SELECT 1 FROM cobrancas co WHERE co.contrato_id = ${contratos.id}
+        AND co.competencia = ${competencia} AND co.status <> 'cancelada')`,
+    )
+    const idsACobrar = db.select({ id: contratos.id }).from(contratos).where(aCobrar)
+    const [linhas, instalacoes, lidas, anteriores] = await db.batch([
+      db
+        .select({ contrato: contratos, clienteNome: sql<string>`${clientes.nome}`.as('cliente_nome') })
+        .from(contratos)
+        .innerJoin(clientes, eq(clientes.id, contratos.clienteId))
+        .where(aCobrar)
+        .orderBy(contratos.numero),
+      selecionarInstalacoes(this.banco)
+        .where(sql`${contratoImpressoras.contratoId} IN ${idsACobrar}`)
+        .orderBy(contratoImpressoras.instaladaEm, contratoImpressoras.id),
+      // Só importam a leitura do mês e a última antes dele.
+      db
+        .select()
+        .from(leituras)
+        .where(
+          or(
+            eq(leituras.competencia, competencia),
+            sql`${leituras.competencia} = (SELECT max(x.competencia) FROM leituras x
+              WHERE x.instalacao_id = ${leituras.instalacaoId} AND x.competencia < ${competencia})`,
+          ),
+        ),
+      db
+        .select({ contratoId: cobrancas.contratoId })
+        .from(cobrancas)
+        .where(
+          and(
+            eq(cobrancas.competencia, somarMeses(competencia, -1)),
+            sql`${cobrancas.status} <> 'cancelada'`,
+          ),
+        ),
+    ])
+    const cobradosAntes = new Set(anteriores.map((a) => a.contratoId))
+    const leituraDe = new Map(
+      lidas.map((l) => [
+        `${l.instalacaoId} ${l.competencia === competencia}`,
+        { pb: l.contadorPb, cor: l.contadorCor },
+      ]),
+    )
+    const porContrato = Map.groupBy(instalacoes.map(paraInstalacaoDetalhada), (i) => i.contratoId)
+    return linhas.map(({ contrato, clienteNome }) => ({
+      ...paraContrato(contrato),
+      clienteNome,
+      competenciasCobradas: cobradosAntes.has(contrato.id) ? [somarMeses(competencia, -1)] : [],
+      instalacoes: (porContrato.get(contrato.id) ?? []).map((i) => ({
+        ...i,
+        leituraAnterior: leituraDe.get(`${i.id} false`) ?? i.contadorInicial,
+        leituraAtual: leituraDe.get(`${i.id} true`) ?? null,
+      })),
+    }))
+  }
+
+  async totais(hoje: string) {
+    const mes = primeiroDia(competenciaDe(hoje))
+    const proximoMes = primeiroDia(somarMeses(competenciaDe(hoje), 1))
+    const linha = await this.banco.consultas.get<Record<'aReceber' | 'atrasado' | 'recebido', number>>(sql`
+      SELECT
+        coalesce(sum(CASE WHEN status = 'aberta' AND vencimento >= ${hoje} THEN total_centavos END), 0) AS aReceber,
+        coalesce(sum(CASE WHEN status = 'aberta' AND vencimento < ${hoje} THEN total_centavos END), 0) AS atrasado,
+        coalesce(sum(CASE WHEN status = 'paga' AND pago_em >= ${mes} AND pago_em < ${proximoMes}
+          THEN valor_pago_centavos END), 0) AS recebido
+      FROM cobrancas`)
+    return {
+      aReceberCentavos: linha!.aReceber,
+      atrasadoCentavos: linha!.atrasado,
+      recebidoCentavos: linha!.recebido,
+    }
+  }
+
+  async inserir(novas: Cobranca[], auditoria: RegistroAuditoria) {
+    await this.banco.gravar([inserirCobrancas(novas)], auditoria, JA_COBRADO)
+  }
+
+  async alterar(cobranca: Cobranca, auditoria: RegistroAuditoria) {
+    const { status, pagamento, motivoCancelamento } = cobranca
+    const atualizar = this.banco.consultas
+      .update(cobrancas)
+      .set({
+        status,
+        motivoCancelamento,
+        pagoEm: pagamento?.data ?? null,
+        valorPagoCentavos: pagamento?.valorCentavos ?? null,
+        formaPagamento: pagamento?.forma ?? null,
+      })
+      .where(eq(cobrancas.id, cobranca.id))
+    await this.banco.gravar([atualizar], auditoria, JA_COBRADO)
+  }
+}
+
+function filtroDeSituacao({ situacao, hoje }: FiltroCobrancas): SQL | undefined {
+  if (!situacao) return undefined
+  if (situacao === 'atrasada') return and(eq(cobrancas.status, 'aberta'), lt(cobrancas.vencimento, hoje))
+  if (situacao === 'aberta') return and(eq(cobrancas.status, 'aberta'), gte(cobrancas.vencimento, hoje))
+  return eq(cobrancas.status, situacao)
+}
+
+function inserirCobrancas(novas: Cobranca[]): SQL {
+  return sql`
+    INSERT INTO cobrancas (id, contrato_id, competencia, vencimento, total_centavos, status, itens)
+    SELECT value->>'id', value->>'contratoId', value->>'competencia', value->>'vencimento',
+      value->>'totalCentavos', value->>'status', value->'itens'
+    FROM json_each(${JSON.stringify(novas)})`
+}
+
+function paraCobranca(linha: typeof cobrancas.$inferSelect): Cobranca {
+  const { pagoEm, valorPagoCentavos, formaPagamento, criadoEm: _, ...campos } = linha
+  return {
+    ...campos,
+    pagamento: pagoEm ? { data: pagoEm, valorCentavos: valorPagoCentavos!, forma: formaPagamento! } : null,
+  }
+}

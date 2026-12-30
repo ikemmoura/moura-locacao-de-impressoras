@@ -13,3 +13,24 @@ export function formatarReais(centavos: number | null | undefined): string {
   if (centavos == null) return ''
   return (centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 }
+
+// Preço por página tem mais casas que o centavo: é guardado em centésimos de centavo (R$ 0,085 = 850).
+
+export function lerPrecoPorPagina(texto: string): number | null {
+  const t = texto.replace(/R\$|\s/g, '').replace(',', '.')
+  return /^\d+(\.\d{1,4})?$/.test(t) ? Math.round(Number(t) * 10_000) : null
+}
+
+export function formatarPrecoPorPagina(preco: number): string {
+  return (preco / 10_000).toLocaleString('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+    maximumFractionDigits: 4,
+  })
+}
+
+export const valorDasPaginas = (paginas: number, preco: number) => Math.round((paginas * preco) / 100)
+
+/** Para preencher campos de edição: 190050 → "1.900,50". */
+export const centavosParaTexto = (centavos: number | null | undefined) =>
+  centavos == null ? '' : (centavos / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 })

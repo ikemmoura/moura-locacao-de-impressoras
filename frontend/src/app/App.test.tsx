@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import { renderizar, simularApi } from '../compartilhado/testes'
 import { App } from './App'
@@ -15,6 +16,7 @@ test('o menu mostra só o que o perfil pode usar', async () => {
     'Painel',
     'Clientes',
     'Impressoras',
+    'Leituras',
   ])
 })
 test('rota sem permissão volta ao painel', async () => {
@@ -32,4 +34,13 @@ test('a tela de entrada apresenta a marca', () => {
   renderizar(<App />)
   expect(screen.getByAltText(/Um nome forte em informática/)).toBeTruthy()
   expect(screen.getByText('Mais de 40 anos no mercado')).toBeTruthy()
+})
+
+test('no celular, o que não cabe na barra fica em "Mais"', async () => {
+  simularApi({ 'GET /eu': usuario('admin'), 'GET /painel': painel })
+  renderizar(<App />)
+  const usuarios = await screen.findByRole('link', { name: 'Usuários' })
+  expect(usuarios.className).toContain('max-md:hidden')
+  await userEvent.click(screen.getByRole('button', { name: 'Mais' }))
+  expect(usuarios.className).not.toContain('max-md:hidden')
 })
