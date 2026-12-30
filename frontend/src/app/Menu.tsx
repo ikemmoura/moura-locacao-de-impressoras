@@ -27,9 +27,7 @@ export function Menu({ paginas }: { paginas: PaginaDoSistema[] }) {
       <aside className="fixed inset-x-0 bottom-0 z-30 bg-marca-noite md:sticky md:top-0 md:flex md:h-dvh md:flex-col">
         <div className="hidden bg-white md:block">
           <LogoMoura className="mx-auto w-44 pt-6 pb-1" />
-          <div className="bg-linear-to-b from-white from-50% to-marca-noite to-50%">
-            <Fita className="h-7" />
-          </div>
+          <Fita className="h-8" />
         </div>
         <nav aria-label="Principal" className="flex md:mt-4 md:grid md:gap-1 md:px-3">
           {paginas.map(({ rota, nome, Icone }) => (
