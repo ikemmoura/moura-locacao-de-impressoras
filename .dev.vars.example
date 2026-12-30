@@ -1,0 +1,3 @@
+# Copie para .dev.vars. Só vale em localhost: simula o login do Cloudflare Access.
+DEV_USER_EMAIL=dev@exemplo.com
+ADMIN_EMAIL=dev@exemplo.com

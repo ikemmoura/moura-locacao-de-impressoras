@@ -1,0 +1,28 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "locadora-impressoras",
+  "main": "backend/index.ts",
+  "compatibility_date": "2026-12-01",
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"],
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "locadora",
+      // Troque pelo id que "wrangler d1 create locadora" mostrar.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "backend/infra/d1/migracoes",
+    },
+  ],
+  // Preencha antes do primeiro deploy (veja o README). Vazio = a API recusa todos os acessos.
+  "vars": {
+    "ACCESS_TEAM_DOMAIN": "", // ex.: minhaempresa.cloudflareaccess.com
+    "ACCESS_AUD": "", // Application Audience (AUD) Tag
+    "ADMIN_EMAIL": "", // vira administrador no primeiro acesso
+  },
+}

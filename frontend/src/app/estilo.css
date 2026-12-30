@@ -1,0 +1,42 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/league-spartan';
+@import '@fontsource-variable/source-sans-3';
+
+/* Identidade Moura. As cores vêm da logo: letras (violeta), setas (azul) e fita. Veja docs/identidade-visual.md. */
+@theme {
+  --font-sans: 'Source Sans 3 Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-titulo: 'League Spartan Variable', 'Source Sans 3 Variable', sans-serif;
+
+  --color-marca: #400bb5;
+  --color-marca-forte: #2a0780;
+  --color-marca-noite: #1b0554;
+  --color-marca-clara: #eeeafa;
+  --color-seta: #00aeff;
+
+  --color-fita-vermelho: #fb0103;
+  --color-fita-laranja: #fe8f0b;
+  --color-fita-amarelo: #fed707;
+  --color-fita-verde: #12a901;
+  --color-fita-petroleo: #026185;
+
+  --color-fundo: #f5f6fa;
+  --color-tinta: #1a1530;
+  --color-suave: #5b5872;
+  --color-linha: #dcdce8;
+  --color-erro: #b3140f;
+}
+
+body {
+  @apply bg-fundo text-base text-tinta antialiased;
+}
+h1,
+h2,
+h3 {
+  @apply font-titulo;
+}
+:focus-visible {
+  @apply outline-2 outline-offset-2 outline-seta;
+}
+button:not(:disabled) {
+  cursor: pointer;
+}
