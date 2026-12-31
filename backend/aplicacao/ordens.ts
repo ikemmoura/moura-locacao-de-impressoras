@@ -80,7 +80,7 @@ export class CasosDeUsoOrdens {
     return this.gravar(ator, 'alterar', await this.buscarEmAndamento(ator, id), { status })
   }
 
-  /** Fecha a ordem e, se há valor, cria a cobrança, já paga ou a receber. */
+  /** Fecha a ordem e, se há valor, cria as cobranças, já pagas ou a receber. */
   async entregar(ator: Usuario, id: string, entrega: EntradaRecebimento): Promise<OrdemDetalhada> {
     const antes = await this.buscarEmAndamento(ator, id)
     const novasCobrancas = montarCobrancas(ator, {
@@ -94,16 +94,15 @@ export class CasosDeUsoOrdens {
     return this.gravar(ator, 'entregar', antes, mudanca, { novasCobrancas })
   }
 
-  /** Volta a ordem entregue para "pronta" e desfaz a cobrança que ainda não foi recebida. */
+  /** Volta a ordem entregue para "pronta" e desfaz as cobranças, se nada foi recebido. */
   async reabrir(ator: Usuario, id: string): Promise<OrdemDetalhada> {
     exigirPermissao(ator, 'cobrancas')
     const antes = await this.buscar(ator, id)
     if (antes.status !== 'entregue') throw conflito('Só é possível reabrir uma ordem entregue')
-    if (antes.cobranca?.status === 'paga')
-      throw conflito('O valor já foi recebido. Desfaça o recebimento em Cobranças antes de reabrir.')
-    const { cobranca } = antes
+    if (antes.cobrancas.some((c) => c.status === 'paga'))
+      throw conflito('Esta ordem já tem valor recebido. Desfaça o recebimento em Cobranças antes de reabrir.')
     const efeitos = {
-      cobrancasCanceladas: cancelarCobrancas(cobranca ? [cobranca] : [], 'Ordem de serviço reaberta'),
+      cobrancasCanceladas: cancelarCobrancas(antes.cobrancas, 'Ordem de serviço reaberta'),
     }
     return this.gravar(ator, 'reabrir', antes, { status: 'pronta', entregueEm: null }, efeitos)
   }
@@ -128,7 +127,7 @@ export class CasosDeUsoOrdens {
     mudanca: Partial<Ordem>,
     efeitos: Efeitos = {},
   ): Promise<OrdemDetalhada> {
-    const { cliente: _cliente, cobranca: _cobranca, ...antes } = detalhada
+    const { cliente: _cliente, cobrancas: _cobrancas, ...antes } = detalhada
     const depois = { ...antes, ...mudanca }
     await this.ordens.alterar(depois, efeitos, auditoria(ator, acao, antes.id, { antes, depois }))
     return this.buscar(ator, antes.id)

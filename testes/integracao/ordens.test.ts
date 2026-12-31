@@ -34,7 +34,7 @@ test('da chegada à entrega: número, busca, estoque e cobrança', async () => {
     status: 'aberta',
     abertaEm: HOJE,
     cliente: { nome: 'Sol', telefone: '54 1', enderecos: [{ logradouro: 'Rua A' }] },
-    cobranca: null,
+    cobrancas: [],
   })
   expect((await abrir('Lua')).numero).toBe(2)
   for (const q of ['sol', 'dell ab1', 'ab1 sol']) expect((await listar(`?q=${q}`)).total).toBeGreaterThan(0)
@@ -50,7 +50,7 @@ test('da chegada à entrega: número, busca, estoque e cobrança', async () => {
   await criar(`/ordens/${ordem.id}/situacao`, { status: 'pronta' })
   expect((await chamar('GET', '/painel')).corpo.ordensEmAndamento).toBe(2)
   const entregue = await criar(`/ordens/${ordem.id}/entrega`, { vencimento: HOJE })
-  expect(entregue).toMatchObject({ status: 'entregue', cobranca: { status: 'aberta', vencimento: HOJE } })
+  expect(entregue).toMatchObject({ status: 'entregue', cobrancas: [{ status: 'aberta', vencimento: HOJE }] })
   expect((await listar('')).itens.map((o: any) => o.numero)).toEqual([2])
   expect((await listar('?situacao=entregue')).itens).toMatchObject([{ numero: 1, totalCentavos: 18_000 }])
 
@@ -61,10 +61,10 @@ test('da chegada à entrega: número, busca, estoque e cobrança', async () => {
   expect((await chamar('GET', '/painel')).corpo.financeiro.aReceberCentavos).toBe(18_000)
 
   const reaberta = await criar(`/ordens/${ordem.id}/reabertura`, {})
-  expect(reaberta).toMatchObject({ status: 'pronta', cobranca: null })
+  expect(reaberta).toMatchObject({ status: 'pronta', cobrancas: [] })
   const pagamento = { data: HOJE, valorCentavos: 17_000, forma: 'dinheiro' }
   const paga = await criar(`/ordens/${ordem.id}/entrega`, { pagamento })
-  expect(paga.cobranca).toMatchObject({ status: 'paga', pagamento })
+  expect(paga.cobrancas).toMatchObject([{ status: 'paga', pagamento }])
   expect((await chamar('GET', '/painel')).corpo.financeiro).toMatchObject({
     aReceberCentavos: 0,
     recebidoCentavos: 17_000,
@@ -80,4 +80,19 @@ test('cancelar duas vezes ao mesmo tempo devolve as peças uma vez só', async (
   expect(await saldo()).toBe(3)
   const soma = await db.prepare('SELECT sum(quantidade) n FROM movimentos_estoque').first()
   expect(soma.n).toBe(3)
+})
+
+test('entrega parcelada: uma cobrança por parcela, e reabrir desfaz todas', async () => {
+  const { id } = await abrir()
+  await preencher(id, (await toner()).id, 1)
+  const entregar = () => criar(`/ordens/${id}/entrega`, { vencimento: HOJE, parcelas: 3 })
+  expect((await entregar()).cobrancas.map((c: any) => c.totalCentavos)).toEqual([4334, 4333, 4333])
+  expect((await chamar('GET', '/cobrancas?q=sol')).corpo.itens[0]).toMatchObject({
+    ordemNumero: 1,
+    parcela: 3,
+  })
+  expect((await criar(`/ordens/${id}/reabertura`, {})).cobrancas).toEqual([])
+  const [primeira] = (await entregar()).cobrancas
+  await criar(`/cobrancas/${primeira.id}/pagamento`, { data: HOJE, valorCentavos: 4334, forma: 'pix' })
+  expect((await chamar('POST', `/ordens/${id}/reabertura`, {})).status).toBe(409)
 })

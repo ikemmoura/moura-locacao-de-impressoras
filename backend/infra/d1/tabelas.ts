@@ -248,7 +248,7 @@ export const cobrancas = sqliteTable(
     index('cobrancas_vencimento').on(t.status, t.vencimento),
     index('cobrancas_contrato').on(t.contratoId, t.competencia),
     uniqueIndex('cobrancas_ordem')
-      .on(t.ordemId)
+      .on(t.ordemId, t.parcela)
       .where(sql`status <> 'cancelada'`),
     uniqueIndex('cobrancas_venda')
       .on(t.vendaId, t.parcela)

@@ -5,11 +5,10 @@ import { useParams } from 'react-router'
 import { formatarData } from '../../../../shared/dominio/data'
 import { VENDA_NO_BALCAO, type VendaDetalhada } from '../../../../shared/dominio/venda'
 import { api } from '../../compartilhado/api'
-import { SituacaoDoPagamento, VerEmCobrancas } from '../../compartilhado/SituacaoDoPagamento'
+import { SituacaoDoPagamento } from '../../compartilhado/Pagamento'
 import { Aviso, Botao, Termo, Titulo, Voltar } from '../../compartilhado/ui'
 import { CancelarVenda } from './CancelarVenda'
 import { FolhaDaVenda } from './FolhaDaVenda'
-import { ParcelasDaVenda } from './ParcelasDaVenda'
 import { ValoresDaVenda } from './ValoresDaVenda'
 
 export function PaginaVenda() {
@@ -50,26 +49,11 @@ export function PaginaVenda() {
             {venda.canceladaEm && <Termo nome="Cancelada em">{formatarData(venda.canceladaEm)}</Termo>}
           </dl>
           <ValoresDaVenda venda={venda} />
-          <Pagamento cobrancas={venda.cobrancas} clienteNome={clienteNome} />
+          <SituacaoDoPagamento cobrancas={venda.cobrancas} clienteNome={clienteNome} />
         </section>
       </div>
       <FolhaDaVenda venda={venda} />
       {cancelando && <CancelarVenda venda={venda} fechar={() => setCancelando(false)} />}
     </>
-  )
-}
-
-function Pagamento({ cobrancas, clienteNome }: Pick<VendaDetalhada, 'cobrancas'> & { clienteNome: string }) {
-  const [primeira] = cobrancas
-  if (!primeira) return null
-  if (primeira.parcelas === 1) return <SituacaoDoPagamento cobranca={primeira} clienteNome={clienteNome} />
-  return (
-    <section className="mt-6">
-      <div className="flex items-baseline justify-between">
-        <h2 className="font-semibold">Parcelas</h2>
-        <VerEmCobrancas clienteNome={clienteNome} />
-      </div>
-      <ParcelasDaVenda cobrancas={cobrancas} />
-    </section>
   )
 }

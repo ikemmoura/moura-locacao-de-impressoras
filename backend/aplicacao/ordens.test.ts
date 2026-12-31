@@ -99,8 +99,16 @@ describe('entregar', () => {
   test('cria a cobrança a receber, com os itens', async () => {
     await usar(1)
     await ordens.mudarSituacao(funcionario, id, 'pronta')
-    const entregue = await ordens.entregar(funcionario, id, { vencimento: '2026-06-10', pagamento: null })
-    expect(entregue).toMatchObject({ status: 'entregue', entregueEm: HOJE, cobranca: { status: 'aberta' } })
+    const entregue = await ordens.entregar(funcionario, id, {
+      vencimento: '2026-06-10',
+      pagamento: null,
+      parcelas: 1,
+    })
+    expect(entregue).toMatchObject({
+      status: 'entregue',
+      entregueEm: HOJE,
+      cobrancas: [{ status: 'aberta' }],
+    })
     expect(cobrancas.itens).toMatchObject([
       { ordemId: id, contratoId: null, vencimento: '2026-06-10', totalCentavos: 13_000 },
     ])
@@ -108,18 +116,33 @@ describe('entregar', () => {
   })
   test('pago na hora', async () => {
     await usar(1)
-    const entrega = { vencimento: null, pagamento: pix }
-    const futuro = { vencimento: null, pagamento: { ...pix, data: '2026-05-16' } }
+    const entrega = { vencimento: null, pagamento: pix, parcelas: 1 }
+    const futuro = { vencimento: null, pagamento: { ...pix, data: '2026-05-16' }, parcelas: 1 }
     await expect(ordens.entregar(funcionario, id, futuro)).rejects.toMatchObject({ campo: 'data' })
-    const { cobranca } = await ordens.entregar(funcionario, id, entrega)
-    expect(cobranca).toMatchObject({ status: 'paga', pagamento: pix })
+    const { cobrancas: pagas } = await ordens.entregar(funcionario, id, entrega)
+    expect(pagas).toMatchObject([{ status: 'paga', pagamento: pix }])
+  })
+  test('parcelada: uma cobrança por mês; com uma já recebida, não reabre', async () => {
+    await usar(1)
+    const emTres = { vencimento: '2026-06-10', pagamento: null, parcelas: 3 }
+    const { cobrancas: parcelas } = await ordens.entregar(funcionario, id, emTres)
+    expect(parcelas.map((c) => [c.vencimento, c.totalCentavos])).toEqual([
+      ['2026-06-10', 4334],
+      ['2026-07-10', 4333],
+      ['2026-08-10', 4333],
+    ])
+    cobrancas.itens[0]!.status = 'paga'
+    await expect(ordens.reabrir(funcionario, id)).rejects.toThrow('já tem valor recebido')
+    cobrancas.itens[0]!.status = 'aberta'
+    expect((await ordens.reabrir(funcionario, id)).cobrancas).toEqual([])
+    expect(cobrancas.itens.map((c) => c.status)).toEqual(['cancelada', 'cancelada', 'cancelada'])
   })
   test('com valor, exige o vencimento; sem valor, não cobra', async () => {
     await usar(1)
-    const nada = { vencimento: null, pagamento: null }
+    const nada = { vencimento: null, pagamento: null, parcelas: 1 }
     await expect(ordens.entregar(funcionario, id, nada)).rejects.toMatchObject({ campo: 'vencimento' })
     await usar(0, TONER, 0)
-    expect((await ordens.entregar(funcionario, id, nada)).cobranca).toBeNull()
+    expect((await ordens.entregar(funcionario, id, nada)).cobrancas).toEqual([])
   })
 })
 
@@ -127,14 +150,14 @@ describe('reabrir', () => {
   test('desfaz a cobrança a receber', async () => {
     await usar(1)
     await expect(ordens.reabrir(funcionario, id)).rejects.toThrow('Só é possível reabrir')
-    await ordens.entregar(funcionario, id, { vencimento: HOJE, pagamento: null })
+    await ordens.entregar(funcionario, id, { vencimento: HOJE, pagamento: null, parcelas: 1 })
     const reaberta = await ordens.reabrir(funcionario, id)
-    expect(reaberta).toMatchObject({ status: 'pronta', entregueEm: null, cobranca: null })
+    expect(reaberta).toMatchObject({ status: 'pronta', entregueEm: null, cobrancas: [] })
     expect(cobrancas.itens[0]!.status).toBe('cancelada')
   })
   test('depois de recebida, só desfazendo o recebimento', async () => {
     await usar(1)
-    await ordens.entregar(funcionario, id, { vencimento: null, pagamento: pix })
-    await expect(ordens.reabrir(funcionario, id)).rejects.toThrow('já foi recebido')
+    await ordens.entregar(funcionario, id, { vencimento: null, pagamento: pix, parcelas: 1 })
+    await expect(ordens.reabrir(funcionario, id)).rejects.toThrow('já tem valor recebido')
   })
 })

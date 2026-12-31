@@ -318,9 +318,9 @@ export class OrdensEmMemoria implements RepositorioOrdens {
   }
   buscar = async (id: string) => {
     const ordem = this.itens.find((o) => o.id === id)
-    const cobranca = this.cobrancas.itens.find((c) => c.ordemId === id && c.status !== 'cancelada') ?? null
+    const cobrancas = this.cobrancas.itens.filter((c) => c.ordemId === id && c.status !== 'cancelada')
     const cliente = { nome: 'Sol', documento: null, telefone: null, enderecos: [] }
-    return ordem && { ...ordem, cliente, cobranca }
+    return ordem && { ...ordem, cliente, cobrancas }
   }
   contarEmAndamento = async () => this.itens.filter(emAndamento).length
   inserir: RepositorioOrdens['inserir'] = async (ordem, auditoria) => {

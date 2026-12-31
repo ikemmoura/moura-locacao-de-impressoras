@@ -1,13 +1,11 @@
 import { formatarData } from '../../../../shared/dominio/data'
-import { NOME_FORMA } from '../../../../shared/dominio/pagamento'
 import type { VendaDetalhada } from '../../../../shared/dominio/venda'
 import { Bloco, ClienteNaFolha, FolhaImpressa } from '../../compartilhado/FolhaImpressa'
-import { ParcelasDaVenda } from './ParcelasDaVenda'
+import { PagamentoNaFolha } from '../../compartilhado/Pagamento'
 import { ValoresDaVenda } from './ValoresDaVenda'
 
 export function FolhaDaVenda({ venda }: { venda: VendaDetalhada }) {
-  const { cliente, cobrancas } = venda
-  const [primeira] = cobrancas
+  const { cliente } = venda
   return (
     <FolhaImpressa
       titulo={`Comprovante de venda ${venda.numero}`}
@@ -19,19 +17,7 @@ export function FolhaDaVenda({ venda }: { venda: VendaDetalhada }) {
       <Bloco titulo="Produtos">
         <ValoresDaVenda venda={venda} />
       </Bloco>
-      {primeira && (
-        <Bloco titulo="Pagamento">
-          {primeira.parcelas > 1 ? (
-            <ParcelasDaVenda cobrancas={cobrancas} />
-          ) : (
-            <p>
-              {primeira.pagamento
-                ? `Pago em ${formatarData(primeira.pagamento.data)}, por ${NOME_FORMA[primeira.pagamento.forma]}.`
-                : `A pagar até ${formatarData(primeira.vencimento)}.`}
-            </p>
-          )}
-        </Bloco>
-      )}
+      <PagamentoNaFolha cobrancas={venda.cobrancas} />
       <p className="mt-6 text-sm">Este comprovante não é nota fiscal.</p>
     </FolhaImpressa>
   )

@@ -1,17 +1,18 @@
-import { formatarData } from '../../../../shared/dominio/data'
-import { formatarReais } from '../../../../shared/dominio/dinheiro'
-import { MAXIMO_DE_PARCELAS, parcelar } from '../../../../shared/dominio/parcela'
-import { Campo, Selecao } from '../../compartilhado/ui'
-import type { Prazo } from './formaDePagar'
+import { formatarData } from '../../../shared/dominio/data'
+import { formatarReais } from '../../../shared/dominio/dinheiro'
+import { MAXIMO_DE_PARCELAS, parcelar } from '../../../shared/dominio/parcela'
+import { Campo, Selecao } from './ui'
 
 const OPCOES = Array.from({ length: MAXIMO_DE_PARCELAS }, (_, i): [string, string] => [
   String(i + 1),
   i ? `${i + 1} vezes` : 'Uma vez só',
 ])
 
+export type Prazo = { vencimento: string; parcelas: number }
+
 type Props = { prazo: Prazo; mudar: (prazo: Prazo) => void; totalCentavos: number }
 
-/** Em quantas vezes e a partir de quando, com as parcelas à vista antes de registrar. */
+/** Em quantas vezes e a partir de quando, com as parcelas à vista antes de salvar. */
 export function CamposDoPrazo({ prazo, mudar, totalCentavos }: Props) {
   const { parcelas, vencimento } = prazo
   const parcelado = parcelas > 1
@@ -34,7 +35,7 @@ export function CamposDoPrazo({ prazo, mudar, totalCentavos }: Props) {
       />
       {parcelado && vencimento && totalCentavos > 0 && (
         <ol
-          aria-label="Parcelas da venda"
+          aria-label="Parcelas previstas"
           className="grid gap-x-6 gap-y-1 rounded-lg bg-fundo p-4 tabular-nums sm:col-span-2 sm:grid-cols-2"
         >
           {parcelar(totalCentavos, parcelas, vencimento).map((p) => (

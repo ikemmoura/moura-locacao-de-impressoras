@@ -1,10 +1,10 @@
-import { NOME_SITUACAO, type CobrancaDoDocumento } from '../../../../shared/dominio/cobranca'
-import { formatarData, hojeNoBrasil } from '../../../../shared/dominio/data'
-import { formatarReais } from '../../../../shared/dominio/dinheiro'
-import { situacaoDe } from '../../../../shared/dominio/pagamento'
+import { NOME_SITUACAO, type CobrancaDoDocumento } from '../../../shared/dominio/cobranca'
+import { formatarData, hojeNoBrasil } from '../../../shared/dominio/data'
+import { formatarReais } from '../../../shared/dominio/dinheiro'
+import { situacaoDe } from '../../../shared/dominio/pagamento'
 
 /** Cada parcela com o vencimento e a situação: igual na tela e no papel. */
-export function ParcelasDaVenda({ cobrancas }: { cobrancas: CobrancaDoDocumento[] }) {
+export function Parcelas({ cobrancas }: { cobrancas: CobrancaDoDocumento[] }) {
   return (
     <table className="w-full tabular-nums">
       <tbody>

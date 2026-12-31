@@ -109,14 +109,14 @@ test('parcelado: mostra cada parcela antes de registrar', async () => {
   await userEvent.selectOptions(janela().getByLabelText('Parcelas'), '3')
   const primeiro = janela().getByLabelText('Primeiro vencimento')
   fireEvent.change(primeiro, { target: { value: '2027-01-31' } })
-  const parcelas = within(janela().getByRole('list', { name: 'Parcelas da venda' })).getAllByRole('listitem')
+  const parcelas = within(janela().getByRole('list', { name: 'Parcelas previstas' })).getAllByRole('listitem')
   expect(parcelas.map((p) => p.textContent!.replace(/\s/g, ' '))).toEqual([
     '1ª em 31/01/2027R$ 16,68',
     '2ª em 28/02/2027R$ 16,66',
     '3ª em 31/03/2027R$ 16,66',
   ])
   fireEvent.change(primeiro, { target: { value: '' } })
-  expect(janela().queryByRole('list', { name: 'Parcelas da venda' })).toBeNull()
+  expect(janela().queryByRole('list', { name: 'Parcelas previstas' })).toBeNull()
   fireEvent.change(primeiro, { target: { value: '2027-01-31' } })
   await clicar('Registrar venda')
   await waitFor(() => expect(enviado(chamadas)).toBeTruthy())

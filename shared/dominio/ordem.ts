@@ -37,8 +37,8 @@ export type ResumoOrdem = Pick<Ordem, 'id' | 'numero' | 'equipamento' | 'status'
 }
 export type OrdemDetalhada = Ordem & {
   cliente: ClienteDoDocumento
-  /** A que está valendo; `null` antes da entrega, sem valor a cobrar ou se foi cancelada. */
-  cobranca: CobrancaDoDocumento | null
+  /** As que estão valendo, uma por parcela. Nenhuma antes da entrega ou sem valor a cobrar. */
+  cobrancas: CobrancaDoDocumento[]
 }
 
 /** Enquanto está em andamento, a ordem pode ser alterada. */

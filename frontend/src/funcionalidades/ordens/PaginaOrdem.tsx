@@ -5,7 +5,7 @@ import { useParams } from 'react-router'
 import { formatarData } from '../../../../shared/dominio/data'
 import { emAndamento, NOME_STATUS_ORDEM, type OrdemDetalhada } from '../../../../shared/dominio/ordem'
 import { api } from '../../compartilhado/api'
-import { SituacaoDoPagamento } from '../../compartilhado/SituacaoDoPagamento'
+import { SituacaoDoPagamento } from '../../compartilhado/Pagamento'
 import { Aviso, Botao, EtiquetaSituacao, Termo, Titulo, Voltar } from '../../compartilhado/ui'
 import { CancelarOrdem, EntregarOrdem, ReabrirOrdem } from './AcoesDaOrdem'
 import { EditarOrdem } from './EditarOrdem'
@@ -118,7 +118,7 @@ function Servico({ ordem }: { ordem: OrdemDetalhada }) {
         {ordem.servico ?? 'Ainda não preenchido.'}
       </p>
       <ValoresDaOrdem ordem={ordem} />
-      {ordem.cobranca && <SituacaoDoPagamento cobranca={ordem.cobranca} clienteNome={ordem.cliente.nome} />}
+      <SituacaoDoPagamento cobrancas={ordem.cobrancas} clienteNome={ordem.cliente.nome} />
     </section>
   )
 }

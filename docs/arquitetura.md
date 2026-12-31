@@ -241,7 +241,7 @@ flowchart LR
   aberta <-->|serviço feito| pronta["Pronta"]
   aberta & pronta -->|entregar| entregue["Entregue"]
   entregue -->|pago agora| paga["Cobrança paga"]
-  entregue -->|vai pagar depois| receber["Cobrança a receber"]
+  entregue -->|vai pagar depois| receber["Cobrança a receber,<br/>uma por parcela"]
   entregue -->|reabrir| pronta
   aberta & pronta -->|cancelar| cancelada["Cancelada<br/>as peças voltam"]
 ```
@@ -249,8 +249,8 @@ flowchart LR
 As regras, em `shared/dominio/ordem.ts` e `backend/aplicacao/ordens.ts`:
 
 - **Peças:** saem do estoque ao salvar, e só a diferença é movimentada. A ordem guarda o nome e o preço do dia, então excluir o produto depois não a altera.
-- **Entregar gera uma cobrança**, na mesma tabela das dos contratos. Assim ela entra nos totais do Painel e em "Todas as cobranças". Sem valor, não há cobrança.
-- **Reabrir** cancela a cobrança que ainda não foi recebida. Se já foi, é preciso desfazer o recebimento antes.
+- **Entregar gera a cobrança**, ou uma por parcela, na mesma tabela das dos contratos. Assim ela entra nos totais do Painel e em "Todas as cobranças". Sem valor, não há cobrança.
+- **Reabrir** cancela o que há a receber. Se alguma parcela já foi recebida, é preciso desfazer o recebimento antes.
 - **Duas pessoas ao mesmo tempo:** cada gravação confere a `versao` lida. A segunda é recusada, e as peças não saem nem voltam em dobro.
 - **Imprimir ou salvar em PDF:** `compartilhado/FolhaImpressa.tsx` é um papel timbrado escondido na tela. Na impressão, só ele aparece. Não há geração de PDF no servidor.
 
@@ -275,7 +275,7 @@ As regras, em `shared/dominio/venda.ts` e `backend/aplicacao/vendas.ts`:
 - **Cancelar vale também para a venda paga.** O valor sai do recebido, e o pagamento apagado fica na auditoria.
 - **Comprovante:** usa a mesma folha impressa da ordem de serviço. Não é nota fiscal.
 
-**O que é igual em ordens e vendas** fica em um lugar só: `shared/dominio/item.ts` (produto, quantidade e preço), `backend/aplicacao/itens.ts` (estoque), `backend/aplicacao/recebimento.ts` (cobrança) e `backend/infra/d1/documento.ts` (gravação).
+**O que é igual em ordens e vendas** fica em um lugar só: `shared/dominio/item.ts` (produto, quantidade e preço), `backend/aplicacao/itens.ts` (estoque), `backend/aplicacao/recebimento.ts` (cobranças e parcelas), `backend/infra/d1/documento.ts` (gravação) e, nas telas, `compartilhado/CamposDoPrazo.tsx` e `compartilhado/Pagamento.tsx`.
 
 ## 9. Despesas e avisos
 

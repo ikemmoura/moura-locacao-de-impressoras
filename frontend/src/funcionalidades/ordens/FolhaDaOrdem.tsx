@@ -1,6 +1,7 @@
 import { formatarData } from '../../../../shared/dominio/data'
 import { totalDaOrdem, type OrdemDetalhada } from '../../../../shared/dominio/ordem'
 import { Bloco, ClienteNaFolha, FolhaImpressa } from '../../compartilhado/FolhaImpressa'
+import { PagamentoNaFolha } from '../../compartilhado/Pagamento'
 import { ValoresDaOrdem } from './ValoresDaOrdem'
 
 /** Serve na chegada, com espaço para preencher à mão, e na entrega, já com o serviço e os valores. */
@@ -33,6 +34,7 @@ export function FolhaDaOrdem({ ordem }: { ordem: OrdemDetalhada }) {
           <ValoresDaOrdem ordem={ordem} />
         </Bloco>
       )}
+      <PagamentoNaFolha cobrancas={ordem.cobrancas} />
     </FolhaImpressa>
   )
 }

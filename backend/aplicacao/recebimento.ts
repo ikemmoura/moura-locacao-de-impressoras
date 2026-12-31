@@ -18,14 +18,13 @@ type Pedido = {
   origem: { ordemId: string } | { vendaId: string }
   itens: ItemCobranca[]
   recebimento: EntradaRecebimento
-  parcelas?: number
   hoje: string
 }
 
 /** As cobranças de uma ordem de serviço ou venda: uma já paga, ou uma por parcela a receber. */
 export function montarCobrancas(ator: Usuario, pedido: Pedido): NovaCobranca[] {
-  const { novoId, origem, itens, recebimento, parcelas = 1, hoje } = pedido
-  const { pagamento, vencimento } = recebimento
+  const { novoId, origem, itens, recebimento, hoje } = pedido
+  const { pagamento, vencimento, parcelas } = recebimento
   const total = somar(itens)
   if (!total) return []
   if (pagamento) {

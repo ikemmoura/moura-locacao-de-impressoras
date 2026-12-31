@@ -28,7 +28,7 @@ const nova = {
     telefone: '54 9999',
     enderecos: [{ id: 'e', logradouro: 'Rua A', numero: '10', cidade: 'Lagoa', uf: 'RS' }],
   },
-  cobranca: null,
+  cobrancas: [],
 }
 const feita = {
   ...nova,
@@ -133,7 +133,17 @@ test('entrega para pagar depois, com o vencimento', async () => {
   await clicar('Entregar')
   await userEvent.selectOptions(janela().getByLabelText('Pagamento'), 'depois')
   await userEvent.click(janela().getByRole('button', { name: 'Entregar' }))
-  await waitFor(() => expect(enviado(chamadas)?.corpo).toEqual({ vencimento: HOJE }))
+  await waitFor(() => expect(enviado(chamadas)?.corpo).toEqual({ vencimento: HOJE, parcelas: 1 }))
+})
+test('entrega parcelada, mostrando cada parcela', async () => {
+  const chamadas = await abrirOrdem(feita, { 'POST /ordens/o1/entrega': feita })
+  await clicar('Entregar')
+  await userEvent.selectOptions(janela().getByLabelText('Pagamento'), 'depois')
+  await userEvent.selectOptions(janela().getByLabelText('Parcelas'), '4')
+  const previstas = within(janela().getByRole('list', { name: 'Parcelas previstas' }))
+  expect(previstas.getAllByText(/45,00/)).toHaveLength(4)
+  await userEvent.click(janela().getByRole('button', { name: 'Entregar' }))
+  await waitFor(() => expect(enviado(chamadas)?.corpo).toEqual({ vencimento: HOJE, parcelas: 4 }))
 })
 test('sem valor, entrega sem falar em pagamento', async () => {
   const chamadas = await abrirOrdem(nova, { 'POST /ordens/o1/entrega': nova })
@@ -150,11 +160,20 @@ test('cancelar avisa que as peças voltam', async () => {
   await waitFor(() => expect(enviado(chamadas)?.rota).toBe('/ordens/o1/cancelamento'))
 })
 
+const aReceber = {
+  id: 'b1',
+  parcela: 1,
+  parcelas: 1,
+  status: 'aberta',
+  vencimento: '2026-06-10',
+  totalCentavos: 18_000,
+  pagamento: null,
+}
 const entregue = {
   ...feita,
   status: 'entregue',
   entregueEm: '2026-05-12',
-  cobranca: { id: 'b1', status: 'aberta', vencimento: '2026-06-10', pagamento: null },
+  cobrancas: [aReceber],
 }
 test('entregue mostra o que falta receber e pode ser reaberta', async () => {
   const chamadas = await abrirOrdem(entregue, { 'POST /ordens/o1/reabertura': feita })
@@ -165,6 +184,12 @@ test('entregue mostra o que falta receber e pode ser reaberta', async () => {
   await clicar('Reabrir')
   await userEvent.click(janela().getByRole('button', { name: 'Reabrir' }))
   await waitFor(() => expect(enviado(chamadas)?.rota).toBe('/ordens/o1/reabertura'))
+})
+test('parcelada, lista as parcelas na tela e no papel', async () => {
+  const metade = { ...aReceber, parcelas: 2, totalCentavos: 9000, vencimento: '2999-06-10' }
+  await abrirOrdem({ ...entregue, cobrancas: [metade, { ...metade, id: 'b2', parcela: 2 }] })
+  expect(screen.getByRole('heading', { name: 'Parcelas' })).toBeTruthy()
+  expect(folha().getByRole('row', { name: /Parcela 2 de 2.*90,00/ })).toBeTruthy()
 })
 
 test('a folha impressa tem a logo, os dados e as assinaturas', async () => {

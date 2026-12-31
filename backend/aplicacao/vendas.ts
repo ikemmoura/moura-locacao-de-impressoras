@@ -75,7 +75,6 @@ export class CasosDeUsoVendas {
         origem: { vendaId: venda.id },
         itens: itensDaCobrancaDaVenda(venda),
         recebimento: dados,
-        parcelas: dados.parcelas,
         hoje: this.hoje(),
       }),
     }

@@ -26,7 +26,7 @@ export type Cobranca = {
   vendaId: string | null
   competencia: string | null
   vencimento: string
-  /** Só a venda pode ter mais de uma. */
+  /** Mais de uma só em ordens de serviço e vendas. */
   parcela: number
   parcelas: number
   totalCentavos: number
@@ -58,8 +58,9 @@ type Origem = Pick<
 
 /** "04/2026, contrato 7", "Ordem de serviço 12" ou "Venda 5, parcela 2 de 3". */
 export function descreverOrigem(c: Origem) {
-  if (c.ordemNumero !== null) return `Ordem de serviço ${c.ordemNumero}`
-  if (c.vendaNumero !== null) return `Venda ${c.vendaNumero}${c.parcelas > 1 ? `, ${nomeDaParcela(c)}` : ''}`
+  const parcela = c.parcelas > 1 ? `, ${nomeDaParcela(c)}` : ''
+  if (c.ordemNumero !== null) return `Ordem de serviço ${c.ordemNumero}${parcela}`
+  if (c.vendaNumero !== null) return `Venda ${c.vendaNumero}${parcela}`
   return `${formatarCompetencia(c.competencia!)}, contrato ${c.contratoNumero}`
 }
 

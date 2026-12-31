@@ -4,20 +4,21 @@ import { formatarReais } from '../../../../shared/dominio/dinheiro'
 import { totalDaOrdem, type OrdemDetalhada } from '../../../../shared/dominio/ordem'
 import { api } from '../../compartilhado/api'
 import { CamposDePagamento, usePagamento } from '../../compartilhado/CamposDePagamento'
+import { CamposDoPrazo, type Prazo } from '../../compartilhado/CamposDoPrazo'
 import { JanelaDeAcao } from '../../compartilhado/JanelaDeAcao'
-import { Campo, Selecao } from '../../compartilhado/ui'
+import { Selecao } from '../../compartilhado/ui'
 
 type Props = { ordem: OrdemDetalhada; fechar: () => void }
 
-/** Pago na hora ou a receber. */
+/** Pago na hora ou a receber, em uma ou mais parcelas. */
 export function EntregarOrdem({ ordem, fechar }: Props) {
   const total = totalDaOrdem(ordem)
   const [quando, setQuando] = useState<'agora' | 'depois'>('agora')
-  const [vencimento, setVencimento] = useState(hojeNoBrasil())
+  const [prazo, setPrazo] = useState<Prazo>({ vencimento: hojeNoBrasil(), parcelas: 1 })
   const pagamento = usePagamento(total)
   function lerEntrega() {
     if (!total) return {}
-    return quando === 'agora' ? { pagamento: pagamento.ler() } : { vencimento }
+    return quando === 'agora' ? { pagamento: pagamento.ler() } : prazo
   }
   const enviar = async () => api(`/ordens/${ordem.id}/entrega`, 'POST', lerEntrega())
   return (
@@ -33,21 +34,16 @@ export function EntregarOrdem({ ordem, fechar }: Props) {
             valor={quando}
             opcoes={[
               ['agora', 'Pago agora'],
-              ['depois', 'Vai pagar depois'],
+              ['depois', 'Vai pagar depois ou parcelado'],
             ]}
             mudar={setQuando}
           />
           {quando === 'agora' ? (
             <CamposDePagamento verbo="Recebido" {...pagamento} />
           ) : (
-            <Campo
-              rotulo="Vencimento"
-              nome="vencimento"
-              type="date"
-              dica="O valor fica a receber em Cobranças"
-              value={vencimento}
-              mudar={setVencimento}
-            />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <CamposDoPrazo prazo={prazo} mudar={setPrazo} totalCentavos={total} />
+            </div>
           )}
         </div>
       ) : (
@@ -75,7 +71,7 @@ export function ReabrirOrdem({ ordem, fechar }: Props) {
     <JanelaDeAcao titulo="Reabrir ordem de serviço" botao="Reabrir" fechar={fechar} enviar={enviar}>
       <p>
         A ordem volta para Pronta e pode ser alterada.
-        {ordem.cobranca && ' O valor a receber é cancelado e será gerado de novo na entrega.'}
+        {ordem.cobrancas.length > 0 && ' O valor a receber é cancelado e será gerado de novo na entrega.'}
       </p>
     </JanelaDeAcao>
   )

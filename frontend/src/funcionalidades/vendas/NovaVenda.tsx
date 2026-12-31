@@ -5,6 +5,7 @@ import { hojeNoBrasil } from '../../../../shared/dominio/data'
 import { formatarReais, lerCentavos } from '../../../../shared/dominio/dinheiro'
 import type { VendaDetalhada } from '../../../../shared/dominio/venda'
 import { api, ErroApi } from '../../compartilhado/api'
+import { CamposDoPrazo, type Prazo } from '../../compartilhado/CamposDoPrazo'
 import {
   itemEmBranco,
   lerItem,
@@ -15,8 +16,7 @@ import {
 import { ItensDoEstoque } from '../../compartilhado/ItensDoEstoque'
 import { lerLista, nomearItem } from '../../compartilhado/listaDigitada'
 import { Campo, EscolhaComBusca, JanelaFormulario, Selecao } from '../../compartilhado/ui'
-import { CamposDoPrazo } from './CamposDoPrazo'
-import { FORMAS_DE_PAGAR, lerRecebimento, type FormaDePagar, type Prazo } from './formaDePagar'
+import { FORMAS_DE_PAGAR, lerRecebimento, type FormaDePagar } from './formaDePagar'
 
 type Props = { fechar: () => void; aoCriar: (venda: VendaDetalhada) => void }
 
