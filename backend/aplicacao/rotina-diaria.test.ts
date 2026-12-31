@@ -42,8 +42,7 @@ const carteiro = {
 }
 const usuarios = new UsuariosEmMemoria([
   usuarioCom('admin'),
-  usuarioCom('financeiro'),
-  usuarioCom('tecnico'),
+  usuarioCom('funcionario'),
   { ...usuarioCom('admin'), id: 'ex', email: 'ex@x.com', ativo: false },
 ])
 const executar = (hoje: string, comEmail = true) =>
@@ -73,11 +72,11 @@ test('não relança um mês cancelado', async () => {
     ['2026-06', 'aberta'],
   ])
 })
-test('avisa quem cuida das despesas, só nos dias combinados', async () => {
+test('avisa todos que têm acesso, só nos dias combinados', async () => {
   await executar('2026-05-12')
   expect(enviados).toEqual([])
   await executar('2026-05-13')
-  expect(enviados.map((e) => e.para)).toEqual(['admin@x.com', 'financeiro@x.com'])
+  expect(enviados.map((e) => e.para)).toEqual(['admin@x.com', 'funcionario@x.com'])
   expect(enviados[0]!.assunto).toBe('Moura: 1 conta perto do vencimento')
   enviados = []
   await executar('2026-05-21')
@@ -91,5 +90,5 @@ test('sem e-mail configurado, ainda lança as contas', async () => {
 test('um endereço recusado não impede os demais, e a falha aparece', async () => {
   recusado = 'admin@x.com'
   await expect(executar('2026-05-20')).rejects.toThrow('1 aviso(s)')
-  expect(enviados.map((e) => e.para)).toEqual(['financeiro@x.com'])
+  expect(enviados.map((e) => e.para)).toEqual(['funcionario@x.com'])
 })

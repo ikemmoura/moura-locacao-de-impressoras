@@ -5,16 +5,14 @@ import { totalDaOrdem, type OrdemDetalhada } from '../../../../shared/dominio/or
 import { api } from '../../compartilhado/api'
 import { CamposDePagamento, usePagamento } from '../../compartilhado/CamposDePagamento'
 import { JanelaDeAcao } from '../../compartilhado/JanelaDeAcao'
-import { usePode } from '../../compartilhado/sessao'
 import { Campo, Selecao } from '../../compartilhado/ui'
 
 type Props = { ordem: OrdemDetalhada; fechar: () => void }
 
-/** Pago na hora ou a receber. Quem não cuida das cobranças só informa o vencimento. */
+/** Pago na hora ou a receber. */
 export function EntregarOrdem({ ordem, fechar }: Props) {
-  const podeReceber = usePode('cobrancas')
   const total = totalDaOrdem(ordem)
-  const [quando, setQuando] = useState<'agora' | 'depois'>(podeReceber ? 'agora' : 'depois')
+  const [quando, setQuando] = useState<'agora' | 'depois'>('agora')
   const [vencimento, setVencimento] = useState(hojeNoBrasil())
   const pagamento = usePagamento(total)
   function lerEntrega() {
@@ -30,17 +28,15 @@ export function EntregarOrdem({ ordem, fechar }: Props) {
             <span>Total</span>
             <span className="tabular-nums">{formatarReais(total)}</span>
           </p>
-          {podeReceber && (
-            <Selecao
-              rotulo="Pagamento"
-              valor={quando}
-              opcoes={[
-                ['agora', 'Pago agora'],
-                ['depois', 'Vai pagar depois'],
-              ]}
-              mudar={setQuando}
-            />
-          )}
+          <Selecao
+            rotulo="Pagamento"
+            valor={quando}
+            opcoes={[
+              ['agora', 'Pago agora'],
+              ['depois', 'Vai pagar depois'],
+            ]}
+            mudar={setQuando}
+          />
           {quando === 'agora' ? (
             <CamposDePagamento verbo="Recebido" {...pagamento} />
           ) : (

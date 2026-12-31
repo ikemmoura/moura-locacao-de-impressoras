@@ -44,7 +44,7 @@ test('cadastra o modelo com a quantidade, sem número de série', async () => {
 test('clicar no modelo abre a edição; dar baixa é diminuir a quantidade', async () => {
   const comNotas = { ...hp, observacoes: 'Baixada: série S1' }
   const chamadas = simularApi({ 'GET /modelos': pagina([comNotas]), 'PUT /modelos/m1': hp })
-  renderizar(<PaginaImpressoras />, { papel: 'tecnico' })
+  renderizar(<PaginaImpressoras />)
   await clicar('HP M402')
   expect(screen.getByLabelText<HTMLTextAreaElement>('Observações').closest('details')!.open).toBe(true)
   await userEvent.clear(screen.getByLabelText('Quantidade'))

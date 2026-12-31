@@ -3,7 +3,7 @@ import type { DadosDespesaFixa } from '../../shared/dominio/despesa'
 import { CasosDeUsoDespesasFixas } from './despesas-fixas'
 import { ContasEmMemoria, DespesasFixasEmMemoria, idsEmSequencia, usuarioCom } from './dubles'
 
-const ator = usuarioCom('financeiro')
+const ator = usuarioCom('funcionario')
 const aluguel: DadosDespesaFixa = {
   descricao: 'Aluguel',
   categoria: 'aluguel',
@@ -64,10 +64,6 @@ test('reativar meses depois lança só o que ainda vai vencer', async () => {
   await despesas.alterar(ator, id, aluguel)
   expect(resumo().map(([v]) => v)).toEqual(['2026-09-20'])
 })
-test('técnico não acessa, e despesa inexistente falha', async () => {
-  const tecnico = usuarioCom('tecnico')
-  await expect(despesas.listar(tecnico)).rejects.toMatchObject({ tipo: 'sem-permissao' })
-  await expect(despesas.cadastrar(tecnico, aluguel)).rejects.toMatchObject({ tipo: 'sem-permissao' })
-  await expect(despesas.alterar(tecnico, 'x', aluguel)).rejects.toMatchObject({ tipo: 'sem-permissao' })
+test('despesa inexistente falha', async () => {
   await expect(despesas.alterar(ator, 'x', aluguel)).rejects.toMatchObject({ tipo: 'nao-encontrado' })
 })

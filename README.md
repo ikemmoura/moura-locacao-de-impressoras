@@ -46,7 +46,7 @@ Abra http://localhost:5173. No computador o login é simulado pelo e-mail em `.d
 Os avisos na tela funcionam sem configurar nada. Para receber também por e-mail, com um domínio que use o DNS da Cloudflare:
 
 1. No painel da Cloudflare, abra Email Service e ative o envio (Email Sending) para o seu domínio.
-2. No plano gratuito, cadastre em Destination addresses o e-mail de cada administrador e do financeiro. Cada pessoa confirma pelo link que recebe.
+2. No plano gratuito, cadastre em Destination addresses o e-mail de cada usuário do sistema. Cada pessoa confirma pelo link que recebe.
 3. Em `wrangler.jsonc`, tire o comentário da linha `send_email` e preencha `EMAIL_REMETENTE` com um endereço do domínio.
 4. Publique com `npm run deploy`.
 

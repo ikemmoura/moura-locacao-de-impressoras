@@ -17,7 +17,7 @@ test('cadastra um usuário', async () => {
   expect(chamadas.find((c) => c.metodo === 'POST')!.corpo).toEqual({
     nome: 'Téo',
     email: 'teo@x.com',
-    papel: 'tecnico',
+    papel: 'funcionario',
     ativo: true,
   })
 })

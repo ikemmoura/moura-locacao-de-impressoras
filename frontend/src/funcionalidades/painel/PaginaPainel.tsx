@@ -6,7 +6,6 @@ import type { TotaisContas } from '../../../../shared/dominio/despesa'
 import type { TotaisDeImpressoras } from '../../../../shared/dominio/modelo'
 import { Aviso, classeBotao, Titulo } from '../../compartilhado/ui'
 import { api } from '../../compartilhado/api'
-import { usePode } from '../../compartilhado/sessao'
 import { Avisos } from './Avisos'
 import { Totais, type Total } from './Totais'
 
@@ -17,7 +16,6 @@ const SITUACOES: { chave: keyof TotaisDeImpressoras; nome: string; cor: string }
 
 export function PaginaPainel() {
   const { data, error } = useQuery({ queryKey: ['painel'], queryFn: () => api<ResumoPainel>('/painel') })
-  const podeImportar = usePode('importacao')
   if (error) return <Aviso>{error.message}</Aviso>
   if (!data) return <p className="text-suave">Carregando…</p>
   const total = data.impressoras.disponiveis + data.impressoras.locadas
@@ -31,11 +29,9 @@ export function PaginaPainel() {
             Traga suas planilhas de clientes e impressoras ou cadastre um a um.
           </p>
           <div className="flex flex-wrap gap-2">
-            {podeImportar && (
-              <Link to="/configuracoes/importar" className={classeBotao()}>
-                Importar planilha
-              </Link>
-            )}
+            <Link to="/configuracoes/importar" className={classeBotao()}>
+              Importar planilha
+            </Link>
             <Link to="/estoque/impressoras" className={classeBotao('secundario')}>
               Ver impressoras
             </Link>

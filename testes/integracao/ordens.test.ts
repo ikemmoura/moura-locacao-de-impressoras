@@ -81,18 +81,3 @@ test('cancelar duas vezes ao mesmo tempo devolve as peças uma vez só', async (
   const soma = await db.prepare('SELECT sum(quantidade) n FROM movimentos_estoque').first()
   expect(soma.n).toBe(3)
 })
-
-test('o técnico abre e entrega, mas não registra pagamento', async () => {
-  const email = 'tec@x.com'
-  await chamar('GET', '/eu')
-  await criar('/usuarios', { email, nome: 'Téo', papel: 'tecnico' })
-  const { clienteId } = await abrir()
-  const nova = await chamar('POST', '/ordens', { ...recepcao, clienteId }, { email })
-  expect(nova.status).toBe(201)
-  const produto = await toner()
-  await preencher(nova.corpo.id, produto.id, 1)
-  const entregar = (corpo: object) => chamar('POST', `/ordens/${nova.corpo.id}/entrega`, corpo, { email })
-  const pagamento = { data: HOJE, valorCentavos: 1, forma: 'pix' }
-  expect((await entregar({ pagamento })).status).toBe(403)
-  expect((await entregar({ vencimento: HOJE })).status).toBe(200)
-})

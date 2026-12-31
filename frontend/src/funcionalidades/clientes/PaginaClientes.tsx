@@ -2,7 +2,6 @@ import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import type { ResumoCliente } from '../../../../shared/dominio/cliente'
 import { formatarDocumento } from '../../../../shared/dominio/documento'
-import { usePode } from '../../compartilhado/sessao'
 import { Aviso, Botao, CampoBusca, Filtro, Paginacao, Tabela, Titulo, Vazio } from '../../compartilhado/ui'
 import { useLista } from '../../compartilhado/useLista'
 import { EditarCliente } from './EditarCliente'
@@ -11,17 +10,14 @@ import { CLIENTE_NOVO, FormularioCliente } from './FormularioCliente'
 export function PaginaClientes() {
   const { data, error, filtros, filtrar } = useLista<ResumoCliente>('clientes')
   const [aberto, setAberto] = useState<string | 'novo'>()
-  const pode = usePode('clientes')
   return (
     <>
       <Titulo
         acoes={
-          pode && (
-            <Botao onClick={() => setAberto('novo')}>
-              <Plus size={18} />
-              Novo cliente
-            </Botao>
-          )
+          <Botao onClick={() => setAberto('novo')}>
+            <Plus size={18} />
+            Novo cliente
+          </Botao>
         }
       >
         Clientes

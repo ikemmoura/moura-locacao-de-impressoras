@@ -3,7 +3,6 @@ import { useState } from 'react'
 import type { EntradaCliente } from '../../../../shared/contratos/cliente'
 import { tipoPeloDocumento } from '../../../../shared/dominio/documento'
 import { api } from '../../compartilhado/api'
-import { usePode } from '../../compartilhado/sessao'
 import { Campo, JanelaFormulario, MaisOpcoes, Marcador, Texto } from '../../compartilhado/ui'
 import { editorDeLista } from './editorDeLista'
 import { Item, Secao } from './Secao'
@@ -31,7 +30,6 @@ export function FormularioCliente({
 }) {
   const [c, setC] = useState(inicial)
   const cache = useQueryClient()
-  const pode = usePode('clientes')
   const campo = (nome: keyof EntradaCliente) => ({
     nome,
     value: (c[nome] as string) ?? '',
@@ -45,7 +43,6 @@ export function FormularioCliente({
     <JanelaFormulario
       titulo={id ? inicial.nome : 'Novo cliente'}
       fechar={fechar}
-      podeSalvar={pode}
       salvar={async () => {
         await api(id ? `/clientes/${id}` : '/clientes', id ? 'PUT' : 'POST', c)
         void cache.invalidateQueries({ queryKey: ['clientes', 'lista'] })
@@ -82,15 +79,12 @@ export function FormularioCliente({
 
         <Secao
           titulo="Endereços"
-          adicionar={
-            pode
-              ? () =>
-                  enderecos.adicionar({ descricao: enderecos.itens.length ? '' : 'Matriz', logradouro: '' })
-              : undefined
+          adicionar={() =>
+            enderecos.adicionar({ descricao: enderecos.itens.length ? '' : 'Matriz', logradouro: '' })
           }
         >
           {enderecos.itens.map((_, i) => (
-            <Item key={i} remover={pode ? () => enderecos.remover(i) : undefined}>
+            <Item key={i} remover={() => enderecos.remover(i)}>
               <Campo rotulo="Nome do endereço" largura="sm:col-span-4" {...enderecos.campo(i, 'descricao')} />
               <Campo
                 rotulo="CEP"
@@ -108,9 +102,9 @@ export function FormularioCliente({
           ))}
         </Secao>
 
-        <Secao titulo="Contatos" adicionar={pode ? () => contatos.adicionar({ nome: '' }) : undefined}>
+        <Secao titulo="Contatos" adicionar={() => contatos.adicionar({ nome: '' })}>
           {contatos.itens.map((_, i) => (
-            <Item key={i} remover={pode ? () => contatos.remover(i) : undefined}>
+            <Item key={i} remover={() => contatos.remover(i)}>
               <Campo rotulo="Nome" largura="sm:col-span-3" {...contatos.campo(i, 'nome')} />
               <Campo rotulo="Cargo" largura="sm:col-span-3" {...contatos.campo(i, 'cargo')} />
               <Campo

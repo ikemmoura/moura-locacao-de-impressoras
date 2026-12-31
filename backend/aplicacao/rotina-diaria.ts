@@ -1,6 +1,6 @@
 import { competenciaDe, somarDias } from '../../shared/dominio/data'
 import { DIAS_DE_ANTECEDENCIA, mereceEmail } from '../../shared/dominio/despesa'
-import { podeEditar } from '../../shared/dominio/usuario'
+import { podeUsar } from '../../shared/dominio/usuario'
 import { contasQueFaltam } from './despesas-fixas'
 import { escreverAviso } from './email-de-aviso'
 import type {
@@ -55,7 +55,7 @@ export class RotinaDiaria {
 
     const aviso = escreverAviso(contas, hoje)
     const destinatarios = (await this.usuarios.listar()).filter(
-      (u) => u.ativo && podeEditar(u.papel, 'despesas'),
+      (u) => u.ativo && podeUsar(u.papel, 'despesas'),
     )
     // Um endereço com problema não pode impedir o aviso aos demais.
     const envios = await Promise.allSettled(

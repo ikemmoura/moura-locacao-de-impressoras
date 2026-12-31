@@ -1,10 +1,9 @@
-export const PAPEIS = ['admin', 'financeiro', 'tecnico'] as const
+export const PAPEIS = ['admin', 'funcionario'] as const
 export type Papel = (typeof PAPEIS)[number]
 
 export const NOME_PAPEL: Record<Papel, string> = {
   admin: 'Administrador',
-  financeiro: 'Financeiro',
-  tecnico: 'Técnico',
+  funcionario: 'Funcionário',
 }
 
 export type DadosUsuario = { email: string; nome: string; papel: Papel; ativo: boolean }
@@ -22,27 +21,14 @@ export type Area =
   | 'estoque'
   | 'ordens'
   | 'vendas'
+  /** Os totais de quanto a empresa recebeu, gastou e tem a receber. */
+  | 'faturamento'
 
-/**
- * Quem pode alterar cada área. Consultar clientes e impressoras é livre para todo usuário ativo;
- * nas demais, quem não altera também não consulta.
- */
-const QUEM_EDITA: Record<Area, readonly Papel[]> = {
-  clientes: ['admin', 'financeiro'],
-  impressoras: ['admin', 'financeiro', 'tecnico'],
-  importacao: ['admin', 'financeiro'],
-  usuarios: ['admin'],
-  contratos: ['admin', 'financeiro'],
-  leituras: ['admin', 'financeiro', 'tecnico'],
-  cobrancas: ['admin', 'financeiro'],
-  despesas: ['admin', 'financeiro'],
-  estoque: ['admin', 'financeiro', 'tecnico'],
-  ordens: ['admin', 'financeiro', 'tecnico'],
-  vendas: ['admin', 'financeiro'],
-}
+/** O funcionário usa o sistema todo, menos estas áreas. */
+const SO_ADMINISTRADOR: readonly Area[] = ['usuarios', 'faturamento']
 
-export function podeEditar(papel: Papel, area: Area): boolean {
-  return QUEM_EDITA[area].includes(papel)
+export function podeUsar(papel: Papel, area: Area): boolean {
+  return papel === 'admin' || !SO_ADMINISTRADOR.includes(area)
 }
 
 /** Um administrador não pode se trancar para fora do sistema. */

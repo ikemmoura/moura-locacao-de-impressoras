@@ -49,6 +49,12 @@ const pendentes = async (competencia: string) =>
   )
 const paginas = { franquia: 1000, preco: 850 }
 
+/** As impressoras por páginas do mês, com os seus contadores. */
+async function leiturasDoMes(competencia: string) {
+  const { corpo } = await chamar('GET', `/cobrancas/mes?competencia=${competencia}`)
+  return corpo.flatMap((c: any) => c.impressoras.flatMap((i: any) => i.leitura ?? []))
+}
+
 test('contrato fixo: do cadastro ao recebimento', async () => {
   const [cliente, hp] = [await novoCliente(), await novaImpressora('S1')]
   const contrato = await novoContrato(cliente.id)
@@ -119,6 +125,9 @@ test('contrato por páginas: leituras em sequência, franquia e excedente', asyn
   expect((await ler(ANTERIOR, 700)).corpo.campo).toBe('contador')
   expect((await ler(ANTERIOR, 2800)).status).toBe(200)
   expect((await gerar(ANTERIOR)).geradas).toBe(0)
+  expect(await leiturasDoMes(ANTERIOR)).toMatchObject([
+    { numeroSerie: 'S1', cobrada: false, anterior: 800, atual: 2800 },
+  ])
   expect((await pendentes(ANTERIOR))[0][1]).toMatch('Gere antes')
   expect((await gerar(RETRASADO)).geradas).toBe(1)
   expect((await gerar(ANTERIOR)).geradas).toBe(1)
@@ -126,15 +135,6 @@ test('contrato por páginas: leituras em sequência, franquia e excedente', asyn
   // 2.000 − 1.000 = 1.000 × R$ 0,085 = R$ 85,00.
   expect(itens[0].totalCentavos).toBe(30_000 + 8500)
 
-  const { corpo } = await chamar('GET', `/leituras?competencia=${ANTERIOR}`)
-  expect(corpo).toEqual([
-    expect.objectContaining({
-      numeroSerie: 'S1',
-      cobrada: true,
-      anterior: 800,
-      atual: 2800,
-    }),
-  ])
   expect((await ler(ANTERIOR, 2900)).status).toBe(409)
 })
 
@@ -238,7 +238,7 @@ test('setores: do contrato à cobrança e às leituras', async () => {
   ])
   const porPaginas = await novoContrato(cliente.id)
   await instalar(porPaginas, await novaImpressora('S3'), { setor: 'Obras', paginas })
-  expect((await chamar('GET', `/leituras?competencia=${MES}`)).corpo).toMatchObject([{ setor: 'Obras' }])
+  expect(await leiturasDoMes(MES)).toMatchObject([{ setor: 'Obras' }])
 })
 
 test('por páginas, cada impressora é cobrada e reajustada pelo seu valor', async () => {
@@ -274,8 +274,7 @@ test('valor fixo e por páginas no mesmo contrato, e a mudança de um para o out
   const [fixa] = (await instalar(contrato, await novaImpressora('S1'))).instalacoes
   await instalar(contrato, await novaImpressora('S2'), { paginas })
   expect((await chamar('GET', '/contratos')).corpo.itens[0].temPaginas).toBe(true)
-  const lidas = (await chamar('GET', `/leituras?competencia=${RETRASADO}`)).corpo
-  expect(lidas.map((l: any) => l.numeroSerie)).toEqual(['S2'])
+  expect((await leiturasDoMes(RETRASADO)).map((l: any) => l.numeroSerie)).toEqual(['S2'])
   expect((await gerar(RETRASADO)).geradas).toBe(1)
   expect(await pendentes(RETRASADO)).toEqual([['S2', 'Falta o contador']])
 

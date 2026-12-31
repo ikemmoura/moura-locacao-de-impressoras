@@ -3,8 +3,7 @@ import { esquemaCliente, type EntradaCliente } from '../../shared/contratos/clie
 import { CasosDeUsoClientes } from './clientes'
 import { ClientesEmMemoria, idsEmSequencia, usuarioCom } from './dubles'
 
-const financeiro = usuarioCom('financeiro')
-const tecnico = usuarioCom('tecnico')
+const funcionario = usuarioCom('funcionario')
 const dados = (parte: Partial<EntradaCliente> = {}) =>
   esquemaCliente.parse({ tipo: 'PJ', nome: 'Sol', ...parte })
 
@@ -32,28 +31,24 @@ test('buscar um cliente que não existe falha', async () => {
 
 describe('cadastrar', () => {
   test('grava o cliente e registra quem fez', async () => {
-    const criado = await clientes.cadastrar(financeiro, dados({ contatos: [{ nome: 'Ana' }] }))
+    const criado = await clientes.cadastrar(funcionario, dados({ contatos: [{ nome: 'Ana' }] }))
     expect(repositorio.itens).toEqual([criado])
     expect(repositorio.auditorias).toMatchObject([
-      { usuarioId: financeiro.id, acao: 'criar', entidadeId: criado.id },
+      { usuarioId: funcionario.id, acao: 'criar', entidadeId: criado.id },
     ])
   })
   test('ignora ids de contato vindos de fora', async () => {
     const id = crypto.randomUUID()
-    const criado = await clientes.cadastrar(financeiro, dados({ contatos: [{ id, nome: 'Ana' }] }))
+    const criado = await clientes.cadastrar(funcionario, dados({ contatos: [{ id, nome: 'Ana' }] }))
     expect(criado.contatos[0]!.id).not.toBe(id)
-  })
-  test('técnico não pode', async () => {
-    await expect(clientes.cadastrar(tecnico, dados())).rejects.toMatchObject({ tipo: 'sem-permissao' })
-    expect(repositorio.itens).toEqual([])
   })
 })
 
 describe('alterar', () => {
   test('mantém o id dos contatos do próprio cliente e troca os demais', async () => {
-    const antes = await clientes.cadastrar(financeiro, dados({ contatos: [{ nome: 'Ana' }] }))
+    const antes = await clientes.cadastrar(funcionario, dados({ contatos: [{ nome: 'Ana' }] }))
     const ana = antes.contatos[0]!
-    const depois = await clientes.alterar(financeiro, antes.id, {
+    const depois = await clientes.alterar(funcionario, antes.id, {
       ...antes,
       contatos: [
         { ...ana, nome: 'Ana Maria' },
@@ -67,28 +62,29 @@ describe('alterar', () => {
     expect(repositorio.auditorias[1]).toMatchObject({ acao: 'alterar', dados: { antes, depois } })
   })
   test('cliente com contrato ativo não pode ser desativado', async () => {
-    const cliente = await clientes.cadastrar(financeiro, dados())
+    const cliente = await clientes.cadastrar(funcionario, dados())
     temContrato = true
     await expect(
-      clientes.alterar(financeiro, cliente.id, { ...cliente, ativo: false }),
+      clientes.alterar(funcionario, cliente.id, { ...cliente, ativo: false }),
     ).rejects.toMatchObject({
       tipo: 'conflito',
     })
     temContrato = false
-    expect(await clientes.alterar(financeiro, cliente.id, { ...cliente, ativo: false })).toMatchObject({
+    expect(await clientes.alterar(funcionario, cliente.id, { ...cliente, ativo: false })).toMatchObject({
       ativo: false,
     })
   })
-  test('técnico não pode e cliente inexistente falha', async () => {
-    await expect(clientes.alterar(tecnico, 'x', dados())).rejects.toMatchObject({ tipo: 'sem-permissao' })
-    await expect(clientes.alterar(financeiro, 'x', dados())).rejects.toMatchObject({ tipo: 'nao-encontrado' })
+  test('cliente inexistente falha', async () => {
+    await expect(clientes.alterar(funcionario, 'x', dados())).rejects.toMatchObject({
+      tipo: 'nao-encontrado',
+    })
   })
 })
 
 describe('importar', () => {
   test('grava só os novos e informa os repetidos', async () => {
-    await clientes.cadastrar(financeiro, dados({ nome: 'Padaria São José' }))
-    const resultado = await clientes.importar(financeiro, [
+    await clientes.cadastrar(funcionario, dados({ nome: 'Padaria São José' }))
+    const resultado = await clientes.importar(funcionario, [
       dados({ nome: 'PADARIA SAO JOSE' }),
       dados({ nome: 'Lua' }),
     ])
@@ -96,11 +92,8 @@ describe('importar', () => {
     expect(repositorio.auditorias[1]).toMatchObject({ acao: 'importar', entidadeId: null })
   })
   test('sem novidades não grava nada', async () => {
-    await clientes.cadastrar(financeiro, dados())
-    await clientes.importar(financeiro, [dados()])
+    await clientes.cadastrar(funcionario, dados())
+    await clientes.importar(funcionario, [dados()])
     expect(repositorio.auditorias).toHaveLength(1)
-  })
-  test('técnico não pode', async () => {
-    await expect(clientes.importar(tecnico, [dados()])).rejects.toMatchObject({ tipo: 'sem-permissao' })
   })
 })

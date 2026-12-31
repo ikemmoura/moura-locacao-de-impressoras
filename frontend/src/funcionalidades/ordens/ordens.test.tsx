@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router'
 import { expect, test, vi } from 'vitest'
 import { hojeNoBrasil } from '../../../../shared/dominio/data'
-import type { Papel } from '../../../../shared/dominio/usuario'
 import { pagina, renderizar, simularApi } from '../../compartilhado/testes'
 import { PaginaOrdem } from './PaginaOrdem'
 import { PaginaOrdens } from './PaginaOrdens'
@@ -38,19 +37,19 @@ const feita = {
   pecas: [{ produtoId: 't1', descricao: 'Toner 26A', quantidade: 2, valorCentavos: 5000 }],
 }
 
-function abrir(rota: string, respostas: object, papel: Papel = 'admin') {
+function abrir(rota: string, respostas: object) {
   const chamadas = simularApi({ ...respostas })
   renderizar(
     <Routes>
       <Route path="/ordens" element={<PaginaOrdens />} />
       <Route path="/ordens/:id" element={<PaginaOrdem />} />
     </Routes>,
-    { rota, papel },
+    { rota },
   )
   return chamadas
 }
-const abrirOrdem = async (ordem: object, respostas: object = {}, papel?: Papel) => {
-  const chamadas = abrir('/ordens/o1', { 'GET /ordens/o1': ordem, ...respostas }, papel)
+const abrirOrdem = async (ordem: object, respostas: object = {}) => {
+  const chamadas = abrir('/ordens/o1', { 'GET /ordens/o1': ordem, ...respostas })
   await screen.findByRole('heading', { name: 'Escola Sol' })
   return chamadas
 }
@@ -61,16 +60,12 @@ const enviado = (chamadas: ReturnType<typeof simularApi>) => chamadas.find((c) =
 
 test('lista as ordens e abre uma nova só com o essencial', async () => {
   const resumo = { ...nova, clienteNome: 'Escola Sol', totalCentavos: 0 }
-  const chamadas = abrir(
-    '/ordens',
-    {
-      'GET /ordens': pagina([resumo]),
-      'GET /clientes': pagina([{ id: 'c1', nome: 'Escola Sol' }]),
-      'POST /ordens': nova,
-      'GET /ordens/o1': nova,
-    },
-    'tecnico',
-  )
+  const chamadas = abrir('/ordens', {
+    'GET /ordens': pagina([resumo]),
+    'GET /clientes': pagina([{ id: 'c1', nome: 'Escola Sol' }]),
+    'POST /ordens': nova,
+    'GET /ordens/o1': nova,
+  })
   expect(await screen.findByText('Ordem 12, Notebook Dell')).toBeTruthy()
   await clicar('Nova ordem')
   await clicar('Abrir ordem')
@@ -133,10 +128,10 @@ test('entrega já paga, com o valor preenchido', async () => {
     }),
   )
 })
-test('o técnico entrega informando só o vencimento', async () => {
-  const chamadas = await abrirOrdem(feita, { 'POST /ordens/o1/entrega': feita }, 'tecnico')
+test('entrega para pagar depois, com o vencimento', async () => {
+  const chamadas = await abrirOrdem(feita, { 'POST /ordens/o1/entrega': feita })
   await clicar('Entregar')
-  expect(janela().queryByLabelText('Pagamento')).toBeNull()
+  await userEvent.selectOptions(janela().getByLabelText('Pagamento'), 'depois')
   await userEvent.click(janela().getByRole('button', { name: 'Entregar' }))
   await waitFor(() => expect(enviado(chamadas)?.corpo).toEqual({ vencimento: HOJE }))
 })
@@ -170,11 +165,6 @@ test('entregue mostra o que falta receber e pode ser reaberta', async () => {
   await clicar('Reabrir')
   await userEvent.click(janela().getByRole('button', { name: 'Reabrir' }))
   await waitFor(() => expect(enviado(chamadas)?.rota).toBe('/ordens/o1/reabertura'))
-})
-test('o técnico não reabre nem vai para Cobranças', async () => {
-  await abrirOrdem(entregue, {}, 'tecnico')
-  expect(screen.queryByRole('button', { name: 'Reabrir' })).toBeNull()
-  expect(screen.queryByRole('link', { name: 'Ver em Cobranças' })).toBeNull()
 })
 
 test('a folha impressa tem a logo, os dados e as assinaturas', async () => {

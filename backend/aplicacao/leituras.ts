@@ -1,12 +1,6 @@
 import type { DadosLeitura } from '../../shared/contratos/cobranca'
 import { competenciaDe, formatarCompetencia } from '../../shared/dominio/data'
-import {
-  aceitaLeitura,
-  descreverContador,
-  vizinhas,
-  type Leitura,
-  type LeituraDoMes,
-} from '../../shared/dominio/leitura'
+import { aceitaLeitura, descreverContador, vizinhas, type Leitura } from '../../shared/dominio/leitura'
 import type { Usuario } from '../../shared/dominio/usuario'
 import { ErroAplicacao } from './erros'
 import { exigirPermissao } from './permissao'
@@ -19,11 +13,6 @@ export class CasosDeUsoLeituras {
     private readonly novoId: GeradorDeId,
     private readonly hoje: Relogio,
   ) {}
-
-  async listar(ator: Usuario, competencia: string): Promise<LeituraDoMes[]> {
-    exigirPermissao(ator, 'leituras')
-    return this.leituras.doMes(competencia)
-  }
 
   /** Registra a leitura do mês ou corrige a que já existe. */
   async registrar(ator: Usuario, { instalacaoId, competencia, contador }: DadosLeitura): Promise<Leitura> {

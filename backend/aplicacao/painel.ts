@@ -1,5 +1,5 @@
 import type { ResumoPainel } from '../../shared/contratos/respostas'
-import { podeEditar, type Usuario } from '../../shared/dominio/usuario'
+import { podeUsar, type Usuario } from '../../shared/dominio/usuario'
 import type {
   Relogio,
   RepositorioClientes,
@@ -22,14 +22,15 @@ export class CasosDeUsoPainel {
   ) {}
 
   async resumir(ator: Usuario): Promise<ResumoPainel> {
+    const veFaturamento = podeUsar(ator.papel, 'faturamento')
     const [clientesAtivos, impressoras, produtosAcabando, ordensEmAndamento, financeiro, despesas] =
       await Promise.all([
         this.clientes.contarAtivos(),
         this.modelos.totais(),
         this.estoque.contarAcabando(),
         this.ordens.contarEmAndamento(),
-        podeEditar(ator.papel, 'cobrancas') ? this.cobrancas.totais(this.hoje()) : undefined,
-        podeEditar(ator.papel, 'despesas') ? this.contas.totais(this.hoje()) : undefined,
+        veFaturamento ? this.cobrancas.totais(this.hoje()) : undefined,
+        veFaturamento ? this.contas.totais(this.hoje()) : undefined,
       ])
     return { clientesAtivos, impressoras, produtosAcabando, ordensEmAndamento, financeiro, despesas }
   }

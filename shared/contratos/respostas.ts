@@ -10,7 +10,7 @@ export type ResumoPainel = {
   impressoras: TotaisDeImpressoras
   produtosAcabando: number
   ordensEmAndamento: number
-  /** Ausente para quem não pode ver valores. */
+  /** Totais de dinheiro, só para quem pode ver o faturamento. */
   financeiro?: TotaisCobranca
   despesas?: TotaisContas
 }

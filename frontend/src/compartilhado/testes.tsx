@@ -3,7 +3,6 @@ import { cleanup, render } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, vi } from 'vitest'
-import type { Papel } from '../../../shared/dominio/usuario'
 import { ContextoUsuario } from './sessao'
 
 // Apoio aos testes de interface: usuário, rotas e uma API de mentira.
@@ -34,12 +33,12 @@ const ehResposta = (r: unknown): r is Resposta => typeof r === 'object' && r !==
 
 export const pagina = <T,>(itens: T[]) => ({ itens, total: itens.length, pagina: 1, porPagina: 50 })
 
-export function renderizar(conteudo: ReactNode, { papel = 'admin' as Papel, rota = '/' } = {}) {
+export function renderizar(conteudo: ReactNode, { rota = '/' } = {}) {
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={cache}>
       <MemoryRouter initialEntries={[rota]}>
-        <ContextoUsuario value={{ id: 'eu', email: 'eu@x.com', nome: 'Eu', papel, ativo: true }}>
+        <ContextoUsuario value={{ id: 'eu', email: 'eu@x.com', nome: 'Eu', papel: 'admin', ativo: true }}>
           {conteudo}
         </ContextoUsuario>
       </MemoryRouter>

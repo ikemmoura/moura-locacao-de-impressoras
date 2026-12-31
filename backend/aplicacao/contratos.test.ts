@@ -13,7 +13,7 @@ import {
   usuarioCom,
 } from './dubles'
 
-const ator = usuarioCom('financeiro')
+const ator = usuarioCom('funcionario')
 const paginas = { franquia: 3000, preco: 800 }
 const termos: DadosNovoContrato = {
   clienteId: 'sol',
@@ -77,11 +77,6 @@ const comImpressora = async (parte: Partial<DadosInstalacao> = {}) => {
   return { id, instalada: contrato.instalacoes[0]!.id }
 }
 
-test('técnico não vê nem altera contratos', async () => {
-  const tecnico = usuarioCom('tecnico')
-  await expect(contratos.listar(tecnico, { pagina: 1 })).rejects.toMatchObject({ tipo: 'sem-permissao' })
-  await expect(contratos.criar(tecnico, termos)).rejects.toMatchObject({ tipo: 'sem-permissao' })
-})
 test('cria só para cliente ativo', async () => {
   expect(await contratos.criar(ator, termos)).toMatchObject({ numero: 1, encerradoEm: null })
   await expect(contratos.criar(ator, { ...termos, clienteId: 'inativo' })).rejects.toMatchObject({

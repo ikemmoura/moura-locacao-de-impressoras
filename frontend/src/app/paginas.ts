@@ -1,6 +1,5 @@
 import {
   FileSignature,
-  Gauge,
   LayoutDashboard,
   Package,
   Receipt,
@@ -12,7 +11,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import type { ComponentType } from 'react'
-import { podeEditar, type Area, type Papel } from '../../../shared/dominio/usuario'
+import { podeUsar, type Area, type Papel } from '../../../shared/dominio/usuario'
 import { PaginaClientes } from '../funcionalidades/clientes/PaginaClientes'
 import { PaginaCobrancas } from '../funcionalidades/cobrancas/PaginaCobrancas'
 import { PaginaTodasCobrancas } from '../funcionalidades/cobrancas/PaginaTodasCobrancas'
@@ -23,7 +22,6 @@ import { PaginaDespesasFixas } from '../funcionalidades/despesas/PaginaDespesasF
 import { PaginaEstoque } from '../funcionalidades/estoque/PaginaEstoque'
 import { PaginaImportacao } from '../funcionalidades/importacao/PaginaImportacao'
 import { PaginaImpressoras } from '../funcionalidades/impressoras/PaginaImpressoras'
-import { PaginaLeituras } from '../funcionalidades/leituras/PaginaLeituras'
 import { PaginaOrdem } from '../funcionalidades/ordens/PaginaOrdem'
 import { PaginaOrdens } from '../funcionalidades/ordens/PaginaOrdens'
 import { PaginaPainel } from '../funcionalidades/painel/PaginaPainel'
@@ -32,14 +30,12 @@ import { PaginaVenda } from '../funcionalidades/vendas/PaginaVenda'
 import { PaginaVendas } from '../funcionalidades/vendas/PaginaVendas'
 import { SeloDeAvisos } from './SeloDeAvisos'
 
-/** Quem pode abrir uma tela. Sem `area`, todos. */
-export type Restricao = {
-  /** Só para quem pode editar esta área. */
+export type Tela = {
+  rota: string
+  Pagina: ComponentType
+  /** Só para quem pode usar esta área. Sem ela, todos. */
   area?: Area
-  /** Não para quem pode editar esta outra área, que já inclui a tela. */
-  incluidaEm?: Area
 }
-export type Tela = Restricao & { rota: string; Pagina: ComponentType }
 export type Aba = Tela & { nome: string }
 
 type NoMenu = {
@@ -56,14 +52,6 @@ const MENU: ItemDoMenu[] = [
   { rota: '/', nome: 'Painel', Icone: LayoutDashboard, Pagina: PaginaPainel },
   { rota: '/clientes', nome: 'Clientes', Icone: Users, Pagina: PaginaClientes },
   { rota: '/contratos', nome: 'Contratos', Icone: FileSignature, Pagina: PaginaContratos, area: 'contratos' },
-  {
-    rota: '/leituras',
-    nome: 'Contadores',
-    Icone: Gauge,
-    Pagina: PaginaLeituras,
-    area: 'leituras',
-    incluidaEm: 'cobrancas',
-  },
   { rota: '/cobrancas', nome: 'Cobranças', Icone: Receipt, Pagina: PaginaCobrancas, area: 'cobrancas' },
   { rota: '/ordens', nome: 'Ordens de serviço', Icone: Wrench, Pagina: PaginaOrdens, area: 'ordens' },
   { rota: '/vendas', nome: 'Vendas', Icone: ShoppingCart, Pagina: PaginaVendas, area: 'vendas' },
@@ -106,8 +94,8 @@ const TELAS_INTERNAS: Tela[] = [
 
 const podeAbrir =
   (papel: Papel) =>
-  ({ area, incluidaEm }: Restricao) =>
-    (!area || podeEditar(papel, area)) && !(incluidaEm && podeEditar(papel, incluidaEm))
+  ({ area }: Pick<Tela, 'area'>) =>
+    !area || podeUsar(papel, area)
 
 /** O menu do perfil. Um grupo sem nenhuma aba permitida não aparece. */
 export function menuDo(papel: Papel): ItemDoMenu[] {

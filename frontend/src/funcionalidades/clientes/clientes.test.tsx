@@ -76,11 +76,3 @@ test('ao editar, o que já está preenchido em "Mais dados" aparece', async () =
   await userEvent.click(await screen.findByRole('button', { name: 'Padaria Sol' }))
   expect((await screen.findByText('Mais dados')).closest('details')!.open).toBe(true)
 })
-test('técnico consulta, mas não edita', async () => {
-  simularApi({ 'GET /clientes': pagina([sol]), 'GET /clientes/c1': { ...sol, contatos: [], enderecos: [] } })
-  renderizar(<PaginaClientes />, { papel: 'tecnico' })
-  await userEvent.click(await screen.findByRole('button', { name: 'Padaria Sol' }))
-  expect(await screen.findByRole('dialog')).toBeTruthy()
-  expect(screen.queryByRole('button', { name: 'Novo cliente' })).toBeNull()
-  expect(screen.queryByRole('button', { name: 'Salvar' })).toBeNull()
-})

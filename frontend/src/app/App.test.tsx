@@ -7,57 +7,41 @@ import { App } from './App'
 const painel = { clientesAtivos: 1, impressoras: { disponiveis: 1, locadas: 0 } }
 const usuario = (papel: string) => ({ id: '1', email: 'a@x.com', nome: 'Ana', papel, ativo: true })
 
-test('o menu mostra só o que o perfil pode usar', async () => {
-  simularApi({ 'GET /eu': usuario('tecnico'), 'GET /painel': painel })
-  renderizar(<App />)
-  await screen.findByRole('heading', { name: 'Painel' })
-  const menu = screen.getByRole('navigation', { name: 'Principal' })
-  expect([...menu.querySelectorAll('a')].map((a) => a.textContent)).toEqual([
-    'Painel',
-    'Clientes',
-    'Contadores',
-    'Ordens de serviço',
-    'Estoque',
-  ])
-})
-test('o administrador vê o menu enxuto', async () => {
-  simularApi({ 'GET /eu': usuario('admin'), 'GET /painel': painel, 'GET /contas/avisos': [] })
-  renderizar(<App />)
-  const menu = await screen.findByRole('navigation', { name: 'Principal' })
-  expect([...menu.querySelectorAll('a')].map((a) => a.textContent)).toEqual([
-    'Painel',
-    'Clientes',
-    'Contratos',
-    'Cobranças',
-    'Ordens de serviço',
-    'Vendas',
-    'Despesas',
-    'Estoque',
-    'Configurações',
-  ])
+test('o menu é o mesmo para os dois perfis', async () => {
+  for (const papel of ['admin', 'funcionario']) {
+    simularApi({ 'GET /eu': usuario(papel), 'GET /painel': painel, 'GET /contas/avisos': [] })
+    const { unmount } = renderizar(<App />)
+    const menu = await screen.findByRole('navigation', { name: 'Principal' })
+    expect([...menu.querySelectorAll('a')].map((a) => a.textContent)).toEqual([
+      'Painel',
+      'Clientes',
+      'Contratos',
+      'Cobranças',
+      'Ordens de serviço',
+      'Vendas',
+      'Despesas',
+      'Estoque',
+      'Configurações',
+    ])
+    unmount()
+  }
 })
 test('Estoque abre em Impressoras e troca de aba', async () => {
   const vazia = { itens: [], total: 0, pagina: 1, porPagina: 50 }
-  simularApi({ 'GET /eu': usuario('tecnico'), 'GET /modelos': vazia, 'GET /estoque': vazia })
+  simularApi({ 'GET /eu': usuario('funcionario'), 'GET /modelos': vazia, 'GET /estoque': vazia })
   renderizar(<App />, { rota: '/estoque' })
   expect(await screen.findByRole('heading', { name: 'Impressoras' })).toBeTruthy()
   await userEvent.click(screen.getByRole('link', { name: 'Produtos' }))
   expect(await screen.findByRole('heading', { name: 'Produtos' })).toBeTruthy()
 })
-test('com uma aba só, ela não aparece', async () => {
-  simularApi({ 'GET /eu': usuario('financeiro'), 'GET /contas/avisos': [] })
+test('o funcionário não vê Usuários: com uma aba só, ela não aparece', async () => {
+  simularApi({ 'GET /eu': usuario('funcionario'), 'GET /contas/avisos': [] })
   renderizar(<App />, { rota: '/configuracoes' })
   expect(await screen.findByRole('heading', { name: 'Importar planilha' })).toBeTruthy()
   expect(screen.queryByRole('navigation', { name: 'Configurações' })).toBeNull()
 })
-test('quem cobra não precisa da página de contadores', async () => {
-  simularApi({ 'GET /eu': usuario('financeiro'), 'GET /painel': painel, 'GET /contas/avisos': [] })
-  renderizar(<App />)
-  expect(await screen.findByRole('link', { name: 'Cobranças' })).toBeTruthy()
-  expect(screen.queryByRole('link', { name: 'Contadores' })).toBeNull()
-})
 test('rota sem permissão volta ao painel', async () => {
-  simularApi({ 'GET /eu': usuario('tecnico'), 'GET /painel': painel })
+  simularApi({ 'GET /eu': usuario('funcionario'), 'GET /painel': painel })
   renderizar(<App />, { rota: '/configuracoes/usuarios' })
   expect(await screen.findByRole('heading', { name: 'Painel' })).toBeTruthy()
 })
@@ -86,7 +70,7 @@ const conta = (id: string) => ({ id, descricao: id, vencimento: '2026-05-10', va
 
 test('o menu conta as despesas que pedem atenção', async () => {
   simularApi({
-    'GET /eu': usuario('financeiro'),
+    'GET /eu': usuario('funcionario'),
     'GET /painel': painel,
     'GET /contas/avisos': [conta('a'), conta('b')],
   })

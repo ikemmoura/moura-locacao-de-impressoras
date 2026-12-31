@@ -3,7 +3,7 @@ import type { DadosConta } from '../../shared/dominio/despesa'
 import { CasosDeUsoContas } from './contas'
 import { ContasEmMemoria, idsEmSequencia, usuarioCom } from './dubles'
 
-const ator = usuarioCom('financeiro')
+const ator = usuarioCom('funcionario')
 const conserto: DadosConta = {
   descricao: 'Conserto do carro',
   categoria: 'veiculos',
@@ -57,12 +57,6 @@ test('listar informa a data de hoje, para achar as atrasadas', async () => {
   await contas.listar(ator, { situacao: 'atrasada', pagina: 1 })
   expect(repositorio.filtros[0]).toMatchObject({ situacao: 'atrasada', hoje: '2026-05-15' })
 })
-test('técnico não acessa, e conta inexistente falha', async () => {
-  const tecnico = usuarioCom('tecnico')
-  const negado = { tipo: 'sem-permissao' }
-  await expect(contas.listar(tecnico, { situacao: 'todas', pagina: 1 })).rejects.toMatchObject(negado)
-  await expect(contas.avisos(tecnico)).rejects.toMatchObject(negado)
-  await expect(contas.cadastrar(tecnico, conserto)).rejects.toMatchObject(negado)
-  await expect(contas.pagar(tecnico, 'x', pagamento)).rejects.toMatchObject(negado)
+test('conta inexistente falha', async () => {
   await expect(contas.reabrir(ator, 'x')).rejects.toMatchObject({ tipo: 'nao-encontrado' })
 })

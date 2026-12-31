@@ -8,7 +8,7 @@ import { Campo, JanelaFormulario, Marcador, Selecao } from '../../compartilhado/
 
 export function FormularioUsuario({ usuario, fechar }: { usuario?: Usuario; fechar: () => void }) {
   const [u, setU] = useState<EntradaUsuario>(
-    usuario ?? { nome: '', email: '', papel: 'tecnico', ativo: true },
+    usuario ?? { nome: '', email: '', papel: 'funcionario', ativo: true },
   )
   const cache = useQueryClient()
   const souEu = useUsuario().id === usuario?.id
@@ -41,9 +41,8 @@ export function FormularioUsuario({ usuario, fechar }: { usuario?: Usuario; fech
           mudar={(papel) => setU({ ...u, papel })}
         />
         <ul className="text-sm text-suave">
-          <li>Administrador: acesso total, inclusive usuários.</li>
-          <li>Financeiro: clientes, impressoras e importação.</li>
-          <li>Técnico: edita impressoras e só consulta clientes.</li>
+          <li>Administrador: acesso total, com o faturamento e os usuários.</li>
+          <li>Funcionário: usa todo o resto do sistema.</li>
         </ul>
         {usuario && (
           <Marcador

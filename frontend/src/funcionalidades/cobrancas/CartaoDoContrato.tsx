@@ -5,7 +5,7 @@ import { formatarData, hojeNoBrasil } from '../../../../shared/dominio/data'
 import { formatarReais } from '../../../../shared/dominio/dinheiro'
 import { situacaoDe } from '../../../../shared/dominio/pagamento'
 import { agruparPorSetor, descreverSetor } from '../../../../shared/dominio/setor'
-import { CampoDeContador } from '../../compartilhado/CampoDeContador'
+import { CampoDeContador } from './CampoDeContador'
 import { Botao, EtiquetaSituacao } from '../../compartilhado/ui'
 
 type Props = { contrato: ContratoDoMes; competencia: string; abrirCobranca: (id: string) => void }

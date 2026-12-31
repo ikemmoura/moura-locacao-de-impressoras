@@ -40,7 +40,7 @@ beforeEach(() => {
   clientes = new ClientesEmMemoria()
   const impressoras = new ImpressorasEmMemoria()
   modelos = new ModelosEmMemoria()
-  const usuarios = new UsuariosEmMemoria([usuarioCom('admin'), usuarioCom('tecnico')])
+  const usuarios = new UsuariosEmMemoria([usuarioCom('admin'), usuarioCom('funcionario')])
   const contratos = new ContratosEmMemoria()
   const leituras = new LeiturasEmMemoria()
   const cobrancas = new CobrancasEmMemoria()
@@ -77,7 +77,7 @@ const cliente = JSON.stringify({ tipo: 'PJ', nome: 'Sol' })
 
 test('traduz sucesso e falhas em status HTTP', async () => {
   expect((await enviar('/clientes', cliente)).status).toBe(201)
-  expect((await enviar('/clientes', cliente, { email: 'tecnico@x.com' })).status).toBe(403)
+  expect((await app.request('/api/usuarios', { headers: { email: 'funcionario@x.com' } })).status).toBe(403)
   expect((await enviar('/clientes', '{quebrado')).status).toBe(400)
   expect((await enviar('/clientes', cliente, { 'Content-Type': 'text/plain' })).status).toBe(415)
   expect((await app.request('/api/clientes/x')).status).toBe(404)
@@ -132,12 +132,10 @@ test('respostas não ficam em cache', async () => {
 })
 
 test('competência ausente ou inválida é recusada', async () => {
-  expect((await app.request('/api/leituras')).status).toBe(400)
-  expect((await app.request('/api/leituras?competencia=2026-13')).status).toBe(400)
-  expect((await app.request('/api/leituras?competencia=2026-04')).status).toBe(200)
   expect((await app.request('/api/cobrancas?competencia=abril')).status).toBe(400)
   expect((await app.request('/api/cobrancas')).status).toBe(200)
   expect((await app.request('/api/cobrancas/mes')).status).toBe(400)
+  expect((await app.request('/api/cobrancas/mes?competencia=2026-13')).status).toBe(400)
   expect(await (await app.request('/api/cobrancas/mes?competencia=2026-04')).json()).toEqual([])
 })
 

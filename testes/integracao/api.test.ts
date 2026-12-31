@@ -30,17 +30,16 @@ test('administrador inicial só é criado com o sistema vazio', async () => {
 
 test('perfis e proteção do próprio administrador', async () => {
   const eu = (await chamar('GET', '/eu')).corpo
-  const tec = { email: 'Tec@x.com', nome: 'Téo', papel: 'tecnico' }
+  const tec = { email: 'Tec@x.com', nome: 'Téo', papel: 'funcionario' }
   const criado = await chamar('POST', '/usuarios', tec)
   expect(criado.status).toBe(201)
   expect((await chamar('POST', '/usuarios', tec)).status).toBe(409)
   const email = 'tec@x.com'
-  expect((await chamar('GET', '/clientes', undefined, { email })).status).toBe(200)
-  expect((await chamar('POST', '/clientes', cliente(), { email })).status).toBe(403)
-  expect((await chamar('POST', '/clientes/importacao', { linhas: [cliente()] }, { email })).status).toBe(403)
+  expect((await chamar('POST', '/clientes', cliente(), { email })).status).toBe(201)
   expect((await chamar('GET', '/usuarios', undefined, { email })).status).toBe(403)
   expect((await chamar('POST', '/modelos', modelo(), { email })).status).toBe(201)
-  expect((await chamar('PUT', `/usuarios/${eu.id}`, { ...eu, papel: 'tecnico' })).status).toBe(400)
+  expect((await chamar('GET', '/painel', undefined, { email })).corpo.financeiro).toBeUndefined()
+  expect((await chamar('PUT', `/usuarios/${eu.id}`, { ...eu, papel: 'funcionario' })).status).toBe(400)
   await chamar('PUT', `/usuarios/${criado.corpo.id}`, { ...tec, ativo: false })
   expect((await chamar('GET', '/eu', undefined, { email })).status).toBe(403)
 })

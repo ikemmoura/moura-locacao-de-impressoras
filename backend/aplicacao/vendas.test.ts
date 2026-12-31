@@ -13,7 +13,7 @@ import { ItensDoEstoque } from './itens'
 import { CasosDeUsoVendas } from './vendas'
 
 const HOJE = '2026-05-15'
-const financeiro = usuarioCom('financeiro')
+const funcionario = usuarioCom('funcionario')
 const TONER = '00000000-0000-4000-8000-000000000001'
 const SOL = '00000000-0000-4000-8000-00000000000a'
 const ANTIGO = '00000000-0000-4000-8000-00000000000b'
@@ -42,7 +42,7 @@ beforeEach(() => {
   )
 })
 const itens = [{ produtoId: TONER, quantidade: 2, valorCentavos: 5000 }]
-const vender = (parte: object = {}, ator = financeiro) =>
+const vender = (parte: object = {}, ator = funcionario) =>
   vendas.registrar(ator, esquemaVenda.parse({ itens, descontoCentavos: 1000, pagamento: pix, ...parte }))
 const saldo = () => estoque.itens[0]!.saldo
 
@@ -77,28 +77,22 @@ test('sem produtos, não há venda', () => {
 test('desconto total não gera cobrança', async () => {
   expect((await vender({ descontoCentavos: 10_000 })).cobranca).toBeNull()
 })
-test('o técnico não vende', async () => {
-  const tecnico = usuarioCom('tecnico')
-  await expect(vender({}, tecnico)).rejects.toMatchObject({ tipo: 'sem-permissao' })
-  const lista = vendas.listar(tecnico, { pagina: 1 })
-  await expect(lista).rejects.toMatchObject({ tipo: 'sem-permissao' })
-})
 test('lista com busca', async () => {
-  await vendas.listar(financeiro, { busca: 'sol', pagina: 2 })
+  await vendas.listar(funcionario, { busca: 'sol', pagina: 2 })
   expect(repositorio.filtros).toEqual([{ busca: 'sol', limite: 50, pular: 50 }])
 })
 
 describe('cancelar', () => {
   test('devolve os produtos e tira o valor das cobranças, mesmo já pago', async () => {
     const { id } = await vender()
-    expect(await vendas.cancelar(financeiro, id)).toMatchObject({ canceladaEm: HOJE, cobranca: null })
+    expect(await vendas.cancelar(funcionario, id)).toMatchObject({ canceladaEm: HOJE, cobranca: null })
     expect(saldo()).toBe(3)
     expect(cobrancas.itens).toMatchObject([{ status: 'cancelada', pagamento: null }])
     const { dados } = repositorio.auditorias.at(-1)!
     expect(dados).toMatchObject({ cobranca: { pagamento: pix } })
-    await expect(vendas.cancelar(financeiro, id)).rejects.toThrow('já foi cancelada')
+    await expect(vendas.cancelar(funcionario, id)).rejects.toThrow('já foi cancelada')
   })
   test('venda que não existe', async () => {
-    await expect(vendas.cancelar(financeiro, 'x')).rejects.toMatchObject({ tipo: 'nao-encontrado' })
+    await expect(vendas.cancelar(funcionario, 'x')).rejects.toMatchObject({ tipo: 'nao-encontrado' })
   })
 })

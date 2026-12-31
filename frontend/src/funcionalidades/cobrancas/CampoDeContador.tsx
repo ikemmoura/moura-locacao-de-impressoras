@@ -1,11 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Check } from 'lucide-react'
 import { useState } from 'react'
-import type { LeituraDoMes } from '../../../shared/dominio/leitura'
-import { lerInteiro } from '../../../shared/dominio/numero'
-import { api } from './api'
-import { lerCampo } from './numeros'
-import { Botao, Campo } from './ui'
+import type { LeituraDoMes } from '../../../../shared/dominio/leitura'
+import { lerInteiro } from '../../../../shared/dominio/numero'
+import { api } from '../../compartilhado/api'
+import { lerCampo } from '../../compartilhado/numeros'
+import { Botao, Campo } from '../../compartilhado/ui'
 
 type Props = {
   leitura: Pick<LeituraDoMes, 'instalacaoId' | 'anterior' | 'atual' | 'cobrada'>

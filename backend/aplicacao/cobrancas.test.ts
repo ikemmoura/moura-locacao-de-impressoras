@@ -3,7 +3,7 @@ import type { ContratoACobrar } from '../../shared/dominio/cobranca'
 import { CasosDeUsoCobrancas } from './cobrancas'
 import { CobrancasEmMemoria, idsEmSequencia, LeiturasEmMemoria, usuarioCom } from './dubles'
 
-const ator = usuarioCom('financeiro')
+const ator = usuarioCom('funcionario')
 const contrato = (id: string, comImpressora = true): ContratoACobrar => ({
   id,
   numero: 7,
@@ -122,11 +122,4 @@ test('ciclo: receber, reabrir e cancelar, cada um no seu momento', async () => {
 test('listar informa a data de hoje, para achar as atrasadas', async () => {
   await cobrancas.listar(ator, { situacao: 'atrasada', pagina: 1 })
   expect(repositorio.filtros[0]).toMatchObject({ situacao: 'atrasada', hoje: '2026-05-15', pular: 0 })
-})
-test('técnico não acessa cobranças', async () => {
-  const tecnico = usuarioCom('tecnico')
-  await expect(cobrancas.listar(tecnico, { pagina: 1 })).rejects.toMatchObject({ tipo: 'sem-permissao' })
-  await expect(cobrancas.doMes(tecnico, '2026-04')).rejects.toMatchObject({ tipo: 'sem-permissao' })
-  await expect(cobrancas.gerar(tecnico, '2026-04')).rejects.toMatchObject({ tipo: 'sem-permissao' })
-  await expect(cobrancas.buscar(tecnico, 'x')).rejects.toMatchObject({ tipo: 'sem-permissao' })
 })

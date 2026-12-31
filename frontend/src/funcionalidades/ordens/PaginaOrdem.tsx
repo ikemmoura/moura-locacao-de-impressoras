@@ -5,7 +5,6 @@ import { useParams } from 'react-router'
 import { formatarData } from '../../../../shared/dominio/data'
 import { emAndamento, NOME_STATUS_ORDEM, type OrdemDetalhada } from '../../../../shared/dominio/ordem'
 import { api } from '../../compartilhado/api'
-import { usePode } from '../../compartilhado/sessao'
 import { SituacaoDoPagamento } from '../../compartilhado/SituacaoDoPagamento'
 import { Aviso, Botao, EtiquetaSituacao, Termo, Titulo, Voltar } from '../../compartilhado/ui'
 import { CancelarOrdem, EntregarOrdem, ReabrirOrdem } from './AcoesDaOrdem'
@@ -49,7 +48,6 @@ export function PaginaOrdem() {
 
 function Acoes({ ordem, agir }: { ordem: OrdemDetalhada; agir: (acao: Acao) => void }) {
   const cache = useQueryClient()
-  const podeReabrir = usePode('cobrancas')
   const mudar = useMutation({
     mutationFn: (status: 'aberta' | 'pronta') => api(`/ordens/${ordem.id}/situacao`, 'POST', { status }),
     onSettled: () => cache.invalidateQueries(),
@@ -82,7 +80,7 @@ function Acoes({ ordem, agir }: { ordem: OrdemDetalhada; agir: (acao: Acao) => v
           </Botao>
         </>
       )}
-      {ordem.status === 'entregue' && podeReabrir && (
+      {ordem.status === 'entregue' && (
         <Botao variante="secundario" onClick={() => agir('reabrir')}>
           Reabrir
         </Botao>

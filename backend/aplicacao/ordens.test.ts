@@ -13,8 +13,7 @@ import { ItensDoEstoque } from './itens'
 import { CasosDeUsoOrdens } from './ordens'
 
 const HOJE = '2026-05-15'
-const tecnico = usuarioCom('tecnico')
-const financeiro = usuarioCom('financeiro')
+const funcionario = usuarioCom('funcionario')
 const TONER = '00000000-0000-4000-8000-000000000001'
 const ROLO = '00000000-0000-4000-8000-000000000002'
 const recepcao = { equipamento: 'HP M402', numeroSerie: null, defeito: 'Não puxa papel', observacoes: null }
@@ -40,24 +39,24 @@ beforeEach(async () => {
   const [novoId, hoje] = [idsEmSequencia(), () => HOJE]
   const itens = new ItensDoEstoque(estoque, novoId, hoje)
   ordens = new CasosDeUsoOrdens(repositorio, clientes, itens, novoId, hoje)
-  id = (await ordens.abrir(tecnico, { ...recepcao, clienteId: 'sol' })).id
+  id = (await ordens.abrir(funcionario, { ...recepcao, clienteId: 'sol' })).id
 })
 const usar = (quantidade: number, produtoId = TONER, maoDeObraCentavos = 8000) => {
   const pecas = quantidade ? [{ produtoId, quantidade, valorCentavos: 5000 }] : []
   const dados = esquemaOrdem.parse({ ...recepcao, servico: 'Limpeza', maoDeObraCentavos, pecas })
-  return ordens.alterar(tecnico, id, dados)
+  return ordens.alterar(funcionario, id, dados)
 }
 const saldo = () => estoque.itens[0]!.saldo
 
-test('o técnico abre a ordem para um cliente ativo', async () => {
-  expect(await ordens.buscar(tecnico, id)).toMatchObject({ numero: 1, status: 'aberta', abertaEm: HOJE })
+test('abre a ordem para um cliente ativo', async () => {
+  expect(await ordens.buscar(funcionario, id)).toMatchObject({ numero: 1, status: 'aberta', abertaEm: HOJE })
   expect(repositorio.auditorias).toMatchObject([{ acao: 'criar', entidade: 'ordem', entidadeId: id }])
-  const inativo = ordens.abrir(tecnico, { ...recepcao, clienteId: 'antigo' })
+  const inativo = ordens.abrir(funcionario, { ...recepcao, clienteId: 'antigo' })
   await expect(inativo).rejects.toMatchObject({ campo: 'clienteId' })
-  await expect(ordens.buscar(tecnico, 'x')).rejects.toMatchObject({ tipo: 'nao-encontrado' })
+  await expect(ordens.buscar(funcionario, 'x')).rejects.toMatchObject({ tipo: 'nao-encontrado' })
 })
 test('lista as em andamento, com busca', async () => {
-  await ordens.listar(tecnico, { busca: 'hp', situacao: 'andamento', pagina: 1 })
+  await ordens.listar(funcionario, { busca: 'hp', situacao: 'andamento', pagina: 1 })
   expect(repositorio.filtros).toEqual([{ busca: 'hp', situacao: 'andamento', limite: 50, pular: 0 }])
 })
 
@@ -83,61 +82,59 @@ describe('peças', () => {
   })
   test('voltam ao cancelar, e a ordem não muda mais', async () => {
     await usar(2)
-    expect((await ordens.cancelar(tecnico, id)).status).toBe('cancelada')
+    expect((await ordens.cancelar(funcionario, id)).status).toBe('cancelada')
     expect(saldo()).toBe(3)
     await expect(usar(1)).rejects.toThrow('já foi cancelada')
-    await expect(ordens.cancelar(tecnico, id)).rejects.toMatchObject({ tipo: 'conflito' })
+    await expect(ordens.cancelar(funcionario, id)).rejects.toMatchObject({ tipo: 'conflito' })
   })
   test('produto excluído do estoque não impede salvar nem cancelar', async () => {
     await usar(2)
     estoque.itens = []
     expect((await usar(2)).pecas[0]!.descricao).toBe('Toner 26A')
-    expect((await ordens.cancelar(tecnico, id)).status).toBe('cancelada')
+    expect((await ordens.cancelar(funcionario, id)).status).toBe('cancelada')
   })
 })
 
 describe('entregar', () => {
   test('cria a cobrança a receber, com os itens', async () => {
     await usar(1)
-    await ordens.mudarSituacao(tecnico, id, 'pronta')
-    const entregue = await ordens.entregar(tecnico, id, { vencimento: '2026-06-10', pagamento: null })
+    await ordens.mudarSituacao(funcionario, id, 'pronta')
+    const entregue = await ordens.entregar(funcionario, id, { vencimento: '2026-06-10', pagamento: null })
     expect(entregue).toMatchObject({ status: 'entregue', entregueEm: HOJE, cobranca: { status: 'aberta' } })
     expect(cobrancas.itens).toMatchObject([
       { ordemId: id, contratoId: null, vencimento: '2026-06-10', totalCentavos: 13_000 },
     ])
     expect(cobrancas.itens[0]!.itens).toHaveLength(2)
   })
-  test('pago na hora, só por quem cuida das cobranças', async () => {
+  test('pago na hora', async () => {
     await usar(1)
     const entrega = { vencimento: null, pagamento: pix }
-    await expect(ordens.entregar(tecnico, id, entrega)).rejects.toMatchObject({ tipo: 'sem-permissao' })
     const futuro = { vencimento: null, pagamento: { ...pix, data: '2026-05-16' } }
-    await expect(ordens.entregar(financeiro, id, futuro)).rejects.toMatchObject({ campo: 'data' })
-    const { cobranca } = await ordens.entregar(financeiro, id, entrega)
+    await expect(ordens.entregar(funcionario, id, futuro)).rejects.toMatchObject({ campo: 'data' })
+    const { cobranca } = await ordens.entregar(funcionario, id, entrega)
     expect(cobranca).toMatchObject({ status: 'paga', pagamento: pix })
   })
   test('com valor, exige o vencimento; sem valor, não cobra', async () => {
     await usar(1)
     const nada = { vencimento: null, pagamento: null }
-    await expect(ordens.entregar(tecnico, id, nada)).rejects.toMatchObject({ campo: 'vencimento' })
+    await expect(ordens.entregar(funcionario, id, nada)).rejects.toMatchObject({ campo: 'vencimento' })
     await usar(0, TONER, 0)
-    expect((await ordens.entregar(tecnico, id, nada)).cobranca).toBeNull()
+    expect((await ordens.entregar(funcionario, id, nada)).cobranca).toBeNull()
   })
 })
 
 describe('reabrir', () => {
   test('desfaz a cobrança a receber', async () => {
     await usar(1)
-    await expect(ordens.reabrir(financeiro, id)).rejects.toThrow('Só é possível reabrir')
-    await ordens.entregar(tecnico, id, { vencimento: HOJE, pagamento: null })
-    await expect(ordens.reabrir(tecnico, id)).rejects.toMatchObject({ tipo: 'sem-permissao' })
-    const reaberta = await ordens.reabrir(financeiro, id)
+    await expect(ordens.reabrir(funcionario, id)).rejects.toThrow('Só é possível reabrir')
+    await ordens.entregar(funcionario, id, { vencimento: HOJE, pagamento: null })
+    const reaberta = await ordens.reabrir(funcionario, id)
     expect(reaberta).toMatchObject({ status: 'pronta', entregueEm: null, cobranca: null })
     expect(cobrancas.itens[0]!.status).toBe('cancelada')
   })
   test('depois de recebida, só desfazendo o recebimento', async () => {
     await usar(1)
-    await ordens.entregar(financeiro, id, { vencimento: null, pagamento: pix })
-    await expect(ordens.reabrir(financeiro, id)).rejects.toThrow('já foi recebido')
+    await ordens.entregar(funcionario, id, { vencimento: null, pagamento: pix })
+    await expect(ordens.reabrir(funcionario, id)).rejects.toThrow('já foi recebido')
   })
 })

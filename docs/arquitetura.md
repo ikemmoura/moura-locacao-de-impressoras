@@ -92,15 +92,15 @@ sequenceDiagram
 
 ## 4. Frontend
 
-O menu, em `app/paginas.ts`, tem Painel, Clientes, Contratos, Cobranças, Ordens de serviço, Vendas, Despesas, Estoque e Configurações. Estoque e Configurações são grupos de abas: Impressoras e Produtos; Usuários e Importar. O técnico vê Contadores no lugar de Cobranças. Quem junta as funcionalidades em abas é o `app`.
+O menu, em `app/paginas.ts`, tem Painel, Clientes, Contratos, Cobranças, Ordens de serviço, Vendas, Despesas, Estoque e Configurações. Estoque e Configurações são grupos de abas: Impressoras e Produtos; Usuários e Importar. Há dois perfis: o administrador usa tudo; o funcionário, tudo menos Usuários e o faturamento (os totais de dinheiro do Painel). A regra fica em `shared/dominio/usuario.ts` (`podeUsar`) e é conferida em cada caso de uso. Quem junta as funcionalidades em abas é o `app`.
 
 Organizado por funcionalidade. Uma funcionalidade nunca importa outra; o que é comum fica em `compartilhado`.
 
 ```mermaid
 flowchart TB
   app["app<br/>menu, rotas e tela de entrada"]
-  app --> painel & clientes & impressoras & contratos & leituras & cobrancas & ordens & vendas & despesas & estoque & importacao & usuarios
-  painel & clientes & impressoras & contratos & leituras & cobrancas & ordens & vendas & despesas & estoque & importacao & usuarios --> comp["compartilhado<br/>API, sessão, tabelas, folha impressa"]
+  app --> painel & clientes & impressoras & contratos & cobrancas & ordens & vendas & despesas & estoque & importacao & usuarios
+  painel & clientes & impressoras & contratos & cobrancas & ordens & vendas & despesas & estoque & importacao & usuarios --> comp["compartilhado<br/>API, sessão, tabelas, folha impressa"]
   comp --> shared["shared<br/>mesmas regras do backend"]
   app & comp --> marca["marca<br/>logo e fita"]
 ```
@@ -227,7 +227,7 @@ As regras, em `shared/dominio/cobranca.ts` e `contrato.ts`:
 - **Cobrança gerada não muda:** ela guarda os valores do dia em que foi gerada. O que alteraria um mês já cobrado é recusado até a cobrança ser cancelada.
 - **Reajuste:** liberado um ano depois do início ou do último reajuste, e só vale para cobranças futuras.
 
-**Uma tela só:** Cobranças mostra o mês de cada cliente. Ali se digitam os contadores, se geram as cobranças prontas e se marca o recebimento. Os valores antes de gerar vêm do mesmo cálculo que gera (`calcularCobranca`), por `GET /api/cobrancas/mes`. O técnico não vê valores: para ele há a página Contadores. A lista de todos os meses fica em Cobranças, "Todas as cobranças".
+**Uma tela só:** Cobranças mostra o mês de cada cliente. Ali se digitam os contadores, se geram as cobranças prontas e se marca o recebimento. Os valores antes de gerar vêm do mesmo cálculo que gera (`calcularCobranca`), por `GET /api/cobrancas/mes`. A lista de todos os meses fica em Cobranças, "Todas as cobranças".
 
 **Setores:** um cliente pode ter várias impressoras no mesmo contrato, cada uma em um setor, como Educação ou Segurança em uma prefeitura. O setor fica na instalação, não na impressora, e pode mudar sem retirá-la. A cobrança traz o subtotal de cada setor. A regra está em `shared/dominio/setor.ts`.
 
@@ -249,7 +249,6 @@ As regras, em `shared/dominio/ordem.ts` e `backend/aplicacao/ordens.ts`:
 - **Peças:** saem do estoque ao salvar, e só a diferença é movimentada. A ordem guarda o nome e o preço do dia, então excluir o produto depois não a altera.
 - **Entregar gera uma cobrança**, na mesma tabela das dos contratos. Assim ela entra nos totais do Painel e em "Todas as cobranças". Sem valor, não há cobrança.
 - **Reabrir** cancela a cobrança que ainda não foi recebida. Se já foi, é preciso desfazer o recebimento antes.
-- **Permissões:** o técnico abre, preenche, entrega e cancela. Registrar pagamento e reabrir é de quem cuida das cobranças.
 - **Duas pessoas ao mesmo tempo:** cada gravação confere a `versao` lida. A segunda é recusada, e as peças não saem nem voltam em dobro.
 - **Imprimir ou salvar em PDF:** `compartilhado/FolhaImpressa.tsx` é um papel timbrado escondido na tela. Na impressão, só ele aparece. Não há geração de PDF no servidor.
 
@@ -284,7 +283,7 @@ flowchart TB
   avulsa["Conta avulsa"] --> conta
   conta --> prazo{"Falta quanto<br/>para vencer?"}
   prazo -->|7 dias ou menos, ou atrasada| tela["Aviso no Painel<br/>e no menu"]
-  prazo -->|7 dias, 3 dias, hoje ou atrasada| email["E-mail para<br/>administradores e financeiro"]
+  prazo -->|7 dias, 3 dias, hoje ou atrasada| email["E-mail para<br/>todos os usuários ativos"]
   conta -->|pagar| paga["Paga<br/>o aviso some"]
 ```
 

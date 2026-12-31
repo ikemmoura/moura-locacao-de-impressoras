@@ -3,7 +3,7 @@ import type { Instalacao } from '../../shared/dominio/contrato'
 import { idsEmSequencia, LeiturasEmMemoria, usuarioCom } from './dubles'
 import { CasosDeUsoLeituras } from './leituras'
 
-const tecnico = usuarioCom('tecnico')
+const funcionario = usuarioCom('funcionario')
 let instalacao: Instalacao
 let cobradas: string[]
 let repositorio: LeiturasEmMemoria
@@ -31,9 +31,9 @@ beforeEach(() => {
   )
 })
 const registrar = (competencia: string, contador: number) =>
-  leituras.registrar(tecnico, { instalacaoId: 'i1', competencia, contador })
+  leituras.registrar(funcionario, { instalacaoId: 'i1', competencia, contador })
 
-test('técnico registra e corrige a mesma leitura', async () => {
+test('registra e corrige a mesma leitura', async () => {
   const primeira = await registrar('2026-04', 500)
   const corrigida = await registrar('2026-04', 450)
   expect(corrigida.id).toBe(primeira.id)
@@ -65,5 +65,5 @@ test('impressora retirada ainda aceita leitura dos meses anteriores à saída', 
 })
 test('instalação inexistente falha', async () => {
   const dados = { instalacaoId: 'x', competencia: '2026-04', contador: 1 }
-  await expect(leituras.registrar(tecnico, dados)).rejects.toMatchObject({ tipo: 'nao-encontrado' })
+  await expect(leituras.registrar(funcionario, dados)).rejects.toMatchObject({ tipo: 'nao-encontrado' })
 })
