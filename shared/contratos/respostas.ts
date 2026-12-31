@@ -1,13 +1,13 @@
 import type { ImpressoraDoMes, ResumoCobranca, TotaisCobranca } from '../dominio/cobranca'
 import type { TotaisContas } from '../dominio/despesa'
-import type { ContagemPorStatus } from '../dominio/impressora'
+import type { TotaisDeImpressoras } from '../dominio/modelo'
 import type { LeituraDoMes } from '../dominio/leitura'
 
 export type Pagina<T> = { itens: T[]; total: number; pagina: number; porPagina: number }
 export type ResultadoImportacao = { inseridos: number; repetidos: string[] }
 export type ResumoPainel = {
   clientesAtivos: number
-  impressoras: ContagemPorStatus
+  impressoras: TotaisDeImpressoras
   produtosAcabando: number
   /** Ausente para quem não pode ver valores. */
   financeiro?: TotaisCobranca

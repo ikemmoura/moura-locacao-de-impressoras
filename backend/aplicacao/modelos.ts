@@ -1,12 +1,10 @@
 import type { Pagina, ResultadoImportacao } from '../../shared/contratos/respostas'
 import { separarRepetidos } from '../../shared/dominio/importacao'
-import type { Impressora } from '../../shared/dominio/impressora'
 import {
   chaveDoModelo,
-  comSerie,
+  disponiveis,
   juntarModelos,
   nomeDoModelo,
-  semSerie,
   type DadosModelo,
   type Modelo,
 } from '../../shared/dominio/modelo'
@@ -19,7 +17,7 @@ import type { GeradorDeId, RegistroAuditoria, RepositorioImpressoras, Repositori
 export class CasosDeUsoModelos {
   constructor(
     private readonly modelos: RepositorioModelos,
-    private readonly impressoras: Pick<RepositorioImpressoras, 'listar'>,
+    private readonly impressoras: Pick<RepositorioImpressoras, 'seriesLivres'>,
     private readonly novoId: GeradorDeId,
   ) {}
 
@@ -36,13 +34,9 @@ export class CasosDeUsoModelos {
     return modelo
   }
 
-  /** As máquinas do modelo que já têm número de série. */
-  async impressorasDo(id: string, filtro: { livre?: boolean; pagina: number }): Promise<Pagina<Impressora>> {
-    const recorte = recorteDaPagina(filtro.pagina)
-    return montarPagina(
-      await this.impressoras.listar({ ...recorte, modeloId: id, livre: filtro.livre }),
-      filtro.pagina,
-    )
+  /** Números de série das máquinas do modelo que voltaram de um contrato. */
+  seriesLivres(id: string): Promise<string[]> {
+    return this.impressoras.seriesLivres(id)
   }
 
   async cadastrar(ator: Usuario, dados: DadosModelo): Promise<Modelo> {
@@ -55,11 +49,10 @@ export class CasosDeUsoModelos {
   async alterar(ator: Usuario, id: string, dados: DadosModelo): Promise<Modelo> {
     exigirPermissao(ator, 'impressoras')
     const antes = await this.buscar(id)
-    const minimo = comSerie(antes)
-    if (dados.quantidade < minimo)
+    if (dados.quantidade < antes.locadas)
       throw new ErroAplicacao(
         'invalido',
-        `Já há ${minimo} com número de série. Para tirar uma delas, mude o status dela para Baixada.`,
+        `Você tem ${antes.locadas} em contratos. A quantidade não pode ser menor.`,
         'quantidade',
       )
     const depois = { ...dados, id }
@@ -84,14 +77,14 @@ export class CasosDeUsoModelos {
   }
 }
 
-/** Um número de série novo só pode ser de uma máquina da quantidade do modelo, menos as já `reservadas`. */
-export function exigirMaquinaSemSerie(modelo: Modelo | undefined, reservadas = 0): Modelo {
+/** Só entra em um contrato uma máquina que sobra na quantidade do modelo, fora as já `reservadas`. */
+export function exigirDisponivel(modelo: Modelo | undefined, reservadas: number): Modelo {
   if (!modelo) throw new ErroAplicacao('invalido', 'Escolha o modelo', 'modeloId')
-  if (semSerie(modelo) <= reservadas)
+  if (disponiveis(modelo) <= reservadas)
     throw new ErroAplicacao(
       'conflito',
-      `Todas as ${nomeDoModelo(modelo)} (${modelo.quantidade}) já têm número de série. Confira o número ou aumente a quantidade em Impressoras.`,
-      'numeroSerie',
+      `Não há ${nomeDoModelo(modelo)} disponível. Se você tem mais, aumente a quantidade em Estoque.`,
+      'modeloId',
     )
   return modelo
 }

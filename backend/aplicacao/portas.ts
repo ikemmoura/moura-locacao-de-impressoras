@@ -1,5 +1,5 @@
 import type { Cliente, IdentificacaoCliente, ResumoCliente } from '../../shared/dominio/cliente'
-import type { ContagemPorStatus, Impressora, StatusImpressora } from '../../shared/dominio/impressora'
+import type { Impressora } from '../../shared/dominio/impressora'
 import type {
   Cobranca,
   CobrancaDetalhada,
@@ -19,7 +19,7 @@ import type {
 } from '../../shared/dominio/despesa'
 import type { Movimento, Produto } from '../../shared/dominio/estoque'
 import type { Leitura, LeituraDoMes } from '../../shared/dominio/leitura'
-import type { Modelo, ModeloCadastrado } from '../../shared/dominio/modelo'
+import type { Modelo, ModeloCadastrado, TotaisDeImpressoras } from '../../shared/dominio/modelo'
 import type { Usuario } from '../../shared/dominio/usuario'
 
 // Interfaces que a aplicação exige do mundo externo. A camada de infra as implementa.
@@ -75,20 +75,15 @@ export interface RepositorioModelos {
   buscar(id: string): Promise<Modelo | undefined>
   buscarVarios(ids: string[]): Promise<Modelo[]>
   nomes(): Promise<Pick<Modelo, 'marca' | 'modelo'>[]>
+  totais(): Promise<TotaisDeImpressoras>
   inserir(modelos: ModeloCadastrado[], auditoria: RegistroAuditoria): Promise<void>
   alterar(modelo: ModeloCadastrado, auditoria: RegistroAuditoria): Promise<void>
 }
 
-/** `livre`: pode ser instalada em um contrato. */
-export type FiltroImpressoras = { modeloId?: string; livre?: boolean }
-
 export interface RepositorioImpressoras {
-  listar(filtro: Recorte & FiltroImpressoras): Promise<Listagem<Impressora>>
-  buscar(id: string): Promise<Impressora | undefined>
   buscarPorSeries(numerosSerie: string[]): Promise<Impressora[]>
-  contarPorStatus(): Promise<ContagemPorStatus>
-  inserir(impressora: Impressora, auditoria: RegistroAuditoria): Promise<void>
-  alterar(impressora: Impressora, auditoria: RegistroAuditoria): Promise<void>
+  /** Do modelo, as que não estão em um contrato. */
+  seriesLivres(modeloId: string): Promise<string[]>
 }
 
 export interface RepositorioUsuarios {
@@ -120,10 +115,9 @@ export interface RepositorioContratos {
   ): Promise<void>
   /** Grava o contrato e, se informadas, as instalações alteradas junto com ele. */
   alterar(contrato: Contrato, instalacoes: Instalacao[], auditoria: RegistroAuditoria): Promise<void>
-  /** Grava a instalação nova ou alterada e o status da impressora. */
+  /** Grava a instalação nova ou alterada. */
   gravarInstalacao(
     instalacao: Instalacao,
-    statusImpressora: StatusImpressora,
     auditoria: RegistroAuditoria,
     /** Máquina que ganhou número de série agora, gravada junto. */
     nova?: Impressora,

@@ -4,13 +4,13 @@ import { hojeNoBrasil, somarDias } from '../../../../shared/dominio/data'
 import { renderizar, simularApi } from '../../compartilhado/testes'
 import { PaginaPainel } from './PaginaPainel'
 
-const zerado = { disponivel: 0, locada: 0, baixada: 0 }
+const zerado = { disponiveis: 0, locadas: 0 }
 
 test('mostra os totais e liga às impressoras', async () => {
-  simularApi({ 'GET /painel': { clientesAtivos: 9, impressoras: { ...zerado, disponivel: 3, locada: 4 } } })
+  simularApi({ 'GET /painel': { clientesAtivos: 9, impressoras: { disponiveis: 3, locadas: 4 } } })
   renderizar(<PaginaPainel />)
   expect(await screen.findByText('7 no total')).toBeTruthy()
-  expect(screen.getByRole('link', { name: /Locada/ }).getAttribute('href')).toBe('/impressoras')
+  expect(screen.getByRole('link', { name: /Locada/ }).getAttribute('href')).toBe('/estoque/impressoras')
   expect(screen.queryByText('Comece pelos seus cadastros')).toBeNull()
 })
 test('vazio, orienta os primeiros passos conforme o perfil', async () => {
@@ -25,15 +25,14 @@ test('mostra a falha da API', async () => {
   expect((await screen.findByRole('alert')).textContent).toMatch('Erro interno')
 })
 test('mostra os valores só quando a API os envia', async () => {
-  const impressoras = { disponivel: 0, locada: 0, baixada: 0 }
   const financeiro = { aReceberCentavos: 100_000, atrasadoCentavos: 30_000, recebidoCentavos: 0 }
-  simularApi({ 'GET /painel': { clientesAtivos: 1, impressoras, financeiro } })
+  simularApi({ 'GET /painel': { clientesAtivos: 1, impressoras: zerado, financeiro } })
   const { unmount } = renderizar(<PaginaPainel />)
   const atrasado = await screen.findByRole('link', { name: /Atrasado/ })
   expect(atrasado.textContent).toMatch(/300,00/)
   expect(atrasado.getAttribute('href')).toBe('/cobrancas/todas?situacao=atrasada')
   unmount()
-  simularApi({ 'GET /painel': { clientesAtivos: 1, impressoras } })
+  simularApi({ 'GET /painel': { clientesAtivos: 1, impressoras: zerado } })
   renderizar(<PaginaPainel />)
   await screen.findByRole('heading', { name: 'Painel' })
   expect(screen.queryByText('Atrasado')).toBeNull()
@@ -69,6 +68,6 @@ test('mostra os produtos acabando', async () => {
   const acabando = await screen.findByRole('link', { name: /Produtos acabando/ })
   expect([acabando.textContent, acabando.getAttribute('href')]).toEqual([
     'Produtos acabando2',
-    '/estoque?situacao=acabando',
+    '/estoque/produtos?situacao=acabando',
   ])
 })

@@ -4,7 +4,7 @@ import type { Modelo } from '../../../../shared/dominio/modelo'
 import { lerInteiro } from '../../../../shared/dominio/numero'
 import { api } from '../../compartilhado/api'
 import { lerCampo } from '../../compartilhado/numeros'
-import { Campo, JanelaFormulario, Texto } from '../../compartilhado/ui'
+import { Campo, JanelaFormulario, MaisOpcoes, Texto } from '../../compartilhado/ui'
 
 export function FormularioModelo({ modelo, fechar }: { modelo?: Modelo; fechar: () => void }) {
   const cache = useQueryClient()
@@ -44,13 +44,15 @@ export function FormularioModelo({ modelo, fechar }: { modelo?: Modelo; fechar: 
           dica="Todas que você tem, inclusive as que estão nos clientes"
           {...campo('quantidade')}
         />
-        <Texto rotulo="Observações" largura="sm:col-span-2" {...campo('observacoes')} />
       </div>
-      {!modelo && (
-        <p className="mt-4 text-sm text-suave">
-          O número de série de cada uma você informa ao instalar no contrato.
-        </p>
-      )}
+      <p className="mt-4 text-sm text-suave">
+        {modelo
+          ? 'Vendeu ou descartou alguma? Diminua a quantidade.'
+          : 'O número de série de cada uma você informa no contrato.'}
+      </p>
+      <MaisOpcoes campos={['observacoes']} aberto={Boolean(modelo?.observacoes)}>
+        <Texto rotulo="Observações" {...campo('observacoes')} />
+      </MaisOpcoes>
     </JanelaFormulario>
   )
 }

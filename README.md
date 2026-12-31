@@ -39,7 +39,7 @@ Abra http://localhost:5173. No computador o login é simulado pelo e-mail em `.d
 2. Crie o banco com `npx wrangler d1 create locadora` e copie o `database_id` para `wrangler.jsonc`.
 3. No painel da Cloudflare, em Zero Trust > Access, crie uma aplicação para o endereço do sistema e libere os e-mails da equipe.
 4. Preencha `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` e `ADMIN_EMAIL` em `wrangler.jsonc`. Sem os dois primeiros, a API recusa todos os acessos.
-5. Publique com `npm run deploy`. O primeiro acesso com o `ADMIN_EMAIL` cria o administrador; os demais usuários são cadastrados na tela Usuários.
+5. Publique com `npm run deploy`. O primeiro acesso com o `ADMIN_EMAIL` cria o administrador; os demais usuários são cadastrados em Configurações, Usuários.
 
 ## Avisos por e-mail
 

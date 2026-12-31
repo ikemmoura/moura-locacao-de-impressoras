@@ -1,18 +1,16 @@
 import {
   FileSignature,
-  FileUp,
   Gauge,
   LayoutDashboard,
   Package,
-  Printer,
   Receipt,
-  UserCog,
+  Settings,
   Users,
   Wallet,
   type LucideIcon,
 } from 'lucide-react'
 import type { ComponentType } from 'react'
-import type { Area } from '../../../shared/dominio/usuario'
+import { podeEditar, type Area, type Papel } from '../../../shared/dominio/usuario'
 import { PaginaClientes } from '../funcionalidades/clientes/PaginaClientes'
 import { PaginaCobrancas } from '../funcionalidades/cobrancas/PaginaCobrancas'
 import { PaginaTodasCobrancas } from '../funcionalidades/cobrancas/PaginaTodasCobrancas'
@@ -23,29 +21,34 @@ import { PaginaDespesasFixas } from '../funcionalidades/despesas/PaginaDespesasF
 import { PaginaEstoque } from '../funcionalidades/estoque/PaginaEstoque'
 import { PaginaImportacao } from '../funcionalidades/importacao/PaginaImportacao'
 import { PaginaImpressoras } from '../funcionalidades/impressoras/PaginaImpressoras'
-import { PaginaModelo } from '../funcionalidades/impressoras/PaginaModelo'
 import { PaginaLeituras } from '../funcionalidades/leituras/PaginaLeituras'
 import { PaginaPainel } from '../funcionalidades/painel/PaginaPainel'
 import { PaginaUsuarios } from '../funcionalidades/usuarios/PaginaUsuarios'
 import { SeloDeAvisos } from './SeloDeAvisos'
 
-export type PaginaDoSistema = {
+/** Quem pode abrir uma tela. Sem `area`, todos. */
+export type Restricao = {
+  /** Só para quem pode editar esta área. */
+  area?: Area
+  /** Não para quem pode editar esta outra área, que já inclui a tela. */
+  incluidaEm?: Area
+}
+export type Tela = Restricao & { rota: string; Pagina: ComponentType }
+export type Aba = Tela & { nome: string }
+
+type NoMenu = {
   rota: string
   nome: string
   Icone: LucideIcon
-  Pagina: ComponentType
-  /** Só aparece para quem pode editar esta área. */
-  area?: Area
-  /** Sai do menu de quem pode editar esta outra área, que já inclui a página. */
-  incluidaEm?: Area
   /** Contador ao lado do nome. */
   Selo?: ComponentType
 }
+/** Um item abre uma tela ou um grupo de abas. */
+export type ItemDoMenu = NoMenu & (Tela | { abas: Aba[] })
 
-export const PAGINAS: PaginaDoSistema[] = [
+const MENU: ItemDoMenu[] = [
   { rota: '/', nome: 'Painel', Icone: LayoutDashboard, Pagina: PaginaPainel },
   { rota: '/clientes', nome: 'Clientes', Icone: Users, Pagina: PaginaClientes },
-  { rota: '/impressoras', nome: 'Impressoras', Icone: Printer, Pagina: PaginaImpressoras },
   { rota: '/contratos', nome: 'Contratos', Icone: FileSignature, Pagina: PaginaContratos, area: 'contratos' },
   {
     rota: '/leituras',
@@ -64,15 +67,46 @@ export const PAGINAS: PaginaDoSistema[] = [
     area: 'despesas',
     Selo: SeloDeAvisos,
   },
-  { rota: '/estoque', nome: 'Estoque', Icone: Package, Pagina: PaginaEstoque, area: 'estoque' },
-  { rota: '/importar', nome: 'Importar', Icone: FileUp, Pagina: PaginaImportacao, area: 'importacao' },
-  { rota: '/usuarios', nome: 'Usuários', Icone: UserCog, Pagina: PaginaUsuarios, area: 'usuarios' },
+  {
+    rota: '/estoque',
+    nome: 'Estoque',
+    Icone: Package,
+    abas: [
+      { rota: '/estoque/impressoras', nome: 'Impressoras', Pagina: PaginaImpressoras, area: 'impressoras' },
+      { rota: '/estoque/produtos', nome: 'Toner e peças', Pagina: PaginaEstoque, area: 'estoque' },
+    ],
+  },
+  {
+    rota: '/configuracoes',
+    nome: 'Configurações',
+    Icone: Settings,
+    abas: [
+      { rota: '/configuracoes/usuarios', nome: 'Usuários', Pagina: PaginaUsuarios, area: 'usuarios' },
+      { rota: '/configuracoes/importar', nome: 'Importar', Pagina: PaginaImportacao, area: 'importacao' },
+    ],
+  },
 ]
 
 /** Telas abertas a partir de outra, sem item próprio no menu. */
-export const PAGINAS_INTERNAS: Pick<PaginaDoSistema, 'rota' | 'Pagina' | 'area'>[] = [
-  { rota: '/impressoras/:id', Pagina: PaginaModelo },
+const TELAS_INTERNAS: Tela[] = [
   { rota: '/contratos/:id', Pagina: PaginaContrato, area: 'contratos' },
   { rota: '/cobrancas/todas', Pagina: PaginaTodasCobrancas, area: 'cobrancas' },
   { rota: '/despesas/fixas', Pagina: PaginaDespesasFixas, area: 'despesas' },
 ]
+
+const podeAbrir =
+  (papel: Papel) =>
+  ({ area, incluidaEm }: Restricao) =>
+    (!area || podeEditar(papel, area)) && !(incluidaEm && podeEditar(papel, incluidaEm))
+
+/** O menu do perfil. Um grupo sem nenhuma aba permitida não aparece. */
+export function menuDo(papel: Papel): ItemDoMenu[] {
+  const permitida = podeAbrir(papel)
+  return MENU.flatMap((item): ItemDoMenu[] => {
+    if (!('abas' in item)) return permitida(item) ? [item] : []
+    const abas = item.abas.filter(permitida)
+    return abas.length ? [{ ...item, abas }] : []
+  })
+}
+
+export const telasInternasDo = (papel: Papel) => TELAS_INTERNAS.filter(podeAbrir(papel))

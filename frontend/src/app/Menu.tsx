@@ -5,7 +5,7 @@ import { NOME_PAPEL } from '../../../shared/dominio/usuario'
 import { useUsuario } from '../compartilhado/sessao'
 import { Fita } from '../marca/Fita'
 import { LogoMoura } from '../marca/Logo'
-import type { PaginaDoSistema } from './paginas'
+import type { ItemDoMenu } from './paginas'
 
 /** Quantos itens cabem na barra do celular; os demais ficam em "Mais". */
 const ITENS_NO_CELULAR = 4
@@ -20,10 +20,10 @@ const classeDoItem = ({ isActive }: { isActive: boolean }) =>
   }`
 
 /** Lateral em telas grandes; no celular, barra no rodapé com a logo no topo. */
-export function Menu({ paginas }: { paginas: PaginaDoSistema[] }) {
+export function Menu({ itens }: { itens: ItemDoMenu[] }) {
   const usuario = useUsuario()
   const [expandido, setExpandido] = useState(false)
-  const temMais = paginas.length > ITENS_NO_CELULAR + 1
+  const temMais = itens.length > ITENS_NO_CELULAR + 1
   const escondido = (indice: number) => temMais && !expandido && indice >= ITENS_NO_CELULAR
   return (
     <>
@@ -37,7 +37,7 @@ export function Menu({ paginas }: { paginas: PaginaDoSistema[] }) {
           <Fita className="h-8" />
         </div>
         <nav aria-label="Principal" className="grid grid-cols-5 md:mt-4 md:grid-cols-1 md:gap-1 md:px-3">
-          {paginas.map(({ rota, nome, Icone, Selo }, indice) => (
+          {itens.map(({ rota, nome, Icone, Selo }, indice) => (
             <NavLink
               key={rota}
               to={rota}

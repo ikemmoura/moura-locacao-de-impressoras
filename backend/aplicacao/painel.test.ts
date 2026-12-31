@@ -3,10 +3,10 @@ import { CobrancasEmMemoria, ContasEmMemoria, usuarioCom } from './dubles'
 import { CasosDeUsoPainel } from './painel'
 
 test('junta os números, e só mostra valores a quem pode ver finanças', async () => {
-  const contagem = { disponivel: 1, locada: 2, baixada: 0 }
+  const impressoras = { disponiveis: 1, locadas: 2 }
   const painel = new CasosDeUsoPainel(
     { contarAtivos: async () => 7 },
-    { contarPorStatus: async () => contagem },
+    { totais: async () => impressoras },
     new CobrancasEmMemoria(),
     new ContasEmMemoria(),
     { contarAcabando: async () => 9 },
@@ -14,7 +14,7 @@ test('junta os números, e só mostra valores a quem pode ver finanças', async 
   )
   expect(await painel.resumir(usuarioCom('financeiro'))).toEqual({
     clientesAtivos: 7,
-    impressoras: contagem,
+    impressoras,
     produtosAcabando: 9,
     financeiro: { aReceberCentavos: 1, atrasadoCentavos: 2, recebidoCentavos: 3 },
     despesas: { aPagarCentavos: 4, atrasadoCentavos: 5, pagoCentavos: 6 },

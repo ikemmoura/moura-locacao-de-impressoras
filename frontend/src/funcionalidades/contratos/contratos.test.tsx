@@ -43,11 +43,11 @@ const epson = {
   marca: 'Epson',
   modelo: 'L15150',
   quantidade: 5,
-  contagem: { disponivel: 1, locada: 2, baixada: 0 },
+  locadas: 2,
 }
 const rotasDeModelo = {
   'GET /modelos': pagina([epson]),
-  'GET /modelos/m2/impressoras': pagina([{ id: 'p2', numeroSerie: 'S2' }]),
+  'GET /modelos/m2/series-livres': ['S2'],
 }
 
 const abrirContrato = (contrato: object, rotas = {}) => {
@@ -232,7 +232,7 @@ test('instala escolhendo o modelo e digitando o número de série', async () => 
     valorMensalCentavos: 25_000,
     contadorInicial: 0,
   })
-  expect(chamadas.some((c) => c.rota === '/modelos/m2/impressoras?livre=1')).toBe(true)
+  expect(chamadas.some((c) => c.rota === '/modelos/m2/series-livres')).toBe(true)
 })
 test('retira exigindo o contador final', async () => {
   const chamadas = abrirContrato(

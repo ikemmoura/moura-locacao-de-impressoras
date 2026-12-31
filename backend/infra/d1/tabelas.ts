@@ -4,7 +4,6 @@ import { type ItemCobranca } from '../../../shared/dominio/cobranca'
 import { FORMAS_PAGAMENTO, STATUS_PAGAMENTO } from '../../../shared/dominio/pagamento'
 import { CATEGORIAS_DESPESA } from '../../../shared/dominio/despesa'
 import { TIPOS_MOVIMENTO } from '../../../shared/dominio/estoque'
-import { STATUS_IMPRESSORA } from '../../../shared/dominio/impressora'
 import { PAPEIS } from '../../../shared/dominio/usuario'
 
 const id = () => text().primaryKey()
@@ -87,8 +86,7 @@ export const modelos = sqliteTable('modelos', {
   modelo: text().notNull(),
   /** Marca e modelo normalizados: impede repetir e serve para a busca. */
   chave: text().notNull().unique(),
-  /** Todas que já entraram, inclusive as baixadas. A quantidade atual desconta as baixadas. */
-  adquiridas: integer().notNull(),
+  quantidade: integer().notNull(),
   observacoes: text(),
   criadoEm: criadoEm(),
 })
@@ -98,20 +96,14 @@ export const impressoras = sqliteTable(
   {
     id: id(),
     numeroSerie: text('numero_serie').notNull().unique(),
-    patrimonio: text(),
     /** Sempre preenchido. No banco a coluna aceita nulo porque o SQLite não a cria já obrigatória. */
     modeloId: text('modelo_id')
       .notNull()
       .references(() => modelos.id),
-    status: text({ enum: STATUS_IMPRESSORA }).notNull().default('disponivel'),
-    dataCompra: text('data_compra'),
-    valorCompraCentavos: integer('valor_compra_centavos'),
-    observacoes: text(),
-    busca: text().notNull(),
     criadoEm: criadoEm(),
     atualizadoEm: atualizadoEm(),
   },
-  (t) => [index('impressoras_status').on(t.status), index('impressoras_modelo').on(t.modeloId)],
+  (t) => [index('impressoras_modelo').on(t.modeloId)],
 )
 
 export const contratos = sqliteTable(

@@ -18,8 +18,8 @@ const novaImpressora = async (numeroSerie: string) => {
   const modelo = { marca: 'HP', modelo: numeroSerie.replace('S', 'M'), quantidade: 1 }
   return { modeloId: (await criar('/modelos', modelo)).id as string, numeroSerie }
 }
-const acharImpressora = async (serie: string) =>
-  (await chamar('GET', `/impressoras?q=${serie}`)).corpo.itens[0]
+const seriesLivres = async (modeloId: string) =>
+  (await chamar('GET', `/modelos/${modeloId}/series-livres`)).corpo
 const novoContrato = (clienteId: string, parte = {}) =>
   criar('/contratos', {
     clienteId,
@@ -54,11 +54,14 @@ test('contrato fixo: do cadastro ao recebimento', async () => {
   const contrato = await novoContrato(cliente.id)
   expect(contrato).toMatchObject({ numero: 1, clienteNome: 'Sol' })
   const doModelo = async () => (await chamar('GET', `/modelos/${hp.modeloId}`)).corpo
-  expect(await doModelo()).toMatchObject({ quantidade: 1, contagem: { locada: 0 } })
+  expect(await doModelo()).toMatchObject({ quantidade: 1, locadas: 0 })
   const { instalacoes } = await instalar(contrato, hp)
   expect(instalacoes[0]).toMatchObject({ impressora: 'HP M1', numeroSerie: 'S1' })
-  expect(await doModelo()).toMatchObject({ quantidade: 1, contagem: { locada: 1 } })
-  expect(await acharImpressora('S1')).toMatchObject({ status: 'locada', modelo: 'M1' })
+  expect(await doModelo()).toMatchObject({ quantidade: 1, locadas: 1 })
+  expect(await seriesLivres(hp.modeloId)).toEqual([])
+  const semNenhuma = await chamar('PUT', `/modelos/${hp.modeloId}`, { ...(await doModelo()), quantidade: 0 })
+  expect(semNenhuma.corpo.campo).toBe('quantidade')
+  expect((await chamar('GET', '/painel')).corpo.impressoras).toEqual({ disponiveis: 0, locadas: 1 })
   expect((await chamar('GET', '/contratos?q=sol')).corpo.itens[0]).toMatchObject({
     impressorasInstaladas: 1,
     valorMensalCentavos: 30_000,
@@ -184,7 +187,7 @@ test('trocar impressora, reajustar e encerrar', async () => {
   const { instalacoes } = await instalar(contrato, velha, { instaladaEm: antigo })
   const saida = { retiradaEm: `${ANTERIOR}-10`, contadorFinal: 10 }
   await criar(`/contratos/${contrato.id}/instalacoes/${instalacoes[0].id}/retirada`, saida)
-  expect((await acharImpressora('S1')).status).toBe('disponivel')
+  expect(await seriesLivres(velha.modeloId)).toEqual(['S1'])
   await instalar(contrato, nova, { instaladaEm: `${ANTERIOR}-10` })
   await gerar(ANTERIOR)
   expect((await chamar('GET', '/cobrancas')).corpo.itens[0].totalCentavos).toBe(30_000)
@@ -204,9 +207,6 @@ test('o banco protege ligações: cliente em uso, impressora em dois contratos',
   const contrato = await novoContrato(cliente.id)
   await instalar(contrato, hp)
   expect((await chamar('PUT', `/clientes/${cliente.id}`, { ...cliente, ativo: false })).status).toBe(409)
-  const maquina = await acharImpressora('S1')
-  const baixar = chamar('PUT', `/impressoras/${maquina.id}`, { ...maquina, status: 'baixada' })
-  expect((await baixar).status).toBe(409)
   await expect(
     db
       .prepare(
@@ -317,8 +317,7 @@ test('contrato criado de uma vez com todas as impressoras, ou nada', async () =>
     contadorInicial: 3,
     retiradaEm: null,
   })
-  expect((await chamar('GET', `/modelos/${modeloId}`)).corpo.contagem.locada).toBe(30)
-  expect((await acharImpressora('S3')).status).toBe('locada')
+  expect((await chamar('GET', `/modelos/${modeloId}`)).corpo.locadas).toBe(30)
 
   const repetida = { ...dados, diaVencimento: 10, impressoras: [impressora(3)] }
   const recusado = await chamar('POST', '/contratos', repetida)

@@ -107,7 +107,7 @@ export class CasosDeUsoContratos {
     const [maquina] = await this.maquinas.escolher([dados])
     const instalacao = this.montarInstalacao(id, maquina!.impressoraId, dados)
     const registro = auditoria(ator, 'instalar', id, { ...instalacao, numeroSerie: dados.numeroSerie })
-    await this.contratos.gravarInstalacao(instalacao, 'locada', registro, maquina!.nova)
+    await this.contratos.gravarInstalacao(instalacao, registro, maquina!.nova)
     return this.buscar(ator, id)
   }
 
@@ -123,7 +123,7 @@ export class CasosDeUsoContratos {
     const depois = { ...antes, ...condicoes }
     if (!antes.paginas && condicoes.paginas)
       depois.contadorInicial = await this.contadorParaComecar(antes, contadorAtual)
-    await this.contratos.gravarInstalacao(depois, 'locada', auditoria(ator, 'alterar', id, { antes, depois }))
+    await this.contratos.gravarInstalacao(depois, auditoria(ator, 'alterar', id, { antes, depois }))
     return this.buscar(ator, id)
   }
 
@@ -145,7 +145,7 @@ export class CasosDeUsoContratos {
     impedirSeCobrado(cobrancasAfetadasPeloFim(cobradas, retiradaEm, usoNovo))
 
     const depois = { ...antes, retiradaEm, contadorFinal }
-    await this.contratos.gravarInstalacao(depois, 'disponivel', auditoria(ator, 'retirar', id, depois))
+    await this.contratos.gravarInstalacao(depois, auditoria(ator, 'retirar', id, depois))
     return this.buscar(ator, id)
   }
 

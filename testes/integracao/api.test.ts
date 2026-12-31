@@ -89,34 +89,18 @@ test('clientes: ciclo completo com contatos e endereços', async () => {
   ).toBe(3)
 })
 
-test('impressoras: modelo com quantidade, número de série único, baixa e painel', async () => {
+test('modelos: quantidade, nome único, busca e painel', async () => {
   const { corpo } = await chamar('POST', '/modelos', modelo())
-  const semMaquinas = { disponivel: 0, locada: 0, baixada: 0 }
-  expect(corpo).toMatchObject({ quantidade: 5, contagem: semMaquinas })
+  expect(corpo).toMatchObject({ quantidade: 5, locadas: 0 })
   expect((await chamar('POST', '/modelos', modelo({ marca: 'BROTHER' }))).status).toBe(409)
+  const editado = await chamar('PUT', `/modelos/${corpo.id}`, modelo({ quantidade: 4 }))
+  expect(editado.corpo.quantidade).toBe(4)
 
-  const identificar = (numeroSerie: string, parte = {}) =>
-    chamar('POST', '/impressoras', { modeloId: corpo.id, numeroSerie, ...parte })
-  const a = (await identificar('abc1', { valorCompraCentavos: 190050 })).corpo
-  expect(a).toMatchObject({ numeroSerie: 'ABC1', marca: 'Brother', valorCompraCentavos: 190050 })
-  expect((await identificar(' ABC1 ')).status).toBe(409)
-  await identificar('ABC2')
-  expect((await chamar('PUT', `/modelos/${corpo.id}`, modelo({ quantidade: 1 }))).corpo.campo).toBe(
-    'quantidade',
-  )
-  // Baixar uma máquina diminui a quantidade, e editar a quantidade não a traz de volta.
-  await chamar('PUT', `/impressoras/${a.id}`, { ...a, status: 'baixada' })
-  expect((await chamar('GET', `/modelos/${corpo.id}`)).corpo.quantidade).toBe(4)
-  const editado = await chamar('PUT', `/modelos/${corpo.id}`, modelo({ quantidade: 6 }))
-  expect(editado.corpo).toMatchObject({ quantidade: 6, contagem: { baixada: 1, disponivel: 1 } })
-
-  expect((await chamar('GET', '/modelos?q=brother+abc2')).corpo.total).toBe(1)
+  expect((await chamar('GET', '/modelos?q=brother')).corpo.total).toBe(1)
   expect((await chamar('GET', '/modelos?q=xyz')).corpo.total).toBe(0)
-  expect((await chamar('GET', `/modelos/${corpo.id}/impressoras`)).corpo.total).toBe(2)
-  expect((await chamar('GET', `/modelos/${corpo.id}/impressoras?livre=1`)).corpo.total).toBe(1)
   expect((await chamar('GET', '/painel')).corpo).toEqual({
     clientesAtivos: 0,
-    impressoras: { disponivel: 6, locada: 0, baixada: 1 },
+    impressoras: { disponiveis: 4, locadas: 0 },
     produtosAcabando: 0,
     financeiro: { aReceberCentavos: 0, atrasadoCentavos: 0, recebidoCentavos: 0 },
     despesas: { aPagarCentavos: 0, atrasadoCentavos: 0, pagoCentavos: 0 },

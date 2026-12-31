@@ -1,7 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
 import { useId } from 'react'
-import type { Pagina } from '../../../../shared/contratos/respostas'
-import type { Impressora } from '../../../../shared/dominio/impressora'
 import type { Modelo } from '../../../../shared/dominio/modelo'
 import { api } from '../../compartilhado/api'
 import { Campo } from '../../compartilhado/ui'
@@ -13,7 +11,7 @@ export function CampoDeSerie({ modelo, valor, mudar }: Props) {
   const sugestoes = useId()
   const { data } = useQuery({
     queryKey: ['modelos', modelo?.id, 'livres'],
-    queryFn: () => api<Pagina<Impressora>>(`/modelos/${modelo!.id}/impressoras?livre=1`),
+    queryFn: () => api<string[]>(`/modelos/${modelo!.id}/series-livres`),
     enabled: modelo !== undefined,
   })
   return (
@@ -28,8 +26,8 @@ export function CampoDeSerie({ modelo, valor, mudar }: Props) {
         mudar={mudar}
       />
       <datalist id={sugestoes}>
-        {data?.itens.map((i) => (
-          <option key={i.id} value={i.numeroSerie} />
+        {data?.map((serie) => (
+          <option key={serie} value={serie} />
         ))}
       </datalist>
     </>

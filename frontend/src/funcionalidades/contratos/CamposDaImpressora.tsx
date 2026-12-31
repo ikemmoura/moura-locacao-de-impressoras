@@ -23,7 +23,7 @@ export function CamposDaImpressora({ valor: v, mudar, setores }: Props) {
           descrever={descreverModelo}
           escolhido={v.modelo}
           escolher={(modelo) => mudar({ ...v, modelo })}
-          seNaoAchar="Cadastre o modelo em Impressoras."
+          seNaoAchar="Cadastre o modelo em Estoque."
         />
       </div>
       <CampoDeSerie

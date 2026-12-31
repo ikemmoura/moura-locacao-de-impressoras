@@ -11,10 +11,7 @@ export function rotasModelos(modelos: CasosDeUsoModelos) {
       c.json(await modelos.listar({ busca: c.req.query('q'), pagina: lerPagina(c.req) })),
     )
     .get('/:id', async (c) => c.json(await modelos.buscar(c.req.param('id'))))
-    .get('/:id/impressoras', async (c) => {
-      const filtro = { livre: c.req.query('livre') === '1', pagina: lerPagina(c.req) }
-      return c.json(await modelos.impressorasDo(c.req.param('id'), filtro))
-    })
+    .get('/:id/series-livres', async (c) => c.json(await modelos.seriesLivres(c.req.param('id'))))
     .post('/', async (c) =>
       c.json(await modelos.cadastrar(c.get('usuario'), await lerCorpo(c.req, esquemaModelo)), 201),
     )

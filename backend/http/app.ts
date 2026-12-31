@@ -7,7 +7,6 @@ import { rotasContas } from './rotas/contas'
 import { rotasContratos } from './rotas/contratos'
 import { rotasDespesasFixas } from './rotas/despesas-fixas'
 import { rotasEstoque } from './rotas/estoque'
-import { rotasImpressoras } from './rotas/impressoras'
 import { rotasLeituras } from './rotas/leituras'
 import { rotasModelos } from './rotas/modelos'
 import { rotasUsuarios } from './rotas/usuarios'
@@ -41,7 +40,6 @@ export function criarApp(casos: Dependencias) {
   app.get('/painel', async (c) => c.json(await casos.painel.resumir(c.get('usuario'))))
   app.route('/clientes', rotasClientes(casos.clientes))
   app.route('/modelos', rotasModelos(casos.modelos))
-  app.route('/impressoras', rotasImpressoras(casos.impressoras))
   app.route('/contratos', rotasContratos(casos.contratos))
   app.route('/leituras', rotasLeituras(casos.leituras))
   app.route('/cobrancas', rotasCobrancas(casos.cobrancas))

@@ -5,10 +5,10 @@ import type {
   Instalacao,
   InstalacaoDetalhada,
 } from '../../../shared/dominio/contrato'
-import type { Impressora, StatusImpressora } from '../../../shared/dominio/impressora'
+import type { Impressora } from '../../../shared/dominio/impressora'
 import { ErroAplicacao } from '../../aplicacao/erros'
 import type { NovaInstalacao, Recorte, RegistroAuditoria, RepositorioContratos } from '../../aplicacao/portas'
-import { agora, type Banco } from './banco'
+import type { Banco } from './banco'
 import { filtroDeBusca, naLista } from './busca'
 import { inserirImpressoras } from './repositorio-impressoras'
 import {
@@ -140,21 +140,11 @@ export class RepositorioContratosD1 implements RepositorioContratos {
       ...contrato,
       numero: sql`(SELECT coalesce(max(numero), 0) + 1 FROM contratos)`,
     })
-    const marcarLocadas = db
-      .update(impressoras)
-      .set({ status: 'locada', atualizadoEm: agora() })
-      .where(
-        naLista(
-          impressoras.id,
-          instalacoes.map((i) => i.instalacao.impressoraId),
-        ),
-      )
     await this.banco.gravar(
       [
         inserir,
         inserirImpressoras(instalacoes.flatMap((i) => i.nova ?? [])),
         inserirInstalacoes(instalacoes.map((i) => i.instalacao)),
-        marcarLocadas,
       ],
       auditoria,
       GRAVADO_AO_MESMO_TEMPO,
@@ -170,12 +160,7 @@ export class RepositorioContratosD1 implements RepositorioContratos {
     await this.banco.gravar(gravacoes, auditoria, GRAVADO_AO_MESMO_TEMPO)
   }
 
-  async gravarInstalacao(
-    instalacao: Instalacao,
-    status: StatusImpressora,
-    auditoria: RegistroAuditoria,
-    nova?: Impressora,
-  ) {
+  async gravarInstalacao(instalacao: Instalacao, auditoria: RegistroAuditoria, nova?: Impressora) {
     const db = this.banco.consultas
     const linha = paraLinhaDeInstalacao(instalacao)
     await this.banco.gravar(
@@ -185,10 +170,6 @@ export class RepositorioContratosD1 implements RepositorioContratos {
           .insert(contratoImpressoras)
           .values(linha)
           .onConflictDoUpdate({ target: contratoImpressoras.id, set: linha }),
-        db
-          .update(impressoras)
-          .set({ status, atualizadoEm: agora() })
-          .where(eq(impressoras.id, instalacao.impressoraId)),
       ],
       auditoria,
       JA_INSTALADA,

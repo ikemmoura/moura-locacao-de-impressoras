@@ -85,6 +85,13 @@
       "when": 1798744034387,
       "tag": "0011_estoque-simples",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1798745034347,
+      "tag": "0012_menu-enxuto",
+      "breakpoints": true
     }
   ]
 }

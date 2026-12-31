@@ -1,23 +1,18 @@
-import { count, eq, getTableColumns, sql, type SQL } from 'drizzle-orm'
-import { STATUS_IMPRESSORA, type ContagemPorStatus } from '../../../shared/dominio/impressora'
+import { count, eq, getTableColumns, isNull, sql, sum, type SQL } from 'drizzle-orm'
 import { chaveDoModelo, type Modelo, type ModeloCadastrado } from '../../../shared/dominio/modelo'
 import { ErroAplicacao } from '../../aplicacao/erros'
 import type { Recorte, RegistroAuditoria, RepositorioModelos } from '../../aplicacao/portas'
 import type { Banco } from './banco'
 import { filtroDeBusca, naLista } from './busca'
-import { modelos } from './tabelas'
+import { contratoImpressoras, modelos } from './tabelas'
 
 const MODELO_REPETIDO = new ErroAplicacao('conflito', 'Este modelo já está cadastrado', 'modelo')
-
-/** Encontra também pelo número de série ou patrimônio de uma das máquinas. */
-const TEXTO_DE_BUSCA = sql`${modelos.chave} || ' ' || coalesce(
-  (SELECT group_concat(i.busca, ' ') FROM impressoras i WHERE i.modelo_id = ${modelos.id}), '')`
 
 export class RepositorioModelosD1 implements RepositorioModelos {
   constructor(private readonly banco: Banco) {}
 
   async listar({ busca, limite, pular }: Recorte) {
-    const onde = filtroDeBusca(TEXTO_DE_BUSCA, busca)
+    const onde = filtroDeBusca(modelos.chave, busca)
     const [linhas, totais] = await this.banco.consultas.batch([
       this.selecionar().where(onde).orderBy(modelos.chave).limit(limite).offset(pular),
       this.banco.consultas.select({ total: count() }).from(modelos).where(onde),
@@ -39,15 +34,24 @@ export class RepositorioModelosD1 implements RepositorioModelos {
     return this.banco.consultas.select({ marca: modelos.marca, modelo: modelos.modelo }).from(modelos).all()
   }
 
+  async totais() {
+    const db = this.banco.consultas
+    const [[cadastradas], [instaladas]] = await db.batch([
+      db.select({ total: sum(modelos.quantidade).mapWith(Number) }).from(modelos),
+      db.select({ total: count() }).from(contratoImpressoras).where(isNull(contratoImpressoras.retiradaEm)),
+    ])
+    const locadas = instaladas!.total
+    return { disponiveis: (cadastradas!.total ?? 0) - locadas, locadas }
+  }
+
   async inserir(lista: ModeloCadastrado[], auditoria: RegistroAuditoria) {
     await this.banco.gravar([inserirModelos(lista)], auditoria, MODELO_REPETIDO)
   }
 
-  async alterar({ id, quantidade, ...campos }: ModeloCadastrado, auditoria: RegistroAuditoria) {
-    const baixadas = sql`(SELECT count(*) FROM impressoras i WHERE i.modelo_id = ${id} AND i.status = 'baixada')`
+  async alterar({ id, ...campos }: ModeloCadastrado, auditoria: RegistroAuditoria) {
     const atualizar = this.banco.consultas
       .update(modelos)
-      .set({ ...campos, chave: chaveDoModelo(campos), adquiridas: sql`${quantidade} + ${baixadas}` })
+      .set({ ...campos, chave: chaveDoModelo(campos) })
       .where(eq(modelos.id, id))
     await this.banco.gravar([atualizar], auditoria, MODELO_REPETIDO)
   }
@@ -56,27 +60,25 @@ export class RepositorioModelosD1 implements RepositorioModelos {
     return this.banco.consultas
       .select({
         ...getTableColumns(modelos),
-        contagem: sql<string>`(SELECT json_group_object(status, total) FROM
-          (SELECT i.status, count(*) AS total FROM impressoras i
-            WHERE i.modelo_id = ${sql.raw('"modelos"."id"')} GROUP BY i.status))`.as('contagem'),
+        locadas: sql<number>`(SELECT count(*) FROM contrato_impressoras ci
+          JOIN impressoras i ON i.id = ci.impressora_id
+          WHERE i.modelo_id = ${sql.raw('"modelos"."id"')} AND ci.retirada_em IS NULL)`.as('locadas'),
       })
       .from(modelos)
   }
 }
 
-type Linha = typeof modelos.$inferSelect & { contagem: string }
+type Linha = typeof modelos.$inferSelect & { locadas: number }
 
-function paraModelo({ adquiridas, contagem: json, chave: _, criadoEm: _c, ...campos }: Linha): Modelo {
-  const achados: Partial<ContagemPorStatus> = JSON.parse(json)
-  const contagem = Object.fromEntries(STATUS_IMPRESSORA.map((s) => [s, achados[s] ?? 0])) as ContagemPorStatus
-  return { ...campos, quantidade: adquiridas - contagem.baixada, contagem }
+function paraModelo({ chave: _, criadoEm: _c, ...modelo }: Linha): Modelo {
+  return modelo
 }
 
 /** Um único parâmetro JSON: o D1 limita parâmetros e consultas por requisição. */
 function inserirModelos(lista: ModeloCadastrado[]): SQL {
   const linhas = JSON.stringify(lista.map((m) => ({ ...m, chave: chaveDoModelo(m) })))
   return sql`
-    INSERT INTO modelos (id, marca, modelo, chave, adquiridas, observacoes)
+    INSERT INTO modelos (id, marca, modelo, chave, quantidade, observacoes)
     SELECT value->>'id', value->>'marca', value->>'modelo', value->>'chave',
       value->>'quantidade', value->>'observacoes'
     FROM json_each(${linhas})`

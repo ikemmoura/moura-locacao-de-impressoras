@@ -1,7 +1,7 @@
 import type { Impressora } from '../../shared/dominio/impressora'
 import { nomeDoModelo } from '../../shared/dominio/modelo'
 import { ErroAplicacao } from './erros'
-import { exigirMaquinaSemSerie } from './modelos'
+import { exigirDisponivel } from './modelos'
 import type { GeradorDeId, RepositorioContratos, RepositorioImpressoras, RepositorioModelos } from './portas'
 
 export type MaquinaPedida = { modeloId: string; numeroSerie: string }
@@ -19,7 +19,7 @@ export class EscolhaDeMaquinas {
     private readonly novoId: GeradorDeId,
   ) {}
 
-  /** Uma máquina que voltou é reconhecida pelo número; um número novo a tira da quantidade do modelo. */
+  /** Uma máquina que voltou é reconhecida pelo número, com o histórico; um número novo a cadastra. */
   async escolher(
     pedidas: MaquinaPedida[],
     nomeDoCampo: NomeDoCampo = (campo) => campo,
@@ -30,23 +30,22 @@ export class EscolhaDeMaquinas {
     ])
     const instaladas = new Set(await this.contratos.impressorasInstaladas(conhecidas.map((i) => i.id)))
     const usadas = new Set<string>()
-    const novasDoModelo = new Map<string, number>()
+    const reservadasDoModelo = new Map<string, number>()
 
     const escolherUma = ({ modeloId, numeroSerie }: MaquinaPedida): MaquinaEscolhida => {
       if (usadas.has(numeroSerie)) recusarSerie('Este número de série está repetido no contrato')
       usadas.add(numeroSerie)
       const conhecida = conhecidas.find((i) => i.numeroSerie === numeroSerie)
-      if (conhecida) {
-        conferirLivre(conhecida, modeloId, instaladas)
-        return { impressoraId: conhecida.id }
-      }
-      const reservadas = novasDoModelo.get(modeloId) ?? 0
-      const modelo = exigirMaquinaSemSerie(
+      if (conhecida) conferirLivre(conhecida, modeloId, instaladas)
+      const reservadas = reservadasDoModelo.get(modeloId) ?? 0
+      const modelo = exigirDisponivel(
         modelos.find((m) => m.id === modeloId),
         reservadas,
       )
-      novasDoModelo.set(modeloId, reservadas + 1)
-      const nova = maquinaNova(this.novoId(), numeroSerie, modelo)
+      reservadasDoModelo.set(modeloId, reservadas + 1)
+      if (conhecida) return { impressoraId: conhecida.id }
+      const { marca, modelo: nome } = modelo
+      const nova = { id: this.novoId(), modeloId, marca, modelo: nome, numeroSerie }
       return { impressoraId: nova.id, nova }
     }
     return pedidas.map((pedida, indice) => {
@@ -69,24 +68,4 @@ function conferirLivre(impressora: Impressora, modeloId: string, instaladas: Set
     recusarSerie(`Este número de série é de uma ${nomeDoModelo(impressora)}`)
   if (instaladas.has(impressora.id))
     recusarSerie('A impressora com este número de série já está em um contrato')
-  if (impressora.status === 'baixada') recusarSerie('Esta impressora foi baixada')
-}
-
-function maquinaNova(
-  id: string,
-  numeroSerie: string,
-  modelo: { id: string; marca: string; modelo: string },
-): Impressora {
-  return {
-    id,
-    modeloId: modelo.id,
-    marca: modelo.marca,
-    modelo: modelo.modelo,
-    numeroSerie,
-    patrimonio: null,
-    status: 'locada',
-    dataCompra: null,
-    valorCompraCentavos: null,
-    observacoes: null,
-  }
 }

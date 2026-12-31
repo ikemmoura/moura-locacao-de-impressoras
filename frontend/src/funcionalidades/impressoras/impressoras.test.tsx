@@ -1,10 +1,8 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Route, Routes } from 'react-router'
 import { expect, test } from 'vitest'
 import { pagina, renderizar, simularApi } from '../../compartilhado/testes'
 import { PaginaImpressoras } from './PaginaImpressoras'
-import { PaginaModelo } from './PaginaModelo'
 
 const hp = {
   id: 'm1',
@@ -12,39 +10,12 @@ const hp = {
   modelo: 'M402',
   quantidade: 10,
   observacoes: null,
-  contagem: { disponivel: 3, locada: 4, baixada: 0 },
-}
-const maquina = {
-  id: 'i1',
-  modeloId: 'm1',
-  marca: 'HP',
-  modelo: 'M402',
-  numeroSerie: 'S1',
-  patrimonio: null,
-  status: 'disponivel',
-  dataCompra: null,
-  valorCompraCentavos: 190050,
-  observacoes: null,
+  locadas: 4,
 }
 const clicar = async (nome: string | RegExp) =>
   userEvent.click(await screen.findByRole('button', { name: nome }))
 const escrever = (rotulo: string, texto: string) => userEvent.type(screen.getByLabelText(rotulo), texto)
 const janelaFechou = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-
-function abrirModelo(modelo: object = hp, rotas = {}, maquinas: object[] = [maquina]) {
-  const chamadas = simularApi({
-    'GET /modelos/m1': modelo,
-    'GET /modelos/m1/impressoras': pagina(maquinas),
-    ...rotas,
-  })
-  renderizar(
-    <Routes>
-      <Route path="/impressoras/:id" element={<PaginaModelo />} />
-    </Routes>,
-    { rota: '/impressoras/m1', papel: 'tecnico' },
-  )
-  return chamadas
-}
 
 test('a lista mostra total, locadas e disponíveis de cada modelo', async () => {
   simularApi({ 'GET /modelos': pagina([hp]) })
@@ -70,33 +41,15 @@ test('cadastra o modelo com a quantidade, sem número de série', async () => {
     observacoes: '',
   })
 })
-test('no modelo, informa o número de série de uma máquina que está parada', async () => {
-  const chamadas = abrirModelo(hp, { 'POST /impressoras': maquina })
-  expect(await screen.findByText('3 disponíveis ainda sem número.')).toBeTruthy()
-  await clicar('Informar número de série')
-  await escrever('Número de série', 'S9')
+test('clicar no modelo abre a edição; dar baixa é diminuir a quantidade', async () => {
+  const comNotas = { ...hp, observacoes: 'Baixada: série S1' }
+  const chamadas = simularApi({ 'GET /modelos': pagina([comNotas]), 'PUT /modelos/m1': hp })
+  renderizar(<PaginaImpressoras />, { papel: 'tecnico' })
+  await clicar('HP M402')
+  expect(screen.getByLabelText<HTMLTextAreaElement>('Observações').closest('details')!.open).toBe(true)
+  await userEvent.clear(screen.getByLabelText('Quantidade'))
+  await escrever('Quantidade', '9')
   await clicar('Salvar')
   await janelaFechou()
-  expect(chamadas.find((c) => c.metodo === 'POST')!.corpo).toMatchObject({
-    modeloId: 'm1',
-    numeroSerie: 'S9',
-  })
-})
-test('dá baixa em uma máquina; "Locada" não se escolhe à mão', async () => {
-  const chamadas = abrirModelo(hp, { 'PUT /impressoras/i1': maquina })
-  await clicar('S1')
-  const status = within(screen.getByRole('dialog')).getByLabelText('Status')
-  expect(within(status).queryByRole('option', { name: 'Locada' })).toBeNull()
-  await userEvent.selectOptions(status, 'baixada')
-  await clicar('Salvar')
-  await janelaFechou()
-  expect(chamadas.find((c) => c.metodo === 'PUT')!.corpo).toMatchObject({
-    status: 'baixada',
-    valorCompraCentavos: 190050,
-  })
-})
-test('com todas identificadas, não oferece informar mais números', async () => {
-  abrirModelo({ ...hp, quantidade: 7 })
-  expect(await screen.findByRole('button', { name: 'S1' })).toBeTruthy()
-  expect(screen.queryByRole('button', { name: 'Informar número de série' })).toBeNull()
+  expect(chamadas.find((c) => c.metodo === 'PUT')!.corpo).toMatchObject({ quantidade: 9 })
 })

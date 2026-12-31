@@ -6,7 +6,7 @@ import type {
 } from '../../shared/dominio/cobranca'
 import type { Cliente } from '../../shared/dominio/cliente'
 import type { ContratoDetalhado, Instalacao } from '../../shared/dominio/contrato'
-import type { Impressora, StatusImpressora } from '../../shared/dominio/impressora'
+import type { Impressora } from '../../shared/dominio/impressora'
 import type { Conta, DespesaFixa, ResumoConta } from '../../shared/dominio/despesa'
 import { estaAcabando, type Movimento, type Produto } from '../../shared/dominio/estoque'
 import type { Leitura, LeituraDoMes } from '../../shared/dominio/leitura'
@@ -58,26 +58,20 @@ export class ClientesEmMemoria extends EmMemoria<Cliente> implements Repositorio
   inserir = async (novos: Cliente[], auditoria: RegistroAuditoria) => this.guardar(novos, auditoria)
 }
 
-const contarStatus = (impressoras: Impressora[]) => {
-  const contagem = { disponivel: 0, locada: 0, baixada: 0 }
-  for (const { status } of impressoras) contagem[status]++
-  return contagem
-}
-
-export class ImpressorasEmMemoria extends EmMemoria<Impressora> implements RepositorioImpressoras {
-  listar = async (filtro: Parameters<RepositorioImpressoras['listar']>[0]) => this.recortar(filtro)
+export class ImpressorasEmMemoria implements RepositorioImpressoras {
+  constructor(public itens: Impressora[] = []) {}
   buscarPorSeries = async (series: string[]) => this.itens.filter((i) => series.includes(i.numeroSerie))
-  contarPorStatus = async () => contarStatus(this.itens)
-  inserir = async (nova: Impressora, auditoria: RegistroAuditoria) => this.guardar([nova], auditoria)
+  seriesLivres = async (modeloId: string) =>
+    this.itens.filter((i) => i.modeloId === modeloId).map((i) => i.numeroSerie)
 }
 
-/** A contagem vem das impressoras, como no banco. */
+/** `locadas`: quantas de cada modelo estão em contratos. */
 export class ModelosEmMemoria implements RepositorioModelos {
   auditorias: RegistroAuditoria[] = []
   filtros: unknown[] = []
   constructor(
-    private readonly impressoras: ImpressorasEmMemoria,
     public itens: ModeloCadastrado[] = [],
+    private readonly locadas = () => 0,
   ) {}
   listar = async (filtro: unknown) => {
     this.filtros.push(filtro)
@@ -86,6 +80,7 @@ export class ModelosEmMemoria implements RepositorioModelos {
   buscar = async (id: string) => this.itens.filter((m) => m.id === id).map(this.contar)[0]
   buscarVarios = async (ids: string[]) => this.itens.filter((m) => ids.includes(m.id)).map(this.contar)
   nomes = async () => this.itens
+  totais = async () => ({ disponiveis: 0, locadas: this.locadas() })
   inserir = async (novos: ModeloCadastrado[], auditoria: RegistroAuditoria) => {
     this.itens.push(...novos)
     this.auditorias.push(auditoria)
@@ -96,7 +91,7 @@ export class ModelosEmMemoria implements RepositorioModelos {
   }
   private contar = (modelo: ModeloCadastrado): Modelo => ({
     ...modelo,
-    contagem: contarStatus(this.impressoras.itens.filter((i) => i.modeloId === modelo.id)),
+    locadas: this.locadas(),
   })
 }
 
@@ -113,7 +108,6 @@ export class ContratosEmMemoria implements RepositorioContratos {
   itens: ContratoDetalhado[] = []
   cobradas: string[] = []
   auditorias: RegistroAuditoria[] = []
-  statusGravados: StatusImpressora[] = []
   /** Máquinas que ganharam número de série ao instalar. */
   novas: Impressora[] = []
   listar = async () => ({ itens: [], total: 0 })
@@ -141,15 +135,9 @@ export class ContratosEmMemoria implements RepositorioContratos {
     instalacoes.forEach((i) => this.trocar(i))
     this.auditorias.push(auditoria)
   }
-  gravarInstalacao: RepositorioContratos['gravarInstalacao'] = async (
-    instalacao,
-    status,
-    auditoria,
-    nova,
-  ) => {
+  gravarInstalacao: RepositorioContratos['gravarInstalacao'] = async (instalacao, auditoria, nova) => {
     if (nova) this.novas.push(nova)
     this.trocar(instalacao)
-    this.statusGravados.push(status)
     this.auditorias.push(auditoria)
   }
   private trocar(instalacao: Instalacao) {

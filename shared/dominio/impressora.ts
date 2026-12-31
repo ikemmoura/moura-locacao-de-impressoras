@@ -1,29 +1,8 @@
-export const STATUS_IMPRESSORA = ['disponivel', 'locada', 'baixada'] as const
-export type StatusImpressora = (typeof STATUS_IMPRESSORA)[number]
-
-export const NOME_STATUS: Record<StatusImpressora, string> = {
-  disponivel: 'Disponível',
-  locada: 'Locada',
-  baixada: 'Baixada',
-}
-
-export type DadosImpressora = {
-  numeroSerie: string
-  patrimonio: string | null
-  status: StatusImpressora
-  dataCompra: string | null
-  valorCompraCentavos: number | null
-  observacoes: string | null
-}
-/** Uma máquina com número de série. Marca e modelo vêm do modelo. */
-export type Impressora = DadosImpressora & {
+/** Uma máquina com número de série. Existe a partir do primeiro contrato em que entra. */
+export type Impressora = {
   id: string
   modeloId: string
   marca: string
   modelo: string
+  numeroSerie: string
 }
-
-export type ContagemPorStatus = Record<StatusImpressora, number>
-
-export const descreverImpressora = (i: Pick<Impressora, 'marca' | 'modelo' | 'numeroSerie'>) =>
-  `${i.marca} ${i.modelo}, série ${i.numeroSerie}`

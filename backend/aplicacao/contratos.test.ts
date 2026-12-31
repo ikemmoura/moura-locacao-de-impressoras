@@ -50,13 +50,13 @@ beforeEach(() => {
     contatos: [],
     enderecos: [],
   }
-  const doModelo = { modeloId: 'm1', marca: 'HP', modelo: 'M1' } as Impressora
-  const impressoras = new ImpressorasEmMemoria([
-    { ...doModelo, id: 'p1', numeroSerie: 'S1', status: 'disponivel' },
-    { ...doModelo, id: 'vendida', numeroSerie: 'S2', status: 'baixada' },
-  ])
-  const modelo = { id: 'm1', marca: 'HP', modelo: 'M1', observacoes: null }
-  modelos = new ModelosEmMemoria(impressoras, [{ ...modelo, quantidade: 2 }])
+  const doModelo = { marca: 'HP', modelo: 'M1' }
+  const impressoras = new ImpressorasEmMemoria([{ ...doModelo, id: 'p1', modeloId: 'm1', numeroSerie: 'S1' }])
+  const instaladas = () => repositorio.itens.flatMap((c) => c.instalacoes).filter((i) => !i.retiradaEm)
+  modelos = new ModelosEmMemoria(
+    [{ ...doModelo, id: 'm1', observacoes: null, quantidade: 2 }],
+    () => instaladas().length,
+  )
   repositorio = new ContratosEmMemoria()
   leituras = new LeiturasEmMemoria(() => repositorio.itens.flatMap((c) => c.instalacoes))
   contratos = new CasosDeUsoContratos(
@@ -103,15 +103,16 @@ describe('criar já com as impressoras', () => {
       { contratoId: id, impressoraId: 'p1', instaladaEm: termos.inicio, valorMensalCentavos: 30_000 },
       { setor: 'Saúde', paginas, valorMensalCentavos: 18_000 },
     ])
-    expect(repositorio.novas).toMatchObject([{ numeroSerie: 'S9', status: 'locada' }])
+    expect(repositorio.novas).toMatchObject([{ numeroSerie: 'S9' }])
     expect(repositorio.auditorias).toHaveLength(1)
   })
   test('se uma não pode, nada é gravado, e o erro diz qual', async () => {
-    const recusa = { campo: 'impressoras.1.numeroSerie' }
-    await expect(criar(impressora('S9'), impressora('S2'))).rejects.toMatchObject(recusa)
     await expect(criar(impressora('S9'), impressora('S9'))).rejects.toThrow('repetido')
-    // Só uma das duas máquinas do modelo ainda está sem número.
-    await expect(criar(impressora('S8'), impressora('S9'))).rejects.toMatchObject(recusa)
+    const repetida = criar(impressora('S9'), impressora('S9'))
+    await expect(repetida).rejects.toMatchObject({ campo: 'impressoras.1.numeroSerie' })
+    // O modelo só tem duas máquinas.
+    const demais = criar(impressora('S1'), impressora('S8'), impressora('S9'))
+    await expect(demais).rejects.toMatchObject({ campo: 'impressoras.2.modeloId' })
     expect(repositorio.itens).toEqual([])
   })
 })
@@ -122,17 +123,15 @@ test('altera os termos', async () => {
 })
 
 describe('instalar', () => {
-  test('marca a impressora como locada', async () => {
+  test('põe a impressora no contrato', async () => {
     const { id } = await comImpressora()
     expect((await contratos.buscar(ator, id)).instalacoes).toHaveLength(1)
-    expect(repositorio.statusGravados).toEqual(['locada'])
     expect(repositorio.auditorias.at(-1)).toMatchObject({ acao: 'instalar', entidadeId: id })
   })
-  test('recusa impressora ocupada, baixada ou com data antes do contrato', async () => {
+  test('recusa impressora ocupada, de outro modelo ou com data antes do contrato', async () => {
     const { id } = await comImpressora()
     const casos: [Partial<DadosInstalacao>, string][] = [
       [{}, 'numeroSerie'],
-      [{ numeroSerie: 'S2' }, 'numeroSerie'],
       [{ modeloId: 'm2', numeroSerie: 'S1' }, 'numeroSerie'],
       [{ modeloId: 'm2', numeroSerie: 'S9' }, 'modeloId'],
       [{ instaladaEm: '2026-01-09' }, 'instaladaEm'],
@@ -143,18 +142,20 @@ describe('instalar', () => {
   test('número de série novo tira uma máquina da quantidade, até acabar', async () => {
     const { id } = await contratos.criar(ator, termos)
     await contratos.instalar(ator, id, instalacao({ numeroSerie: 'S9' }))
-    expect(repositorio.novas).toMatchObject([
-      { modeloId: 'm1', numeroSerie: 'S9', marca: 'HP', status: 'locada' },
-    ])
+    expect(repositorio.novas).toMatchObject([{ modeloId: 'm1', numeroSerie: 'S9', marca: 'HP' }])
     modelos.itens[0]!.quantidade = 1
     await expect(contratos.instalar(ator, id, instalacao({ numeroSerie: 'S10' }))).rejects.toThrow(
       'aumente a quantidade',
     )
   })
-  test('máquina que voltou é reconhecida, sem gastar a quantidade', async () => {
+  test('máquina que voltou é reconhecida, mas precisa caber na quantidade', async () => {
     const { id } = await comImpressora()
     expect(repositorio.novas).toEqual([])
-    expect((await contratos.buscar(ator, id)).instalacoes[0]!.impressoraId).toBe('p1')
+    const { instalacoes } = await contratos.buscar(ator, id)
+    expect(instalacoes[0]!.impressoraId).toBe('p1')
+    await contratos.retirar(ator, id, instalacoes[0]!.id, retirada())
+    modelos.itens[0]!.quantidade = 0
+    await expect(contratos.instalar(ator, id, instalacao())).rejects.toMatchObject({ campo: 'modeloId' })
   })
   test('o mesmo contrato aceita valor fixo e por páginas', async () => {
     const { id } = await comImpressora()
@@ -171,7 +172,7 @@ describe('retirar', () => {
       retiradaEm: '2026-05-10',
       contadorFinal: 500,
     })
-    expect(repositorio.statusGravados.at(-1)).toBe('disponivel')
+    expect(await repositorio.impressorasInstaladas(['p1'])).toEqual([])
     await expect(contratos.retirar(ator, id, instalada, retirada())).rejects.toMatchObject({
       tipo: 'nao-encontrado',
     })

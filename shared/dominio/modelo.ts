@@ -1,28 +1,23 @@
-import type { ContagemPorStatus } from './impressora'
 import { normalizar } from './texto'
 
 export type DadosModelo = {
   marca: string
   modelo: string
-  /** Quantas a empresa tem hoje, com ou sem número de série informado. Não inclui as baixadas. */
+  /** Quantas a empresa tem hoje, inclusive as que estão nos clientes. */
   quantidade: number
   observacoes: string | null
 }
 export type ModeloCadastrado = DadosModelo & { id: string }
-/** `contagem` só conhece as máquinas que já têm número de série. */
-export type Modelo = ModeloCadastrado & { contagem: ContagemPorStatus }
+/** `locadas`: as que estão em um contrato agora. */
+export type Modelo = ModeloCadastrado & { locadas: number }
+export type TotaisDeImpressoras = { disponiveis: number; locadas: number }
 
 export const nomeDoModelo = ({ marca, modelo }: Pick<DadosModelo, 'marca' | 'modelo'>) => `${marca} ${modelo}`
 
 /** "HP M402" e "hp m402" são o mesmo modelo. */
 export const chaveDoModelo = (m: Pick<DadosModelo, 'marca' | 'modelo'>) => normalizar(nomeDoModelo(m))
 
-export const comSerie = ({ contagem }: Modelo) => contagem.disponivel + contagem.locada
-
-/** As que ainda estão só na quantidade. */
-export const semSerie = (m: Modelo) => m.quantidade - comSerie(m)
-
-export const disponiveis = ({ quantidade, contagem }: Modelo) => quantidade - contagem.locada
+export const disponiveis = ({ quantidade, locadas }: Modelo) => quantidade - locadas
 
 /** Planilha com uma linha por máquina: soma as linhas do mesmo modelo. */
 export function juntarModelos(linhas: DadosModelo[]): DadosModelo[] {

@@ -5,7 +5,6 @@ import { CasosDeUsoContas } from './aplicacao/contas'
 import { CasosDeUsoContratos } from './aplicacao/contratos'
 import { CasosDeUsoDespesasFixas } from './aplicacao/despesas-fixas'
 import { CasosDeUsoEstoque } from './aplicacao/estoque'
-import { CasosDeUsoImpressoras } from './aplicacao/impressoras'
 import { CasosDeUsoLeituras } from './aplicacao/leituras'
 import { CasosDeUsoModelos } from './aplicacao/modelos'
 import { CasosDeUsoPainel } from './aplicacao/painel'
@@ -56,7 +55,6 @@ export function montarSistema(env: Ambiente) {
   return criarApp({
     clientes: new CasosDeUsoClientes(clientes, contratos, novoId),
     modelos: new CasosDeUsoModelos(modelos, impressoras, novoId),
-    impressoras: new CasosDeUsoImpressoras(impressoras, modelos, contratos, novoId),
     usuarios: new CasosDeUsoUsuarios(usuarios, novoId, env.ADMIN_EMAIL),
     contratos: new CasosDeUsoContratos(contratos, clientes, impressoras, modelos, leituras, novoId),
     leituras: new CasosDeUsoLeituras(leituras, contratos, novoId, hoje),
@@ -64,7 +62,7 @@ export function montarSistema(env: Ambiente) {
     contas: new CasosDeUsoContas(contas, novoId, hoje),
     despesasFixas: new CasosDeUsoDespesasFixas(despesasFixas, novoId, hoje),
     estoque: new CasosDeUsoEstoque(produtos, novoId, hoje),
-    painel: new CasosDeUsoPainel(clientes, impressoras, cobrancas, contas, produtos, hoje),
+    painel: new CasosDeUsoPainel(clientes, modelos, cobrancas, contas, produtos, hoje),
     autenticar: (requisicao) =>
       autenticarPeloAccess(requisicao, {
         dominioDoTime: env.ACCESS_TEAM_DOMAIN,

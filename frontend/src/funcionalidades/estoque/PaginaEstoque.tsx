@@ -21,7 +21,7 @@ export function PaginaEstoque() {
           </Botao>
         }
       >
-        Estoque
+        Toner e peças
       </Titulo>
       <div className="mb-4 flex flex-wrap gap-2">
         <CampoBusca rotulo="Buscar produto" valor={filtros.get('q') ?? ''} mudar={(v) => filtrar('q', v)} />

@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { Navigate, Route, Routes } from 'react-router'
-import { podeEditar, type Area, type Usuario } from '../../../shared/dominio/usuario'
+import type { Usuario } from '../../../shared/dominio/usuario'
 import { api } from '../compartilhado/api'
 import { ContextoUsuario } from '../compartilhado/sessao'
 import { Botao } from '../compartilhado/ui'
+import { Abas } from './Abas'
 import { Menu } from './Menu'
-import { PAGINAS, PAGINAS_INTERNAS } from './paginas'
+import { menuDo, telasInternasDo, type Aba, type Tela } from './paginas'
 import { TelaDeEntrada } from './TelaDeEntrada'
 
 export function App() {
@@ -18,18 +19,15 @@ export function App() {
       </TelaDeEntrada>
     )
 
-  const permitida = ({ area, incluidaEm }: { area?: Area; incluidaEm?: Area }) =>
-    (!area || podeEditar(usuario.papel, area)) && !(incluidaEm && podeEditar(usuario.papel, incluidaEm))
-  const paginas = PAGINAS.filter(permitida)
+  const menu = menuDo(usuario.papel)
   return (
     <ContextoUsuario value={usuario}>
       <div className="md:grid md:min-h-dvh md:grid-cols-[15rem_1fr]">
-        <Menu paginas={paginas} />
+        <Menu itens={menu} />
         <main className="mx-auto w-full max-w-6xl min-w-0 p-4 pb-24 md:p-8">
           <Routes>
-            {[...paginas, ...PAGINAS_INTERNAS.filter(permitida)].map(({ rota, Pagina }) => (
-              <Route key={rota} path={rota} element={<Pagina />} />
-            ))}
+            {menu.map((item) => ('abas' in item ? rotasDasAbas(item) : rotaDaTela(item)))}
+            {telasInternasDo(usuario.papel).map(rotaDaTela)}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>
@@ -37,6 +35,16 @@ export function App() {
     </ContextoUsuario>
   )
 }
+
+const rotaDaTela = ({ rota, Pagina }: Tela) => <Route key={rota} path={rota} element={<Pagina />} />
+
+/** O item do menu abre a primeira aba. */
+const rotasDasAbas = ({ rota, nome, abas }: { rota: string; nome: string; abas: Aba[] }) => (
+  <Route key={rota} path={rota} element={<Abas nome={nome} abas={abas} />}>
+    <Route index element={<Navigate to={abas[0]!.rota} replace />} />
+    {abas.map(rotaDaTela)}
+  </Route>
+)
 
 function SemAcesso({ motivo }: { motivo: string }) {
   return (

@@ -19,7 +19,6 @@ import { CasosDeUsoContas } from '../aplicacao/contas'
 import { CasosDeUsoContratos } from '../aplicacao/contratos'
 import { CasosDeUsoDespesasFixas } from '../aplicacao/despesas-fixas'
 import { CasosDeUsoEstoque } from '../aplicacao/estoque'
-import { CasosDeUsoImpressoras } from '../aplicacao/impressoras'
 import { CasosDeUsoLeituras } from '../aplicacao/leituras'
 import { CasosDeUsoModelos } from '../aplicacao/modelos'
 import { CasosDeUsoPainel } from '../aplicacao/painel'
@@ -28,13 +27,12 @@ import { criarApp } from './app'
 
 let clientes: ClientesEmMemoria
 let modelos: ModelosEmMemoria
-let impressoras: ImpressorasEmMemoria
 let produtos: EstoqueEmMemoria
 let app: ReturnType<typeof criarApp>
 beforeEach(() => {
   clientes = new ClientesEmMemoria()
-  impressoras = new ImpressorasEmMemoria()
-  modelos = new ModelosEmMemoria(impressoras)
+  const impressoras = new ImpressorasEmMemoria()
+  modelos = new ModelosEmMemoria()
   const usuarios = new UsuariosEmMemoria([usuarioCom('admin'), usuarioCom('tecnico')])
   const contratos = new ContratosEmMemoria()
   const leituras = new LeiturasEmMemoria()
@@ -45,7 +43,6 @@ beforeEach(() => {
   app = criarApp({
     clientes: new CasosDeUsoClientes(clientes, contratos, idsEmSequencia()),
     modelos: new CasosDeUsoModelos(modelos, impressoras, idsEmSequencia()),
-    impressoras: new CasosDeUsoImpressoras(impressoras, modelos, contratos, idsEmSequencia()),
     usuarios: new CasosDeUsoUsuarios(usuarios, idsEmSequencia()),
     contratos: new CasosDeUsoContratos(contratos, clientes, impressoras, modelos, leituras, idsEmSequencia()),
     leituras: new CasosDeUsoLeituras(leituras, contratos, idsEmSequencia(), hoje),
@@ -53,7 +50,7 @@ beforeEach(() => {
     contas: new CasosDeUsoContas(contas, idsEmSequencia(), hoje),
     despesasFixas: new CasosDeUsoDespesasFixas(new DespesasFixasEmMemoria(contas), idsEmSequencia(), hoje),
     estoque: new CasosDeUsoEstoque(produtos, idsEmSequencia(), hoje),
-    painel: new CasosDeUsoPainel(clientes, impressoras, cobrancas, contas, produtos, hoje),
+    painel: new CasosDeUsoPainel(clientes, modelos, cobrancas, contas, produtos, hoje),
     autenticar: async (r) => r.headers.get('email') ?? 'admin@x.com',
   })
 })
@@ -98,12 +95,6 @@ test('interpreta os filtros da listagem', async () => {
     { ativo: true },
     { pular: 0 },
     { pular: 50 },
-  ])
-  await app.request('/api/modelos/m1/impressoras?livre=1')
-  await app.request('/api/modelos/m1/impressoras')
-  expect(impressoras.filtros).toMatchObject([
-    { modeloId: 'm1', livre: true },
-    { modeloId: 'm1', livre: false },
   ])
 })
 test('falha inesperada não vaza detalhes', async () => {

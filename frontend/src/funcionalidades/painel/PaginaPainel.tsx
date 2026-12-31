@@ -3,19 +3,24 @@ import { Link } from 'react-router'
 import type { ResumoPainel } from '../../../../shared/contratos/respostas'
 import type { TotaisCobranca } from '../../../../shared/dominio/cobranca'
 import type { TotaisContas } from '../../../../shared/dominio/despesa'
-import { NOME_STATUS, STATUS_IMPRESSORA } from '../../../../shared/dominio/impressora'
-import { Aviso, classeBotao, COR_STATUS, Titulo } from '../../compartilhado/ui'
+import type { TotaisDeImpressoras } from '../../../../shared/dominio/modelo'
+import { Aviso, classeBotao, Titulo } from '../../compartilhado/ui'
 import { api } from '../../compartilhado/api'
 import { usePode } from '../../compartilhado/sessao'
 import { Avisos } from './Avisos'
 import { Totais, type Total } from './Totais'
+
+const SITUACOES: { chave: keyof TotaisDeImpressoras; nome: string; cor: string }[] = [
+  { chave: 'disponiveis', nome: 'Disponíveis', cor: 'bg-fita-verde' },
+  { chave: 'locadas', nome: 'Locadas', cor: 'bg-marca' },
+]
 
 export function PaginaPainel() {
   const { data, error } = useQuery({ queryKey: ['painel'], queryFn: () => api<ResumoPainel>('/painel') })
   const podeImportar = usePode('importacao')
   if (error) return <Aviso>{error.message}</Aviso>
   if (!data) return <p className="text-suave">Carregando…</p>
-  const total = STATUS_IMPRESSORA.reduce((s, k) => s + data.impressoras[k], 0)
+  const total = data.impressoras.disponiveis + data.impressoras.locadas
   return (
     <>
       <Titulo>Painel</Titulo>
@@ -27,11 +32,11 @@ export function PaginaPainel() {
           </p>
           <div className="flex flex-wrap gap-2">
             {podeImportar && (
-              <Link to="/importar" className={classeBotao()}>
+              <Link to="/configuracoes/importar" className={classeBotao()}>
                 Importar planilha
               </Link>
             )}
-            <Link to="/impressoras" className={classeBotao('secundario')}>
+            <Link to="/estoque/impressoras" className={classeBotao('secundario')}>
               Ver impressoras
             </Link>
           </div>
@@ -50,18 +55,18 @@ export function PaginaPainel() {
           </div>
           {total > 0 && (
             <div className="mt-4 flex h-3 gap-0.5 overflow-hidden rounded-full" aria-hidden>
-              {STATUS_IMPRESSORA.filter((s) => data.impressoras[s]).map((s) => (
-                <div key={s} className={COR_STATUS[s]} style={{ flexGrow: data.impressoras[s] }} />
+              {SITUACOES.filter((s) => data.impressoras[s.chave]).map(({ chave, cor }) => (
+                <div key={chave} className={cor} style={{ flexGrow: data.impressoras[chave] }} />
               ))}
             </div>
           )}
           <ul className="mt-3 divide-y divide-linha">
-            {STATUS_IMPRESSORA.map((s) => (
-              <li key={s}>
-                <Link to="/impressoras" className="flex items-center gap-3 py-3 hover:text-marca">
-                  <span className={`size-2.5 rounded-full ${COR_STATUS[s]}`} />
-                  <span className="flex-1">{NOME_STATUS[s]}</span>
-                  <span className="text-lg font-semibold tabular-nums">{data.impressoras[s]}</span>
+            {SITUACOES.map(({ chave, nome, cor }) => (
+              <li key={chave}>
+                <Link to="/estoque/impressoras" className="flex items-center gap-3 py-3 hover:text-marca">
+                  <span className={`size-2.5 rounded-full ${cor}`} />
+                  <span className="flex-1">{nome}</span>
+                  <span className="text-lg font-semibold tabular-nums">{data.impressoras[chave]}</span>
                 </Link>
               </li>
             ))}
@@ -71,7 +76,7 @@ export function PaginaPainel() {
           <Numero nome="Clientes ativos" rota="/clientes" valor={data.clientesAtivos} />
           <Numero
             nome="Produtos acabando"
-            rota="/estoque?situacao=acabando"
+            rota="/estoque/produtos?situacao=acabando"
             valor={data.produtosAcabando}
             alerta
           />

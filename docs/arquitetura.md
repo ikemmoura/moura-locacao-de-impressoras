@@ -92,6 +92,8 @@ sequenceDiagram
 
 ## 4. Frontend
 
+O menu, em `app/paginas.ts`, tem Painel, Clientes, Contratos, Cobranças, Despesas, Estoque e Configurações. Estoque e Configurações são grupos de abas: Impressoras e Toner e peças; Usuários e Importar. O técnico vê Contadores no lugar de Cobranças. Quem junta as funcionalidades em abas é o `app`.
+
 Organizado por funcionalidade. Uma funcionalidade nunca importa outra; o que é comum fica em `compartilhado`.
 
 ```mermaid
@@ -165,17 +167,16 @@ erDiagram
   }
   MODELOS {
     text chave UK
-    int adquiridas
+    int quantidade
   }
   IMPRESSORAS {
     text numero_serie UK
-    text status
   }
 ```
 
 O próprio banco impede o que mais daria prejuízo: a mesma impressora em dois contratos, o mesmo mês cobrado duas vezes (cobrança ou despesa fixa) e estoque negativo.
 
-**Modelo e máquina:** o cadastro é do modelo, com a quantidade. Uma linha em `impressoras` é uma máquina com número de série e nasce ao entrar em um contrato, ou em "Informar número de série", na página do modelo. Só ela pode ter leituras. As máquinas sem número contam como disponíveis. Um número novo é recusado quando toda a quantidade já tem número. Um número conhecido reaproveita a máquina, com o histórico. A regra está em `shared/dominio/modelo.ts`.
+**Modelo e máquina:** o cadastro é do modelo, com a quantidade. Uma linha em `impressoras` é uma máquina com número de série e nasce ao entrar em um contrato. Não há status: está locada a que tem uma instalação sem data de retirada, e disponível é a quantidade menos as locadas. Dar baixa é diminuir a quantidade, que nunca fica menor que as locadas. Um número de série conhecido reaproveita a máquina, com o histórico. A regra está em `shared/dominio/modelo.ts`.
 
 ## 6. Do contrato ao recebimento
 
