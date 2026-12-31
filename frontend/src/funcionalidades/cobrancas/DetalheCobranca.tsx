@@ -69,7 +69,7 @@ function Detalhe({ cobranca, fechar }: { cobranca: CobrancaDetalhada; fechar: ()
             <Campo
               rotulo="Motivo"
               nome="motivo"
-              dica="O mês volta a ficar livre para gerar outra cobrança."
+              dica="As impressoras desta cobrança poderão ser cobradas de novo neste mês."
               value={motivo}
               mudar={setMotivo}
             />

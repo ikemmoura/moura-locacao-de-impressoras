@@ -1,4 +1,4 @@
-import { competenciaDe, primeiroDia, somarDias, umAnoDepois } from './data'
+import { competenciaDe, somarDias, umAnoDepois } from './data'
 
 export const MODALIDADES = ['fixo', 'paginas'] as const
 export type Modalidade = (typeof MODALIDADES)[number]
@@ -52,7 +52,7 @@ export type Instalacao = {
   paginas: CondicoesPaginas | null
   instaladaEm: string
   contadorInicial: Contadores
-  /** Primeiro dia já sem a impressora: trocar no mesmo dia não cobra o dia em dobro. */
+  /** Primeiro dia já sem a impressora: quem sai no dia 1º não é cobrada naquele mês. */
   retiradaEm: string | null
   contadorFinal: Contadores | null
 }
@@ -80,11 +80,10 @@ export function emUsoNaCompetencia(instalacao: Instalacao, competencia: string):
   )
 }
 
-/** Meses já cobrados que mudariam se algo terminasse na data `fim`. */
-export function cobrancasAfetadasPeloFim(cobradas: string[], fim: string, mudaOUltimoMes = false): string[] {
+/** Meses já cobrados que mudariam se a impressora saísse na data `fim`. O último é cobrado inteiro. */
+export function cobrancasAfetadasPeloFim(cobradas: string[], fim: string, usoNovo: boolean): string[] {
   const ultima = ultimaCompetenciaEmUso(fim)
-  const mesIncompleto = fim !== primeiroDia(competenciaDe(fim))
-  return cobradas.filter((c) => c > ultima || (c === ultima && (mesIncompleto || mudaOUltimoMes)))
+  return cobradas.filter((c) => c > ultima || (c === ultima && usoNovo))
 }
 
 export const proximoReajuste = ({ inicio, ultimoReajuste }: Pick<Contrato, 'inicio' | 'ultimoReajuste'>) =>

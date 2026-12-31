@@ -116,6 +116,8 @@ erDiagram
   CLIENTE_ENDERECOS |o--o{ CONTRATO_IMPRESSORAS : abriga
   CONTRATO_IMPRESSORAS ||--o{ LEITURAS : recebe
   CONTRATOS ||--o{ COBRANCAS : gera
+  COBRANCAS ||--o{ COBRANCA_IMPRESSORAS : cobra
+  CONTRATO_IMPRESSORAS ||--o{ COBRANCA_IMPRESSORAS : "uma vez por mês"
   DESPESAS_FIXAS |o--o{ CONTAS : lança
   PRODUTOS ||--o{ MOVIMENTOS_ESTOQUE : movimenta
   IMPRESSORAS ||--o{ MANUTENCOES : recebe
@@ -193,10 +195,10 @@ O próprio banco impede o que mais daria prejuízo: a mesma impressora em dois c
 ```mermaid
 flowchart TB
   gerar["Gerar cobranças do mês"] --> tipo{"Tipo do contrato"}
-  tipo -->|valor fixo| fixo["Soma o valor de cada<br/>impressora instalada"]
-  tipo -->|por páginas| lida{"Todas as leituras<br/>foram feitas?"}
-  lida -->|não| pend["Fica pendente, com o motivo"]
-  lida -->|sim| paginas["Para cada impressora:<br/>valor mínimo + páginas<br/>acima da franquia dela"]
+  tipo -->|valor fixo| fixo["Valor inteiro de cada<br/>impressora instalada"]
+  tipo -->|por páginas| lida{"Para cada impressora:<br/>tem a leitura do mês?"}
+  lida -->|não| pend["Entra na lista do que falta<br/>e pode ser gerada depois"]
+  lida -->|sim| paginas["Valor mínimo + páginas<br/>acima da franquia dela"]
   fixo --> aberta["Aberta"]
   paginas --> aberta
   aberta -->|receber| paga["Paga"]
@@ -207,9 +209,11 @@ flowchart TB
 As regras, em `shared/dominio/cobranca.ts` e `contrato.ts`:
 
 - **Valor e franquia:** são de cada impressora. O que sobra na franquia de uma não vale para outra; P&B e coloridas têm franquias separadas.
-- **Mês incompleto:** valor fixo, mínimo e franquia são proporcionais aos dias. O dia da retirada não é cobrado.
+- **Mês inteiro:** a conta não usa dias. Quem ficou instalada em qualquer dia do mês paga o valor, o mínimo e a franquia inteiros. Quem sai no dia 1º não paga aquele mês.
+- **Troca no mês:** se outra impressora entra no mesmo setor, no dia da retirada ou depois, só a que ficou é cobrada. Por páginas, as impressas das duas se somam em uma franquia.
+- **Gerar aos poucos:** a mesma impressora é cobrada uma vez por mês, e a tabela `cobranca_impressoras` garante isso. As que ficaram de fora geram outra cobrança do mesmo mês, sem mexer na primeira.
 - **Vencimento:** no dia combinado do mês seguinte ao cobrado. Dia 31 vira o último dia em meses mais curtos.
-- **Ordem:** um contrato por páginas só cobra um mês depois de cobrar o anterior.
+- **Ordem:** por páginas, uma impressora só é cobrada em um mês depois de cobrada no anterior.
 - **Cobrança gerada não muda:** ela guarda os valores do dia em que foi gerada. O que alteraria um mês já cobrado é recusado até a cobrança ser cancelada.
 - **Reajuste:** liberado um ano depois do início ou do último reajuste, e só vale para cobranças futuras.
 

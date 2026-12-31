@@ -32,7 +32,7 @@ export class RepositorioLeiturasD1 implements RepositorioLeituras {
         coalesce(ant.contador_pb, ci.contador_inicial_pb) AS anteriorPb,
         coalesce(ant.contador_cor, ci.contador_inicial_cor) AS anteriorCor,
         atu.contador_pb AS atualPb, atu.contador_cor AS atualCor,
-        EXISTS (SELECT 1 FROM cobrancas co WHERE co.contrato_id = c.id AND co.status <> 'cancelada'
+        EXISTS (SELECT 1 FROM cobranca_impressoras co WHERE co.instalacao_id = ci.id
           AND co.competencia >= ${competencia}) AS cobrada
       FROM contrato_impressoras ci
       JOIN contratos c ON c.id = ci.contrato_id AND c.modalidade = 'paginas'

@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
-import { competenciaDe, hojeNoBrasil, somarMeses } from '../../../../shared/dominio/data'
+import { competenciaDe, hojeNoBrasil } from '../../../../shared/dominio/data'
 import { pagina, renderizar, simularApi } from '../../compartilhado/testes'
 import { PaginaCobrancas } from './PaginaCobrancas'
 
@@ -34,12 +34,14 @@ async function abrir(detalhe: object, rotas = {}) {
 const clicar = (name: string) => userEvent.click(screen.getByRole('button', { name }))
 const janelaFechou = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
-test('gera o mês que acabou e lista o que ficou de fora', async () => {
+test('gera o mês atual e lista as impressoras que faltam', async () => {
   const pendencia = {
     contratoId: 'c2',
     contratoNumero: 8,
     clienteNome: 'Lua',
-    motivo: 'Falta a leitura de: S9',
+    motivo: 'Falta a leitura do mês',
+    faltaLeitura: true,
+    impressoras: [{ impressora: 'HP M402', numeroSerie: 'S9', setor: 'Saúde', local: null }],
   }
   const chamadas = simularApi({
     'GET /cobrancas': pagina([]),
@@ -48,10 +50,12 @@ test('gera o mês que acabou e lista o que ficou de fora', async () => {
   renderizar(<PaginaCobrancas />)
   await clicar('Gerar cobranças')
   expect(await screen.findByText('Cobranças geradas: 3')).toBeTruthy()
-  expect(screen.getByText(/Falta a leitura de: S9/)).toBeTruthy()
+  expect(screen.getByText('HP M402, série S9, Saúde')).toBeTruthy()
   expect(screen.getByRole('link', { name: /Lua/ }).getAttribute('href')).toBe('/contratos/c2')
-  const anterior = somarMeses(competenciaDe(hojeNoBrasil()), -1)
-  expect(chamadas.find((c) => c.metodo === 'POST')!.corpo).toEqual({ competencia: anterior })
+  const competencia = competenciaDe(hojeNoBrasil())
+  const leituras = screen.getByRole('link', { name: /Informar as leituras/ })
+  expect(leituras.getAttribute('href')).toBe(`/leituras?mes=${competencia}`)
+  expect(chamadas.find((c) => c.metodo === 'POST')!.corpo).toEqual({ competencia })
 })
 test('recebe com o valor da cobrança já preenchido', async () => {
   const chamadas = await abrir(cobranca, { 'POST /cobrancas/b1/pagamento': paga })

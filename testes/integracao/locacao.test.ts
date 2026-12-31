@@ -100,7 +100,7 @@ test('contrato por páginas: leituras em sequência, franquia e excedente', asyn
   const ler = (competencia: string, pb: number, cor = 0) =>
     chamar('PUT', '/leituras', { instalacaoId: instalacoes[0].id, competencia, contador: { pb, cor } })
 
-  expect((await gerar(RETRASADO)).pendencias[0].motivo).toBe('Falta a leitura de: S1')
+  expect((await gerar(RETRASADO)).pendencias[0].impressoras[0].numeroSerie).toBe('S1')
   expect((await ler(RETRASADO, 800)).status).toBe(200)
   expect((await ler(ANTERIOR, 700)).corpo.campo).toBe('contador')
   expect((await ler(ANTERIOR, 2800, 10)).status).toBe(200)
@@ -124,23 +124,45 @@ test('contrato por páginas: leituras em sequência, franquia e excedente', asyn
   expect((await ler(ANTERIOR, 2900, 10)).status).toBe(409)
 })
 
-test('cancelar libera o mês para cobrar de novo', async () => {
+test('impressora sem leitura não segura as outras e é cobrada depois', async () => {
+  const contrato = await novoContrato((await novoCliente()).id, { modalidade: 'paginas' })
+  const [{ id: s1 }] = (await instalar(contrato, await novaImpressora('S1'), { paginas })).instalacoes
+  const { instalacoes } = await instalar(contrato, await novaImpressora('S2'), { paginas })
+  const s2 = instalacoes.find((i: any) => i.id !== s1).id
+  const ler = (instalacaoId: string, pb: number) =>
+    chamar('PUT', '/leituras', { instalacaoId, competencia: RETRASADO, contador: { pb, cor: 0 } })
+  await ler(s1, 1100)
+  expect(await gerar(RETRASADO)).toMatchObject({
+    geradas: 1,
+    pendencias: [{ faltaLeitura: true, impressoras: [{ numeroSerie: 'S2', impressora: 'HP M2' }] }],
+  })
+  expect((await gerar(RETRASADO)).geradas).toBe(0)
+  expect((await ler(s1, 1200)).status).toBe(409)
+  expect((await ler(s2, 500)).status).toBe(200)
+  expect(await gerar(RETRASADO)).toEqual({ geradas: 1, pendencias: [] })
+  const { itens } = (await chamar('GET', '/cobrancas')).corpo
+  expect(itens.map((c: any) => c.totalCentavos).toSorted()).toEqual([30_000, 30_850])
+})
+
+test('cobrar no meio do mês: valor inteiro, extra instalada depois e cancelamento', async () => {
   const contrato = await novoContrato((await novoCliente()).id)
-  await instalar(contrato, await novaImpressora('S1'))
+  await instalar(contrato, await novaImpressora('S1'), { instaladaEm: `${RETRASADO}-15` })
   await gerar(RETRASADO)
   const [cobranca] = (await chamar('GET', '/cobrancas')).corpo.itens
-  const bloqueado = await chamar('POST', `/contratos/${contrato.id}/instalacoes`, {
-    ...(await novaImpressora('S2')),
-    enderecoId: null,
+  expect(cobranca.totalCentavos).toBe(30_000)
+  await instalar(contrato, await novaImpressora('S2'), {
+    instaladaEm: `${RETRASADO}-20`,
     valorMensalCentavos: 1000,
-    paginas: null,
-    instaladaEm: primeiroDia(RETRASADO),
-    contadorInicial: { pb: 0, cor: 0 },
   })
-  expect(bloqueado.status).toBe(409)
-  await criar(`/cobrancas/${cobranca.id}/cancelamento`, { motivo: 'Faltou uma impressora' })
   expect((await gerar(RETRASADO)).geradas).toBe(1)
-  expect((await chamar('GET', '/cobrancas')).corpo.total).toBe(2)
+  await criar(`/cobrancas/${cobranca.id}/cancelamento`, { motivo: 'Valor errado' })
+  expect((await gerar(RETRASADO)).geradas).toBe(1)
+  const { itens } = (await chamar('GET', '/cobrancas')).corpo
+  expect(itens.map((c: any) => [c.status, c.totalCentavos]).toSorted()).toEqual([
+    ['aberta', 1000],
+    ['aberta', 30_000],
+    ['cancelada', 30_000],
+  ])
 })
 
 test('trocar impressora, reajustar e encerrar', async () => {

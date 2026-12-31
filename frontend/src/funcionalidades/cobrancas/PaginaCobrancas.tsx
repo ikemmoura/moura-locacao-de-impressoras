@@ -1,6 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Link } from 'react-router'
 import type { ResultadoGeracao } from '../../../../shared/contratos/respostas'
 import { NOME_SITUACAO, type ResumoCobranca } from '../../../../shared/dominio/cobranca'
 import { situacaoDe, SITUACOES } from '../../../../shared/dominio/pagamento'
@@ -9,7 +8,6 @@ import {
   formatarCompetencia,
   formatarData,
   hojeNoBrasil,
-  somarMeses,
 } from '../../../../shared/dominio/data'
 import { formatarReais } from '../../../../shared/dominio/dinheiro'
 import { api } from '../../compartilhado/api'
@@ -27,6 +25,7 @@ import {
 } from '../../compartilhado/ui'
 import { useLista } from '../../compartilhado/useLista'
 import { DetalheCobranca } from './DetalheCobranca'
+import { ResultadoDaGeracao } from './ResultadoDaGeracao'
 
 export function PaginaCobrancas() {
   const { data, error, filtros, filtrar } = useLista<ResumoCobranca>('cobrancas')
@@ -94,8 +93,7 @@ export function PaginaCobrancas() {
 
 function GerarCobrancas() {
   const atual = competenciaDe(hojeNoBrasil())
-  // O normal é cobrar o mês que acabou.
-  const [competencia, setCompetencia] = useState(somarMeses(atual, -1))
+  const [competencia, setCompetencia] = useState(atual)
   const [gerando, setGerando] = useState(false)
   const [resultado, setResultado] = useState<ResultadoGeracao>()
   const [erro, setErro] = useState('')
@@ -128,34 +126,7 @@ function GerarCobrancas() {
         </Botao>
       </div>
       {erro && <Aviso>{erro}</Aviso>}
-      {resultado && <Resultado {...resultado} />}
+      {resultado && <ResultadoDaGeracao {...resultado} competencia={competencia} />}
     </section>
-  )
-}
-
-function Resultado({ geradas, pendencias }: ResultadoGeracao) {
-  return (
-    <Aviso tipo="info">
-      <p className="font-semibold">
-        {geradas || pendencias.length
-          ? `Cobranças geradas: ${geradas}`
-          : 'Nada a gerar: os contratos deste mês já foram cobrados.'}
-      </p>
-      {pendencias.length > 0 && (
-        <>
-          <p className="mt-2">Contratos que ficaram de fora:</p>
-          <ul className="mt-1 list-inside list-disc">
-            {pendencias.map((p) => (
-              <li key={p.contratoId}>
-                <Link to={`/contratos/${p.contratoId}`} className="underline">
-                  {p.clienteNome}, contrato {p.contratoNumero}
-                </Link>
-                : {p.motivo}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </Aviso>
   )
 }

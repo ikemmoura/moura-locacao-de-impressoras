@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { competenciaDe, hojeNoBrasil } from '../../../../shared/dominio/data'
 import type { LeituraDoMes } from '../../../../shared/dominio/leitura'
 import { api } from '../../compartilhado/api'
@@ -8,7 +8,9 @@ import { CartaoDeLeitura } from './CartaoDeLeitura'
 
 export function PaginaLeituras() {
   const atual = competenciaDe(hojeNoBrasil())
-  const [competencia, setCompetencia] = useState(atual)
+  const [filtros, setFiltros] = useSearchParams()
+  const competencia = filtros.get('mes') ?? atual
+  const setCompetencia = (mes: string) => setFiltros({ mes }, { replace: true })
   const { data, error } = useQuery({
     queryKey: ['leituras', competencia],
     queryFn: () => api<LeituraDoMes[]>(`/leituras?competencia=${competencia}`),

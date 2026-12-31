@@ -17,7 +17,6 @@ const contrato = (id: string, comImpressora = true): ContratoACobrar => ({
   observacoes: null,
   ultimoReajuste: null,
   encerradoEm: null,
-  competenciasCobradas: [],
   instalacoes: comImpressora
     ? [
         {
@@ -37,6 +36,7 @@ const contrato = (id: string, comImpressora = true): ContratoACobrar => ({
           local: null,
           leituraAnterior: { pb: 0, cor: 0 },
           leituraAtual: null,
+          competenciasCobradas: [],
         },
       ]
     : [],
@@ -60,6 +60,8 @@ test('gera o que dá e explica o que ficou pendente', async () => {
         contratoNumero: 7,
         clienteNome: 'Sol',
         motivo: 'Nenhuma impressora instalada neste mês',
+        faltaLeitura: false,
+        impressoras: [],
       },
     ],
   })
@@ -68,6 +70,24 @@ test('gera o que dá e explica o que ficou pendente', async () => {
     totalCentavos: 30_000,
     vencimento: '2026-05-10',
   })
+})
+test('contrato com impressora sem leitura é cobrado em parte, com a pendência', async () => {
+  const c = contrato('a')
+  const pronta = {
+    ...c.instalacoes[0]!,
+    paginas: { franquiaPb: 0, franquiaCor: 0, precoPb: 100, precoCor: 0 },
+    leituraAtual: { pb: 10, cor: 0 },
+  }
+  const semLeitura = { ...pronta, id: 'i2', numeroSerie: 'S2', leituraAtual: null }
+  const primeiraCompetencia = '2026-04'
+  repositorio.aCobrar = [
+    { ...c, modalidade: 'paginas', primeiraCompetencia, instalacoes: [pronta, semLeitura] },
+  ]
+  expect(await cobrancas.gerar(ator, '2026-04')).toMatchObject({
+    geradas: 1,
+    pendencias: [{ contratoId: 'a', faltaLeitura: true, impressoras: [{ numeroSerie: 'S2' }] }],
+  })
+  expect(repositorio.itens[0]).toMatchObject({ instalacaoIds: ['i'], totalCentavos: 30_010 })
 })
 test('não gera mês futuro nem grava sem cobranças', async () => {
   await expect(cobrancas.gerar(ator, '2026-06')).rejects.toMatchObject({ tipo: 'invalido' })

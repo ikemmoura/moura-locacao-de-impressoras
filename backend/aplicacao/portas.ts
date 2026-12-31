@@ -4,6 +4,7 @@ import type {
   Cobranca,
   CobrancaDetalhada,
   ContratoACobrar,
+  NovaCobranca,
   ResumoCobranca,
   TotaisCobranca,
 } from '../../shared/dominio/cobranca'
@@ -109,7 +110,8 @@ export interface RepositorioUsuarios {
 export interface RepositorioContratos {
   listar(filtro: Recorte & { ativo?: boolean }): Promise<Listagem<ResumoContrato>>
   buscar(id: string): Promise<ContratoDetalhado | undefined>
-  competenciasCobradas(contratoId: string): Promise<string[]>
+  /** Meses em que a impressora instalada já foi cobrada. */
+  competenciasCobradas(instalacaoId: string): Promise<string[]>
   clienteTemContratoAtivo(clienteId: string): Promise<boolean>
   impressoraEstaInstalada(impressoraId: string): Promise<boolean>
   /** O número do contrato é definido na gravação. */
@@ -137,11 +139,12 @@ export type FiltroCobrancas = { competencia?: string; situacao?: Situacao; hoje:
 export interface RepositorioCobrancas {
   listar(filtro: Recorte & FiltroCobrancas): Promise<Listagem<ResumoCobranca>>
   buscar(id: string): Promise<CobrancaDetalhada | undefined>
-  /** Contratos vigentes na competência que ainda não têm cobrança dela. */
+  /** Contratos vigentes na competência, com o que já foi cobrado de cada impressora. */
   contratosACobrar(competencia: string): Promise<ContratoACobrar[]>
   /** Recebido é o que foi pago no mês de `hoje`. */
   totais(hoje: string): Promise<TotaisCobranca>
-  inserir(cobrancas: Cobranca[], auditoria: RegistroAuditoria): Promise<void>
+  inserir(cobrancas: NovaCobranca[], auditoria: RegistroAuditoria): Promise<void>
+  /** Cancelar libera as impressoras para cobrar o mês de novo. */
   alterar(cobranca: Cobranca, auditoria: RegistroAuditoria): Promise<void>
 }
 

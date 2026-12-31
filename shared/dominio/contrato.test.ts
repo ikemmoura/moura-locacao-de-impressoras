@@ -33,11 +33,11 @@ test('reajuste conta um ano do início ou do último reajuste', () => {
 })
 test('meses cobrados que um encerramento mudaria', () => {
   const cobradas = ['2026-03', '2026-04']
-  expect(cobrancasAfetadasPeloFim(cobradas, '2026-05-01')).toEqual([])
+  expect(cobrancasAfetadasPeloFim(cobradas, '2026-05-01', false)).toEqual([])
   expect(cobrancasAfetadasPeloFim(cobradas, '2026-05-01', true)).toEqual(['2026-04'])
-  expect(cobrancasAfetadasPeloFim(cobradas, '2026-04-20')).toEqual(['2026-04'])
-  expect(cobrancasAfetadasPeloFim(cobradas, '2026-04-01')).toEqual(['2026-04'])
-  expect(cobrancasAfetadasPeloFim(cobradas, '2026-06-15')).toEqual([])
+  expect(cobrancasAfetadasPeloFim(cobradas, '2026-04-20', false)).toEqual([])
+  expect(cobrancasAfetadasPeloFim(cobradas, '2026-04-01', false)).toEqual(['2026-04'])
+  expect(cobrancasAfetadasPeloFim(cobradas, '2026-06-15', false)).toEqual([])
 })
 test('preço por página guarda frações de centavo', () => {
   expect([lerPrecoPorPagina('R$ 0,085'), lerPrecoPorPagina('0.08'), lerPrecoPorPagina('x')]).toEqual([

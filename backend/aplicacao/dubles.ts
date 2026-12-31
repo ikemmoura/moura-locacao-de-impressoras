@@ -1,4 +1,9 @@
-import type { Cobranca, CobrancaDetalhada, ContratoACobrar } from '../../shared/dominio/cobranca'
+import type {
+  Cobranca,
+  CobrancaDetalhada,
+  ContratoACobrar,
+  NovaCobranca,
+} from '../../shared/dominio/cobranca'
 import type { Cliente } from '../../shared/dominio/cliente'
 import type { ContratoDetalhado, Instalacao } from '../../shared/dominio/contrato'
 import type { Impressora, StatusImpressora } from '../../shared/dominio/impressora'
@@ -175,7 +180,7 @@ export class CobrancasEmMemoria implements RepositorioCobrancas {
   buscar = async (id: string) => this.itens.find((c) => c.id === id)
   contratosACobrar = async () => this.aCobrar
   totais = async () => ({ aReceberCentavos: 1, atrasadoCentavos: 2, recebidoCentavos: 3 })
-  inserir = async (novas: Cobranca[], auditoria: RegistroAuditoria) => {
+  inserir = async (novas: NovaCobranca[], auditoria: RegistroAuditoria) => {
     this.itens.push(...novas.map((c) => ({ ...c, contratoNumero: 1, clienteNome: 'Sol' })))
     this.auditorias.push(auditoria)
   }

@@ -1,5 +1,10 @@
-import { and, count, desc, eq, gte, lt, or, sql, type SQL } from 'drizzle-orm'
-import type { Cobranca, ContratoACobrar, ResumoCobranca } from '../../../shared/dominio/cobranca'
+import { and, count, desc, eq, gte, inArray, lt, or, sql, type SQL } from 'drizzle-orm'
+import type {
+  Cobranca,
+  ContratoACobrar,
+  NovaCobranca,
+  ResumoCobranca,
+} from '../../../shared/dominio/cobranca'
 import { competenciaDe, primeiroDia, somarMeses } from '../../../shared/dominio/data'
 import { ErroAplicacao } from '../../aplicacao/erros'
 import type {
@@ -11,7 +16,7 @@ import type {
 import type { Banco } from './banco'
 import { filtroDeBusca } from './busca'
 import { paraContrato, paraInstalacaoDetalhada, selecionarInstalacoes } from './repositorio-contratos'
-import { clientes, cobrancas, contratoImpressoras, contratos, leituras } from './tabelas'
+import { clientes, cobrancaImpressoras, cobrancas, contratoImpressoras, contratos, leituras } from './tabelas'
 
 const JA_COBRADO = new ErroAplicacao(
   'conflito',
@@ -80,11 +85,9 @@ export class RepositorioCobrancasD1 implements RepositorioCobrancas {
     const aCobrar = and(
       sql`${contratos.primeiraCompetencia} <= ${competencia}`,
       sql`(${contratos.encerradoEm} IS NULL OR ${contratos.encerradoEm} > ${primeiroDia(competencia)})`,
-      sql`NOT EXISTS (SELECT 1 FROM cobrancas co WHERE co.contrato_id = ${contratos.id}
-        AND co.competencia = ${competencia} AND co.status <> 'cancelada')`,
     )
     const idsACobrar = db.select({ id: contratos.id }).from(contratos).where(aCobrar)
-    const [linhas, instalacoes, lidas, anteriores] = await db.batch([
+    const [linhas, instalacoes, lidas, cobradas] = await db.batch([
       db
         .select({ contrato: contratos, clienteNome: sql<string>`${clientes.nome}`.as('cliente_nome') })
         .from(contratos)
@@ -94,7 +97,7 @@ export class RepositorioCobrancasD1 implements RepositorioCobrancas {
       selecionarInstalacoes(this.banco)
         .where(sql`${contratoImpressoras.contratoId} IN ${idsACobrar}`)
         .orderBy(contratoImpressoras.instaladaEm, contratoImpressoras.id),
-      // Só importam a leitura do mês e a última antes dele.
+      // Só importam a leitura do mês e a última já cobrada antes dele.
       db
         .select()
         .from(leituras)
@@ -102,20 +105,16 @@ export class RepositorioCobrancasD1 implements RepositorioCobrancas {
           or(
             eq(leituras.competencia, competencia),
             sql`${leituras.competencia} = (SELECT max(x.competencia) FROM leituras x
+              JOIN cobranca_impressoras co ON co.instalacao_id = x.instalacao_id AND co.competencia = x.competencia
               WHERE x.instalacao_id = ${leituras.instalacaoId} AND x.competencia < ${competencia})`,
           ),
         ),
       db
-        .select({ contratoId: cobrancas.contratoId })
-        .from(cobrancas)
-        .where(
-          and(
-            eq(cobrancas.competencia, somarMeses(competencia, -1)),
-            sql`${cobrancas.status} <> 'cancelada'`,
-          ),
-        ),
+        .select()
+        .from(cobrancaImpressoras)
+        .where(inArray(cobrancaImpressoras.competencia, [somarMeses(competencia, -1), competencia])),
     ])
-    const cobradosAntes = new Set(anteriores.map((a) => a.contratoId))
+    const cobradasDe = Map.groupBy(cobradas, (c) => c.instalacaoId)
     const leituraDe = new Map(
       lidas.map((l) => [
         `${l.instalacaoId} ${l.competencia === competencia}`,
@@ -126,10 +125,10 @@ export class RepositorioCobrancasD1 implements RepositorioCobrancas {
     return linhas.map(({ contrato, clienteNome }) => ({
       ...paraContrato(contrato),
       clienteNome,
-      competenciasCobradas: cobradosAntes.has(contrato.id) ? [somarMeses(competencia, -1)] : [],
       instalacoes: (porContrato.get(contrato.id) ?? []).map((i) => ({
         ...i,
         leituraAnterior: leituraDe.get(`${i.id} false`) ?? i.contadorInicial,
+        competenciasCobradas: (cobradasDe.get(i.id) ?? []).map((c) => c.competencia),
         leituraAtual: leituraDe.get(`${i.id} true`) ?? null,
       })),
     }))
@@ -152,8 +151,8 @@ export class RepositorioCobrancasD1 implements RepositorioCobrancas {
     }
   }
 
-  async inserir(novas: Cobranca[], auditoria: RegistroAuditoria) {
-    await this.banco.gravar([inserirCobrancas(novas)], auditoria, JA_COBRADO)
+  async inserir(novas: NovaCobranca[], auditoria: RegistroAuditoria) {
+    await this.banco.gravar([inserirCobrancas(novas), ocuparMes(novas)], auditoria, JA_COBRADO)
   }
 
   async alterar(cobranca: Cobranca, auditoria: RegistroAuditoria) {
@@ -168,7 +167,11 @@ export class RepositorioCobrancasD1 implements RepositorioCobrancas {
         formaPagamento: pagamento?.forma ?? null,
       })
       .where(eq(cobrancas.id, cobranca.id))
-    await this.banco.gravar([atualizar], auditoria, JA_COBRADO)
+    const liberarMes = this.banco.consultas
+      .delete(cobrancaImpressoras)
+      .where(eq(cobrancaImpressoras.cobrancaId, cobranca.id))
+    const gravacoes = status === 'cancelada' ? [atualizar, liberarMes] : [atualizar]
+    await this.banco.gravar(gravacoes, auditoria, JA_COBRADO)
   }
 }
 
@@ -179,12 +182,22 @@ function filtroDeSituacao({ situacao, hoje }: FiltroCobrancas): SQL | undefined 
   return eq(cobrancas.status, situacao)
 }
 
-function inserirCobrancas(novas: Cobranca[]): SQL {
+function inserirCobrancas(novas: NovaCobranca[]): SQL {
   return sql`
     INSERT INTO cobrancas (id, contrato_id, competencia, vencimento, total_centavos, status, itens)
     SELECT value->>'id', value->>'contratoId', value->>'competencia', value->>'vencimento',
       value->>'totalCentavos', value->>'status', value->'itens'
     FROM json_each(${JSON.stringify(novas)})`
+}
+
+function ocuparMes(novas: NovaCobranca[]): SQL {
+  const linhas = novas.flatMap(({ id: cobrancaId, competencia, instalacaoIds }) =>
+    instalacaoIds.map((instalacaoId) => ({ instalacaoId, competencia, cobrancaId })),
+  )
+  return sql`
+    INSERT INTO cobranca_impressoras (instalacao_id, competencia, cobranca_id)
+    SELECT value->>'instalacaoId', value->>'competencia', value->>'cobrancaId'
+    FROM json_each(${JSON.stringify(linhas)})`
 }
 
 function paraCobranca(linha: typeof cobrancas.$inferSelect): Cobranca {

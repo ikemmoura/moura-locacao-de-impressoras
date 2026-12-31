@@ -60,3 +60,9 @@ test('navega entre os meses, sem passar do atual', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Mês anterior' }))
   await expect.poll(() => chamadas.at(-1)!.rota).toBe(`/leituras?competencia=${somarMeses(MES, -1)}`)
 })
+test('abre no mês do endereço, vindo das cobranças', async () => {
+  const chamadas = simularApi({ 'GET /leituras': [] })
+  renderizar(<PaginaLeituras />, { rota: '/leituras?mes=2020-04' })
+  await screen.findByText(/Nenhuma impressora/)
+  expect(chamadas[0]!.rota).toBe('/leituras?competencia=2020-04')
+})

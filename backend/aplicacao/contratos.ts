@@ -19,7 +19,7 @@ import {
   type ResumoContrato,
   type TermosContrato,
 } from '../../shared/dominio/contrato'
-import { competenciaDe, formatarCompetencia, formatarData } from '../../shared/dominio/data'
+import { formatarCompetencia, formatarData } from '../../shared/dominio/data'
 import { descreverContador, menorQue, mesmosContadores } from '../../shared/dominio/leitura'
 import { NOME_STATUS, type Impressora } from '../../shared/dominio/impressora'
 import { nomeDoModelo } from '../../shared/dominio/modelo'
@@ -99,8 +99,6 @@ export class CasosDeUsoContratos {
     conferirCondicoes(contrato, dados)
     await this.conferirLocal(contrato, dados.enderecoId)
     const { impressoraId, nova } = await this.escolherMaquina(modeloId, numeroSerie)
-    const mes = competenciaDe(dados.instaladaEm)
-    impedirSeCobrado((await this.contratos.competenciasCobradas(id)).filter((c) => c >= mes))
 
     const instalacao: Instalacao = {
       ...dados,
@@ -140,7 +138,7 @@ export class CasosDeUsoContratos {
 
     const ultimaLeitura = await this.conferirContadorFinal(antes, retiradaEm, contadorFinal)
     const usoNovo = contrato.modalidade === 'paginas' && !mesmosContadores(ultimaLeitura, contadorFinal)
-    const cobradas = await this.contratos.competenciasCobradas(id)
+    const cobradas = await this.contratos.competenciasCobradas(instalacaoId)
     impedirSeCobrado(cobrancasAfetadasPeloFim(cobradas, retiradaEm, usoNovo))
 
     const depois = { ...antes, retiradaEm, contadorFinal }
@@ -186,7 +184,6 @@ export class CasosDeUsoContratos {
       .at(-1)
     if (encerradoEm <= contrato.inicio || (ultimaRetirada && encerradoEm < ultimaRetirada))
       throw invalido('O encerramento deve ser depois do início e da última retirada', 'encerradoEm')
-    impedirSeCobrado(cobrancasAfetadasPeloFim(await this.contratos.competenciasCobradas(id), encerradoEm))
     const depois = { ...semDetalhes(contrato), encerradoEm }
     await this.contratos.alterar(depois, [], auditoria(ator, 'encerrar', id, { encerradoEm }))
     return this.buscar(ator, id)

@@ -38,7 +38,7 @@ export class CasosDeUsoLeituras {
       throw new ErroAplicacao('invalido', 'Este mês ainda não começou')
     if (!aceitaLeitura(instalacao, competencia))
       throw new ErroAplicacao('conflito', 'Esta impressora não tem leitura a registrar neste mês')
-    const cobradas = await this.contratos.competenciasCobradas(instalacao.contratoId)
+    const cobradas = await this.contratos.competenciasCobradas(instalacaoId)
     const depois = cobradas.toSorted().find((c) => c >= competencia)
     if (depois)
       throw new ErroAplicacao('conflito', `A cobrança de ${formatarCompetencia(depois)} já foi gerada`)

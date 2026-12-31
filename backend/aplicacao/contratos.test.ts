@@ -149,12 +149,6 @@ describe('instalar', () => {
     await expect(contratos.instalar(ator, doFixo.id, instalacao({ paginas }))).rejects.toMatchObject(erro)
     await expect(contratos.instalar(ator, dePaginas.id, instalacao())).rejects.toMatchObject(erro)
   })
-  test('não muda um mês já cobrado', async () => {
-    const { id } = await contratos.criar(ator, fixo)
-    repositorio.cobradas = ['2026-02']
-    await expect(contratos.instalar(ator, id, instalacao())).rejects.toThrow('02/2026')
-    await contratos.instalar(ator, id, instalacao({ instaladaEm: '2026-03-01' }))
-  })
 })
 
 describe('retirar', () => {

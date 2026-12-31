@@ -5,6 +5,7 @@ import {
   vencimentoDe,
   type Cobranca,
   type CobrancaDetalhada,
+  type NovaCobranca,
   type ResumoCobranca,
 } from '../../shared/dominio/cobranca'
 import { type Pagamento, type Situacao } from '../../shared/dominio/pagamento'
@@ -42,33 +43,29 @@ export class CasosDeUsoCobrancas {
     return cobranca
   }
 
-  /** Cobra todos os contratos do mês que ainda não foram cobrados. Pode ser repetida sem duplicar. */
+  /** Cobra as impressoras prontas que ainda não foram cobradas no mês. Pode ser repetida sem duplicar. */
   async gerar(ator: Usuario, competencia: string): Promise<ResultadoGeracao> {
     exigirPermissao(ator, 'cobrancas')
     if (competencia > competenciaDe(this.hoje()))
       throw new ErroAplicacao('invalido', 'Este mês ainda não começou')
-    const novas: Cobranca[] = []
+    const novas: NovaCobranca[] = []
     const pendencias: ResultadoGeracao['pendencias'] = []
     for (const contrato of await this.cobrancas.contratosACobrar(competencia)) {
-      const calculo = calcularCobranca(contrato, competencia)
-      if ('pendencia' in calculo)
-        pendencias.push({
-          contratoId: contrato.id,
-          contratoNumero: contrato.numero,
-          clienteNome: contrato.clienteNome,
-          motivo: calculo.pendencia,
-        })
-      else
+      const { itens, instalacaoIds, pendencias: doContrato } = calcularCobranca(contrato, competencia)
+      const { id: contratoId, numero: contratoNumero, clienteNome } = contrato
+      pendencias.push(...doContrato.map((p) => ({ ...p, contratoId, contratoNumero, clienteNome })))
+      if (itens.length)
         novas.push({
           id: this.novoId(),
-          contratoId: contrato.id,
+          contratoId,
           competencia,
           vencimento: vencimentoDe(competencia, contrato.diaVencimento),
-          totalCentavos: somar(calculo.itens),
+          totalCentavos: somar(itens),
           status: 'aberta',
           pagamento: null,
           motivoCancelamento: null,
-          itens: calculo.itens,
+          itens,
+          instalacaoIds,
         })
     }
     if (novas.length)

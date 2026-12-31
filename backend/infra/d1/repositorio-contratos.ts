@@ -14,7 +14,7 @@ import { inserirImpressora } from './repositorio-impressoras'
 import {
   clienteEnderecos,
   clientes,
-  cobrancas,
+  cobrancaImpressoras,
   contratoImpressoras,
   contratos,
   impressoras,
@@ -101,11 +101,11 @@ export class RepositorioContratosD1 implements RepositorioContratos {
     }
   }
 
-  async competenciasCobradas(contratoId: string) {
+  async competenciasCobradas(instalacaoId: string) {
     const linhas = await this.banco.consultas
-      .select({ competencia: cobrancas.competencia })
-      .from(cobrancas)
-      .where(and(eq(cobrancas.contratoId, contratoId), ne(cobrancas.status, 'cancelada')))
+      .select({ competencia: cobrancaImpressoras.competencia })
+      .from(cobrancaImpressoras)
+      .where(eq(cobrancaImpressoras.instalacaoId, instalacaoId))
       .all()
     return linhas.map((l) => l.competencia)
   }

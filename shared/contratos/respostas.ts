@@ -1,3 +1,4 @@
+import type { Pendencia } from '../dominio/cobranca'
 import type { TotaisCobranca } from '../dominio/cobranca'
 import type { TotaisContas } from '../dominio/despesa'
 import type { ContagemPorStatus } from '../dominio/impressora'
@@ -13,8 +14,13 @@ export type ResumoPainel = {
   financeiro?: TotaisCobranca
   despesas?: TotaisContas
 }
+export type PendenciaDeContrato = Pendencia & {
+  contratoId: string
+  contratoNumero: number
+  clienteNome: string
+}
 export type ResultadoGeracao = {
   geradas: number
-  pendencias: { contratoId: string; contratoNumero: number; clienteNome: string; motivo: string }[]
+  pendencias: PendenciaDeContrato[]
 }
 export type RespostaErro = { erro: string; campo?: string }

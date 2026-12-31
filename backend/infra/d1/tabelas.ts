@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { check, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { type ItemCobranca } from '../../../shared/dominio/cobranca'
 import { FORMAS_PAGAMENTO, STATUS_PAGAMENTO } from '../../../shared/dominio/pagamento'
 import { MODALIDADES } from '../../../shared/dominio/contrato'
@@ -209,10 +209,25 @@ export const cobrancas = sqliteTable(
   },
   (t) => [
     index('cobrancas_vencimento').on(t.status, t.vencimento),
-    // Uma cobrança válida por contrato e mês; as canceladas ficam no histórico.
-    uniqueIndex('cobrancas_contrato_competencia')
-      .on(t.contratoId, t.competencia)
-      .where(sql`status <> 'cancelada'`),
+    index('cobrancas_contrato').on(t.contratoId, t.competencia),
+  ],
+)
+
+/** A chave impede cobrar a mesma impressora duas vezes no mês. Cancelar a cobrança apaga estas linhas. */
+export const cobrancaImpressoras = sqliteTable(
+  'cobranca_impressoras',
+  {
+    instalacaoId: text('instalacao_id')
+      .notNull()
+      .references(() => contratoImpressoras.id),
+    competencia: text().notNull(),
+    cobrancaId: text('cobranca_id')
+      .notNull()
+      .references(() => cobrancas.id),
+  },
+  (t) => [
+    primaryKey({ columns: [t.instalacaoId, t.competencia] }),
+    index('cobranca_impressoras_cobranca').on(t.cobrancaId),
   ],
 )
 
