@@ -36,4 +36,4 @@ export const inteiro = (oque: string, max = 1_000_000_000) =>
     .int(`${oque}: valor inválido`)
     .min(0, `${oque}: não pode ser negativo`)
     .max(max, `${oque}: valor alto demais`)
-export const contadores = z.object({ pb: inteiro('Contador P&B'), cor: inteiro('Contador colorido') })
+export const contador = inteiro('Contador')

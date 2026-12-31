@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import {
-  esquemaCondicoesInstalacao,
+  esquemaAlteracaoInstalacao,
   esquemaContrato,
   esquemaEncerramento,
   esquemaInstalacao,
@@ -37,7 +37,7 @@ export function rotasContratos(contratos: CasosDeUsoContratos) {
       return c.json(await contratos.instalar(c.get('usuario'), c.req.param('id'), dados), 201)
     })
     .put('/:id/instalacoes/:instalacao', async (c) => {
-      const condicoes = await lerCorpo(c.req, esquemaCondicoesInstalacao)
+      const condicoes = await lerCorpo(c.req, esquemaAlteracaoInstalacao)
       const { id, instalacao } = c.req.param()
       return c.json(await contratos.alterarInstalacao(c.get('usuario'), id, instalacao, condicoes))
     })

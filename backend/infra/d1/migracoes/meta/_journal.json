@@ -57,6 +57,13 @@
       "when": 1798680751353,
       "tag": "0007_cobranca-por-impressora",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798681616931,
+      "tag": "0008_contador-unico",
+      "breakpoints": true
     }
   ]
 }

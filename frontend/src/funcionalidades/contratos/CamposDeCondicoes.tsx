@@ -1,39 +1,39 @@
-import type { CondicoesPaginas, Modalidade } from '../../../../shared/dominio/contrato'
-import { Campo } from '../../compartilhado/ui'
-import type { CondicoesDigitadas } from './condicoes'
+import { Campo, Selecao } from '../../compartilhado/ui'
+import { NOME_TIPO, type CondicoesDigitadas, type TipoDeCobranca } from './condicoes'
 
-const CAMPOS_DA_FRANQUIA: { chave: keyof CondicoesPaginas; rotulo: string }[] = [
-  { chave: 'franquiaPb', rotulo: 'Páginas P&B incluídas' },
-  { chave: 'precoPb', rotulo: 'Página P&B excedente (R$)' },
-  { chave: 'franquiaCor', rotulo: 'Páginas coloridas incluídas' },
-  { chave: 'precoCor', rotulo: 'Página colorida excedente (R$)' },
-]
+const TIPOS = Object.entries(NOME_TIPO) as [TipoDeCobranca, string][]
 
-/** Quanto custa esta impressora: o valor fixo ou, por páginas, o mínimo e a franquia dela. */
-export function CamposDeCondicoes(p: {
-  modalidade: Modalidade
-  valores: CondicoesDigitadas
-  mudar: (v: CondicoesDigitadas) => void
-}) {
-  const campo = (chave: keyof CondicoesDigitadas) => ({
+type Props = { valores: CondicoesDigitadas; mudar: (v: CondicoesDigitadas) => void }
+
+/** Como esta impressora é cobrada: valor fixo ou, por páginas, o mínimo e a franquia dela. */
+export function CamposDeCondicoes({ valores, mudar }: Props) {
+  const campo = (chave: 'valor' | 'franquia' | 'preco') => ({
     inputMode: 'decimal' as const,
-    value: p.valores[chave],
-    mudar: (v: string) => p.mudar({ ...p.valores, [chave]: v }),
+    value: valores[chave],
+    mudar: (v: string) => mudar({ ...valores, [chave]: v }),
   })
-  const porPaginas = p.modalidade === 'paginas'
+  const porPaginas = valores.tipo === 'paginas'
   return (
     <>
+      <Selecao
+        rotulo="Cobrança"
+        nome="tipo"
+        valor={valores.tipo}
+        opcoes={TIPOS}
+        mudar={(tipo) => mudar({ ...valores, tipo })}
+      />
       <Campo
         rotulo={porPaginas ? 'Valor mínimo mensal (R$)' : 'Valor mensal (R$)'}
         nome="valorMensalCentavos"
-        largura={porPaginas ? 'sm:col-span-2' : undefined}
         dica="Só desta impressora"
         {...campo('valor')}
       />
-      {porPaginas &&
-        CAMPOS_DA_FRANQUIA.map(({ chave, rotulo }) => (
-          <Campo key={chave} rotulo={rotulo} nome={`paginas.${chave}`} {...campo(chave)} />
-        ))}
+      {porPaginas && (
+        <>
+          <Campo rotulo="Páginas incluídas" nome="paginas.franquia" {...campo('franquia')} />
+          <Campo rotulo="Página excedente (R$)" nome="paginas.preco" {...campo('preco')} />
+        </>
+      )}
     </>
   )
 }

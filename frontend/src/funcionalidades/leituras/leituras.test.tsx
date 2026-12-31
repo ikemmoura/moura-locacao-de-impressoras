@@ -13,26 +13,24 @@ const leitura = {
   numeroSerie: 'S1',
   local: 'Matriz',
   setor: 'Educação',
-  colorida: false,
   cobrada: false,
-  anterior: { pb: 1000, cor: 7 },
+  anterior: 1000,
   atual: null,
 }
 
-test('técnico registra a leitura; em impressora P&B o contador colorido não muda', async () => {
+test('técnico registra a leitura no contador da impressora', async () => {
   const chamadas = simularApi({ 'GET /leituras': [leitura], 'PUT /leituras': {} })
   renderizar(<PaginaLeituras />, { papel: 'tecnico' })
   expect(await screen.findByText('Faltam 1 de 1 leituras.')).toBeTruthy()
   expect(screen.getByText('HP M428, série S1, Matriz, setor Educação')).toBeTruthy()
-  expect(screen.queryByLabelText('Contador colorido')).toBeNull()
-  await userEvent.type(screen.getByLabelText('Contador P&B'), '1.500')
+  await userEvent.type(screen.getByLabelText('Contador'), '1.500')
   await userEvent.click(screen.getByRole('button', { name: 'Salvar' }))
   await expect
     .poll(() => chamadas.find((c) => c.metodo === 'PUT')?.corpo)
     .toEqual({
       instalacaoId: 'i1',
       competencia: MES,
-      contador: { pb: 1500, cor: 7 },
+      contador: 1500,
     })
 })
 test('mostra o erro na própria impressora', async () => {
@@ -43,15 +41,15 @@ test('mostra o erro na própria impressora', async () => {
   renderizar(<PaginaLeituras />)
   await userEvent.click(await screen.findByRole('button', { name: 'Salvar' }))
   expect((await screen.findByRole('alert')).textContent).toContain('Digite o contador')
-  await userEvent.type(screen.getByLabelText('Contador P&B'), '5')
+  await userEvent.type(screen.getByLabelText('Contador'), '5')
   await userEvent.click(screen.getByRole('button', { name: 'Salvar' }))
   expect(await screen.findByText('Menor que o anterior')).toBeTruthy()
 })
 test('leitura já cobrada não pode mudar', async () => {
-  simularApi({ 'GET /leituras': [{ ...leitura, cobrada: true, atual: { pb: 1500, cor: 7 } }] })
+  simularApi({ 'GET /leituras': [{ ...leitura, cobrada: true, atual: 1500 }] })
   renderizar(<PaginaLeituras />)
   expect(await screen.findByText('Já cobrada')).toBeTruthy()
-  expect(screen.getByLabelText('Contador P&B')).toHaveProperty('disabled', true)
+  expect(screen.getByLabelText('Contador')).toHaveProperty('disabled', true)
 })
 test('navega entre os meses, sem passar do atual', async () => {
   const chamadas = simularApi({ 'GET /leituras': [] })

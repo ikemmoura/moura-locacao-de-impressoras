@@ -12,14 +12,7 @@ const JA_REGISTRADA = new ErroAplicacao(
   'Esta leitura acabou de ser registrada. Recarregue a página.',
 )
 
-type LinhaDoMes = Omit<LeituraDoMes, 'colorida' | 'cobrada' | 'anterior' | 'atual'> & {
-  colorida: number
-  cobrada: number
-  anteriorPb: number
-  anteriorCor: number
-  atualPb: number | null
-  atualCor: number | null
-}
+type LinhaDoMes = Omit<LeituraDoMes, 'cobrada'> & { cobrada: number }
 
 export class RepositorioLeiturasD1 implements RepositorioLeituras {
   constructor(private readonly banco: Banco) {}
@@ -28,14 +21,12 @@ export class RepositorioLeiturasD1 implements RepositorioLeituras {
     const fimDoMes = primeiroDia(somarMeses(competencia, 1))
     const linhas = await this.banco.consultas.all<LinhaDoMes>(sql`
       SELECT ci.id AS instalacaoId, cl.nome AS clienteNome, m.marca || ' ' || m.modelo AS impressora,
-        i.numero_serie AS numeroSerie, e.descricao AS local, ci.setor, m.colorida,
-        coalesce(ant.contador_pb, ci.contador_inicial_pb) AS anteriorPb,
-        coalesce(ant.contador_cor, ci.contador_inicial_cor) AS anteriorCor,
-        atu.contador_pb AS atualPb, atu.contador_cor AS atualCor,
+        i.numero_serie AS numeroSerie, e.descricao AS local, ci.setor,
+        max(coalesce(ant.contador, 0), ci.contador_inicial) AS anterior, atu.contador AS atual,
         EXISTS (SELECT 1 FROM cobranca_impressoras co WHERE co.instalacao_id = ci.id
           AND co.competencia >= ${competencia}) AS cobrada
       FROM contrato_impressoras ci
-      JOIN contratos c ON c.id = ci.contrato_id AND c.modalidade = 'paginas'
+      JOIN contratos c ON c.id = ci.contrato_id
       JOIN clientes cl ON cl.id = c.cliente_id
       JOIN impressoras i ON i.id = ci.impressora_id
       JOIN modelos m ON m.id = i.modelo_id
@@ -43,16 +34,10 @@ export class RepositorioLeiturasD1 implements RepositorioLeituras {
       LEFT JOIN leituras atu ON atu.instalacao_id = ci.id AND atu.competencia = ${competencia}
       LEFT JOIN leituras ant ON ant.instalacao_id = ci.id AND ant.competencia =
         (SELECT max(competencia) FROM leituras WHERE instalacao_id = ci.id AND competencia < ${competencia})
-      WHERE ci.instalada_em < ${fimDoMes} AND (ci.retirada_em IS NULL OR ci.retirada_em > ${fimDoMes})
+      WHERE ci.franquia IS NOT NULL AND ci.instalada_em < ${fimDoMes} AND (ci.retirada_em IS NULL OR ci.retirada_em > ${fimDoMes})
         AND c.primeira_competencia <= ${competencia}
       ORDER BY cl.nome COLLATE NOCASE, e.descricao, ci.setor COLLATE NOCASE, i.numero_serie`)
-    return linhas.map(({ anteriorPb, anteriorCor, atualPb, atualCor, colorida, cobrada, ...linha }) => ({
-      ...linha,
-      colorida: Boolean(colorida),
-      cobrada: Boolean(cobrada),
-      anterior: { pb: anteriorPb, cor: anteriorCor },
-      atual: atualPb === null ? null : { pb: atualPb, cor: atualCor! },
-    }))
+    return linhas.map((l) => ({ ...l, cobrada: Boolean(l.cobrada) }))
   }
 
   async daInstalacao(id: string) {
@@ -64,16 +49,15 @@ export class RepositorioLeiturasD1 implements RepositorioLeituras {
     if (!instalacoes[0]) return undefined
     return {
       instalacao: paraInstalacao(instalacoes[0]),
-      leituras: lidas.map(({ contadorPb: pb, contadorCor: cor, ...l }) => ({ ...l, contador: { pb, cor } })),
+      leituras: lidas,
     }
   }
 
-  async gravar({ contador, ...campos }: Leitura, auditoria: RegistroAuditoria) {
-    const linha = { ...campos, contadorPb: contador.pb, contadorCor: contador.cor }
+  async gravar(leitura: Leitura, auditoria: RegistroAuditoria) {
     const gravar = this.banco.consultas
       .insert(leituras)
-      .values(linha)
-      .onConflictDoUpdate({ target: leituras.id, set: linha })
+      .values(leitura)
+      .onConflictDoUpdate({ target: leituras.id, set: leitura })
     await this.banco.gravar([gravar], auditoria, JA_REGISTRADA)
   }
 }

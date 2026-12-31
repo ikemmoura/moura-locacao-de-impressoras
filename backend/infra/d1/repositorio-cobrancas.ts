@@ -6,6 +6,7 @@ import type {
   ResumoCobranca,
 } from '../../../shared/dominio/cobranca'
 import { competenciaDe, primeiroDia, somarMeses } from '../../../shared/dominio/data'
+import { contadorDePartida } from '../../../shared/dominio/leitura'
 import { ErroAplicacao } from '../../aplicacao/erros'
 import type {
   FiltroCobrancas,
@@ -115,21 +116,16 @@ export class RepositorioCobrancasD1 implements RepositorioCobrancas {
         .where(inArray(cobrancaImpressoras.competencia, [somarMeses(competencia, -1), competencia])),
     ])
     const cobradasDe = Map.groupBy(cobradas, (c) => c.instalacaoId)
-    const leituraDe = new Map(
-      lidas.map((l) => [
-        `${l.instalacaoId} ${l.competencia === competencia}`,
-        { pb: l.contadorPb, cor: l.contadorCor },
-      ]),
-    )
+    const leituraDe = new Map(lidas.map((l) => [`${l.instalacaoId} ${l.competencia === competencia}`, l]))
     const porContrato = Map.groupBy(instalacoes.map(paraInstalacaoDetalhada), (i) => i.contratoId)
     return linhas.map(({ contrato, clienteNome }) => ({
       ...paraContrato(contrato),
       clienteNome,
       instalacoes: (porContrato.get(contrato.id) ?? []).map((i) => ({
         ...i,
-        leituraAnterior: leituraDe.get(`${i.id} false`) ?? i.contadorInicial,
+        leituraAnterior: contadorDePartida(leituraDe.get(`${i.id} false`), i),
         competenciasCobradas: (cobradasDe.get(i.id) ?? []).map((c) => c.competencia),
-        leituraAtual: leituraDe.get(`${i.id} true`) ?? null,
+        leituraAtual: leituraDe.get(`${i.id} true`)?.contador ?? null,
       })),
     }))
   }

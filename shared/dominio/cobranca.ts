@@ -1,7 +1,6 @@
 import {
   emUsoNaCompetencia,
   ultimaCompetenciaEmUso,
-  type Contadores,
   type Contrato,
   type InstalacaoDetalhada,
 } from './contrato'
@@ -41,8 +40,8 @@ export const vencimentoDe = (competencia: string, dia: number) =>
 
 /** `leituraAnterior`: até onde as páginas já foram cobradas. */
 export type InstalacaoACobrar = InstalacaoDetalhada & {
-  leituraAnterior: Contadores
-  leituraAtual: Contadores | null
+  leituraAnterior: number
+  leituraAtual: number | null
   competenciasCobradas: string[]
 }
 export type ContratoACobrar = Contrato & { clienteNome: string; instalacoes: InstalacaoACobrar[] }
@@ -106,7 +105,7 @@ const foiCobrado = (posto: Posto, competencia: string) =>
   posto.some((i) => i.competenciasCobradas.includes(competencia))
 
 function oQueFalta(contrato: ContratoACobrar, posto: Posto, competencia: string): string | null {
-  if (contrato.modalidade === 'fixo') return null
+  if (!posto.at(-1)!.paginas) return null
   const anterior = somarMeses(competencia, -1)
   // Sem isto, as páginas de dois meses consumiriam a franquia de um só.
   const faltaCobrarAnterior =
@@ -115,7 +114,7 @@ function oQueFalta(contrato: ContratoACobrar, posto: Posto, competencia: string)
       (p) => p.some((i) => posto.includes(i)) && !foiCobrado(p, anterior),
     )
   if (faltaCobrarAnterior) return `Gere antes a cobrança de ${formatarCompetencia(anterior)}`
-  return posto.every((i) => usoNoMes(i, competencia)) ? null : FALTA_LEITURA
+  return posto.every((i) => usoNoMes(i, competencia) !== null) ? null : FALTA_LEITURA
 }
 
 const identificar = (posto: Posto): ImpressoraPendente => {
@@ -135,33 +134,18 @@ function cobrarPosto(posto: Posto, competencia: string): ItemCobranca[] {
   }
   if (!paginas) return [mensal]
 
-  const usos = posto.map((i) => usoNoMes(i, competencia)!)
-  const impressas = (tipo: keyof Contadores) => usos.reduce((total, uso) => total + uso[tipo], 0)
-  const excedentes = [
-    ...cobrarExcedente('P&B', impressas('pb'), paginas.franquiaPb, paginas.precoPb),
-    ...cobrarExcedente('coloridas', impressas('cor'), paginas.franquiaCor, paginas.precoCor),
-  ]
-  return [
-    mensal,
-    ...excedentes.map((e) => ({ ...e, descricao: `Série ${numeroSerie}: ${e.descricao}`, setor })),
-  ]
-}
-
-function cobrarExcedente(tipo: string, impressas: number, franquia: number, preco: number): ItemCobranca[] {
-  const excedente = impressas - franquia
-  if (excedente <= 0) return []
+  const impressas = posto.reduce((total, i) => total + usoNoMes(i, competencia)!, 0)
+  const excedente = impressas - paginas.franquia
+  if (excedente <= 0) return [mensal]
   const n = (valor: number) => valor.toLocaleString('pt-BR')
-  return [
-    {
-      descricao: `${n(excedente)} páginas ${tipo} excedentes (${n(impressas)} impressas, ${n(franquia)} na franquia)`,
-      valorCentavos: valorDasPaginas(excedente, preco),
-    },
-  ]
+  const descricao = `Série ${numeroSerie}: ${n(excedente)} páginas excedentes (${n(impressas)} impressas, ${n(paginas.franquia)} na franquia)`
+  return [mensal, { descricao, valorCentavos: valorDasPaginas(excedente, paginas.preco), setor }]
 }
 
-/** Na retirada vale o contador final; nos demais meses, a leitura. */
-function usoNoMes(i: InstalacaoACobrar, competencia: string): Contadores | null {
+/** Páginas a cobrar. Valor fixo não conta; na retirada vale o contador final; `null` se falta a leitura. */
+function usoNoMes(i: InstalacaoACobrar, competencia: string): number | null {
+  if (!i.paginas) return 0
   const saiuNesteMes = i.retiradaEm && ultimaCompetenciaEmUso(i.retiradaEm) === competencia
   const fim = saiuNesteMes ? i.contadorFinal : i.leituraAtual
-  return fim && { pb: fim.pb - i.leituraAnterior.pb, cor: fim.cor - i.leituraAnterior.cor }
+  return fim === null ? null : fim - i.leituraAnterior
 }

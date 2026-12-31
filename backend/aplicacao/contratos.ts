@@ -1,5 +1,5 @@
 import type {
-  CondicoesInstalacao,
+  AlteracaoInstalacao,
   DadosInstalacao,
   DadosReajuste,
   DadosRetirada,
@@ -11,7 +11,6 @@ import {
   reajustar,
   reajustarPaginas,
   ultimaCompetenciaEmUso,
-  type Contadores,
   type Contrato,
   type ContratoDetalhado,
   type DadosContrato,
@@ -20,7 +19,7 @@ import {
   type TermosContrato,
 } from '../../shared/dominio/contrato'
 import { formatarCompetencia, formatarData } from '../../shared/dominio/data'
-import { descreverContador, menorQue, mesmosContadores } from '../../shared/dominio/leitura'
+import { contadorDePartida, descreverContador } from '../../shared/dominio/leitura'
 import { NOME_STATUS, type Impressora } from '../../shared/dominio/impressora'
 import { nomeDoModelo } from '../../shared/dominio/modelo'
 import type { Usuario } from '../../shared/dominio/usuario'
@@ -96,7 +95,6 @@ export class CasosDeUsoContratos {
     const contrato = await this.buscarAtivo(ator, id)
     if (dados.instaladaEm < contrato.inicio)
       throw invalido(`O contrato começa em ${formatarData(contrato.inicio)}`, 'instaladaEm')
-    conferirCondicoes(contrato, dados)
     await this.conferirLocal(contrato, dados.enderecoId)
     const { impressoraId, nova } = await this.escolherMaquina(modeloId, numeroSerie)
 
@@ -114,12 +112,18 @@ export class CasosDeUsoContratos {
   }
 
   /** Muda o lugar ou o valor de uma impressora instalada. O que já foi cobrado não muda. */
-  async alterarInstalacao(ator: Usuario, id: string, instalacaoId: string, condicoes: CondicoesInstalacao) {
+  async alterarInstalacao(
+    ator: Usuario,
+    id: string,
+    instalacaoId: string,
+    { contadorAtual, ...condicoes }: AlteracaoInstalacao,
+  ) {
     const contrato = await this.buscarAtivo(ator, id)
     const antes = instalada(contrato, instalacaoId)
-    conferirCondicoes(contrato, condicoes)
     if (condicoes.enderecoId !== antes.enderecoId) await this.conferirLocal(contrato, condicoes.enderecoId)
     const depois = { ...antes, ...condicoes }
+    if (!antes.paginas && condicoes.paginas)
+      depois.contadorInicial = await this.contadorParaComecar(antes, contadorAtual)
     await this.contratos.gravarInstalacao(depois, 'locada', auditoria(ator, 'alterar', id, { antes, depois }))
     return this.buscar(ator, id)
   }
@@ -137,7 +141,7 @@ export class CasosDeUsoContratos {
       throw invalido(`A impressora foi instalada em ${formatarData(antes.instaladaEm)}`, 'retiradaEm')
 
     const ultimaLeitura = await this.conferirContadorFinal(antes, retiradaEm, contadorFinal)
-    const usoNovo = contrato.modalidade === 'paginas' && !mesmosContadores(ultimaLeitura, contadorFinal)
+    const usoNovo = antes.paginas !== null && ultimaLeitura !== contadorFinal
     const cobradas = await this.contratos.competenciasCobradas(instalacaoId)
     impedirSeCobrado(cobrancasAfetadasPeloFim(cobradas, retiradaEm, usoNovo))
 
@@ -241,21 +245,32 @@ export class CasosDeUsoContratos {
       recusar(`Esta impressora não pode ser instalada. Status: ${NOME_STATUS[impressora.status]}`)
   }
 
+  /** De valor fixo para páginas: o que foi impresso até aqui não pode ser cobrado. */
+  private async contadorParaComecar(instalacao: Instalacao, atual: number | null | undefined) {
+    if (atual == null) throw invalido('Informe o contador atual', 'contadorAtual')
+    conferirContador(atual, await this.ultimoContador(instalacao), 'contadorAtual')
+    return atual
+  }
+
+  private async ultimoContador(instalacao: Instalacao) {
+    return contadorDePartida(await this.ultimaLeitura(instalacao), instalacao)
+  }
+
+  private async ultimaLeitura({ id }: Instalacao) {
+    const lidas = (await this.leituras.daInstalacao(id))?.leituras ?? []
+    return lidas.toSorted((a, b) => a.competencia.localeCompare(b.competencia)).at(-1)
+  }
+
   /** Devolve o último contador conhecido. */
-  private async conferirContadorFinal(instalacao: Instalacao, retiradaEm: string, final: Contadores) {
-    const lidas = (await this.leituras.daInstalacao(instalacao.id))?.leituras ?? []
-    const ultima = lidas.toSorted((a, b) => a.competencia.localeCompare(b.competencia)).at(-1)
+  private async conferirContadorFinal(instalacao: Instalacao, retiradaEm: string, final: number) {
+    const ultima = await this.ultimaLeitura(instalacao)
     if (ultima && ultima.competencia > ultimaCompetenciaEmUso(retiradaEm))
       throw invalido(
         `Já existe leitura de ${formatarCompetencia(ultima.competencia)}, depois da retirada`,
         'retiradaEm',
       )
-    const conhecido = ultima?.contador ?? instalacao.contadorInicial
-    if (menorQue(final, conhecido))
-      throw invalido(
-        `O contador final não pode ser menor que o último: ${descreverContador(conhecido)}`,
-        'contadorFinal',
-      )
+    const conhecido = contadorDePartida(ultima, instalacao)
+    conferirContador(final, conhecido, 'contadorFinal')
     return conhecido
   }
 }
@@ -268,9 +283,9 @@ function semDetalhes({
   return contrato
 }
 
-function conferirCondicoes({ modalidade }: Contrato, { paginas }: CondicoesInstalacao) {
-  if (modalidade === 'paginas' && !paginas) throw invalido('Informe a franquia da impressora', 'paginas')
-  if (modalidade === 'fixo' && paginas) throw invalido('Contrato de valor fixo não tem franquia', 'paginas')
+function conferirContador(contador: number, ultimo: number, campo: string) {
+  if (contador < ultimo)
+    throw invalido(`O contador não pode ser menor que o último: ${descreverContador(ultimo)}`, campo)
 }
 
 function instalada(contrato: ContratoDetalhado, instalacaoId: string): Instalacao {

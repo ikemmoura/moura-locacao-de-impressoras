@@ -1,14 +1,14 @@
-import { emUsoNaCompetencia, ultimaCompetenciaEmUso, type Contadores, type Instalacao } from './contrato'
+import { emUsoNaCompetencia, ultimaCompetenciaEmUso, type Instalacao } from './contrato'
 
 export type Leitura = {
   id: string
   instalacaoId: string
   competencia: string
   data: string
-  contador: Contadores
+  contador: number
 }
 
-/** Uma impressora de contrato por páginas que precisa de leitura no mês. */
+/** Uma impressora por páginas que precisa de leitura no mês. */
 export type LeituraDoMes = {
   instalacaoId: string
   clienteNome: string
@@ -16,20 +16,24 @@ export type LeituraDoMes = {
   numeroSerie: string
   local: string | null
   setor: string | null
-  colorida: boolean
-  anterior: Contadores
-  atual: Contadores | null
+  anterior: number
+  atual: number | null
   cobrada: boolean
 }
 
-export const menorQue = (a: Contadores, b: Contadores) => a.pb < b.pb || a.cor < b.cor
-export const mesmosContadores = (a: Contadores, b: Contadores) => a.pb === b.pb && a.cor === b.cor
-
-/** No mês da retirada quem vale é o contador final, então não há leitura. */
+/** Valor fixo não tem leitura. No mês da retirada quem vale é o contador final. */
 export function aceitaLeitura(instalacao: Instalacao, competencia: string): boolean {
   const mesDaSaida = instalacao.retiradaEm && ultimaCompetenciaEmUso(instalacao.retiradaEm)
-  return emUsoNaCompetencia(instalacao, competencia) && mesDaSaida !== competencia
+  return (
+    instalacao.paginas !== null && emUsoNaCompetencia(instalacao, competencia) && mesDaSaida !== competencia
+  )
 }
+
+/** O contador inicial avança quando a impressora passa de valor fixo para páginas. */
+export const contadorDePartida = (
+  ultima: Pick<Leitura, 'contador'> | undefined,
+  { contadorInicial }: Pick<Instalacao, 'contadorInicial'>,
+) => Math.max(ultima?.contador ?? 0, contadorInicial)
 
 /** Leituras (ou contador inicial) vizinhas de uma competência, entre as quais o contador precisa ficar. */
 export function vizinhas(
@@ -39,13 +43,13 @@ export function vizinhas(
 ) {
   const ordenadas = leituras.toSorted((a, b) => a.competencia.localeCompare(b.competencia))
   return {
-    anterior: ordenadas.findLast((l) => l.competencia < competencia)?.contador ?? limites.contadorInicial,
+    anterior: contadorDePartida(
+      ordenadas.findLast((l) => l.competencia < competencia),
+      limites,
+    ),
     proxima: ordenadas.find((l) => l.competencia > competencia)?.contador ?? limites.contadorFinal,
   }
 }
 
-/** { pb: 1200, cor: 0 } → "1.200 P&B". As coloridas só aparecem se houver. */
-export function descreverContador({ pb, cor }: Contadores): string {
-  const coloridas = cor ? ` e ${cor.toLocaleString('pt-BR')} coloridas` : ''
-  return `${pb.toLocaleString('pt-BR')} P&B${coloridas}`
-}
+/** 1200 → "1.200 páginas" */
+export const descreverContador = (contador: number) => `${contador.toLocaleString('pt-BR')} páginas`

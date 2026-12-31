@@ -54,6 +54,7 @@ export class RepositorioContratosD1 implements RepositorioContratos {
           valorMensal: sql<number>`coalesce(sum(${contratoImpressoras.valorMensalCentavos}), 0)`.as(
             'valor_mensal',
           ),
+          porPaginas: sql<number>`count(${contratoImpressoras.franquia})`.as('por_paginas'),
         })
         .from(contratos)
         .innerJoin(clientes, eq(clientes.id, contratos.clienteId))
@@ -74,6 +75,7 @@ export class RepositorioContratosD1 implements RepositorioContratos {
         ...paraContrato(l.contrato),
         clienteNome: l.clienteNome,
         impressorasInstaladas: l.instaladas,
+        temPaginas: l.porPaginas > 0,
         valorMensalCentavos: l.valorMensal,
       })),
       total: totais[0]!.total,
@@ -178,7 +180,7 @@ function atualizarValores(instalacoes: Instalacao[]): SQL {
   )
   return sql`
     UPDATE contrato_impressoras SET valor_mensal_centavos = novo.value->>'valor',
-      preco_pb = novo.value->>'precoPb', preco_cor = novo.value->>'precoCor'
+      preco = novo.value->>'preco'
     FROM json_each(${valores}) AS novo WHERE contrato_impressoras.id = novo.value->>'id'`
 }
 
@@ -203,18 +205,8 @@ export function paraContrato({ criadoEm: _, ...contrato }: LinhaContrato): Contr
   return contrato
 }
 
-export function paraInstalacao(linha: LinhaInstalacao): Instalacao {
-  const { contadorInicialPb, contadorInicialCor, contadorFinalPb, contadorFinalCor, ...resto } = linha
-  const { franquiaPb, franquiaCor, precoPb, precoCor, ...campos } = resto
-  return {
-    ...campos,
-    contadorInicial: { pb: contadorInicialPb, cor: contadorInicialCor },
-    contadorFinal: contadorFinalPb === null ? null : { pb: contadorFinalPb, cor: contadorFinalCor! },
-    paginas:
-      franquiaPb === null
-        ? null
-        : { franquiaPb, franquiaCor: franquiaCor!, precoPb: precoPb!, precoCor: precoCor! },
-  }
+export function paraInstalacao({ franquia, preco, ...campos }: LinhaInstalacao): Instalacao {
+  return { ...campos, paginas: franquia === null ? null : { franquia, preco: preco! } }
 }
 
 export function paraInstalacaoDetalhada(
@@ -224,16 +216,6 @@ export function paraInstalacaoDetalhada(
   return { ...paraInstalacao(instalacao), impressora, numeroSerie, local }
 }
 
-const SEM_PAGINAS = { franquiaPb: null, franquiaCor: null, precoPb: null, precoCor: null }
-
-function paraLinhaDeInstalacao(instalacao: Instalacao): LinhaInstalacao {
-  const { contadorInicial, contadorFinal, paginas, ...campos } = instalacao
-  return {
-    ...campos,
-    ...(paginas ?? SEM_PAGINAS),
-    contadorInicialPb: contadorInicial.pb,
-    contadorInicialCor: contadorInicial.cor,
-    contadorFinalPb: contadorFinal?.pb ?? null,
-    contadorFinalCor: contadorFinal?.cor ?? null,
-  }
+function paraLinhaDeInstalacao({ paginas, ...campos }: Instalacao): LinhaInstalacao {
+  return { ...campos, franquia: paginas?.franquia ?? null, preco: paginas?.preco ?? null }
 }

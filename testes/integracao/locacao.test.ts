@@ -23,7 +23,6 @@ const acharImpressora = async (serie: string) =>
 const novoContrato = (clienteId: string, parte = {}) =>
   criar('/contratos', {
     clienteId,
-    modalidade: 'fixo',
     inicio: primeiroDia(RETRASADO),
     primeiraCompetencia: RETRASADO,
     diaVencimento: 10,
@@ -37,17 +36,12 @@ const instalar = (contrato: any, impressora: any, parte = {}) =>
     valorMensalCentavos: 30_000,
     paginas: null,
     instaladaEm: primeiroDia(RETRASADO),
-    contadorInicial: { pb: 0, cor: 0 },
+    contadorInicial: 0,
     ...parte,
   })
 const gerar = async (competencia: string) =>
   (await chamar('POST', '/cobrancas/geracao', { competencia })).corpo
-const paginas = {
-  franquiaPb: 1000,
-  franquiaCor: 0,
-  precoPb: 850,
-  precoCor: 5000,
-}
+const paginas = { franquia: 1000, preco: 850 }
 
 test('contrato fixo: do cadastro ao recebimento', async () => {
   const [cliente, hp] = [await novoCliente(), await novaImpressora('S1')]
@@ -95,42 +89,41 @@ test('contrato fixo: do cadastro ao recebimento', async () => {
 
 test('contrato por páginas: leituras em sequência, franquia e excedente', async () => {
   const [cliente, hp] = [await novoCliente(), await novaImpressora('S1')]
-  const contrato = await novoContrato(cliente.id, { modalidade: 'paginas' })
+  const contrato = await novoContrato(cliente.id)
   const { instalacoes } = await instalar(contrato, hp, { paginas })
-  const ler = (competencia: string, pb: number, cor = 0) =>
-    chamar('PUT', '/leituras', { instalacaoId: instalacoes[0].id, competencia, contador: { pb, cor } })
+  const ler = (competencia: string, contador: number) =>
+    chamar('PUT', '/leituras', { instalacaoId: instalacoes[0].id, competencia, contador })
 
   expect((await gerar(RETRASADO)).pendencias[0].impressoras[0].numeroSerie).toBe('S1')
   expect((await ler(RETRASADO, 800)).status).toBe(200)
   expect((await ler(ANTERIOR, 700)).corpo.campo).toBe('contador')
-  expect((await ler(ANTERIOR, 2800, 10)).status).toBe(200)
+  expect((await ler(ANTERIOR, 2800)).status).toBe(200)
   expect((await gerar(ANTERIOR)).pendencias[0].motivo).toMatch('Gere antes')
   expect((await gerar(RETRASADO)).geradas).toBe(1)
   expect((await gerar(ANTERIOR)).geradas).toBe(1)
   const { itens } = (await chamar('GET', `/cobrancas?competencia=${ANTERIOR}`)).corpo
-  // 2.000 P&B − 1.000 = 1.000 × R$ 0,085 = R$ 85,00; 10 coloridas × R$ 0,50 = R$ 5,00.
-  expect(itens[0].totalCentavos).toBe(30_000 + 8500 + 500)
+  // 2.000 − 1.000 = 1.000 × R$ 0,085 = R$ 85,00.
+  expect(itens[0].totalCentavos).toBe(30_000 + 8500)
 
   const { corpo } = await chamar('GET', `/leituras?competencia=${ANTERIOR}`)
   expect(corpo).toEqual([
     expect.objectContaining({
       numeroSerie: 'S1',
-      colorida: true,
       cobrada: true,
-      anterior: { pb: 800, cor: 0 },
-      atual: { pb: 2800, cor: 10 },
+      anterior: 800,
+      atual: 2800,
     }),
   ])
-  expect((await ler(ANTERIOR, 2900, 10)).status).toBe(409)
+  expect((await ler(ANTERIOR, 2900)).status).toBe(409)
 })
 
 test('impressora sem leitura não segura as outras e é cobrada depois', async () => {
-  const contrato = await novoContrato((await novoCliente()).id, { modalidade: 'paginas' })
+  const contrato = await novoContrato((await novoCliente()).id)
   const [{ id: s1 }] = (await instalar(contrato, await novaImpressora('S1'), { paginas })).instalacoes
   const { instalacoes } = await instalar(contrato, await novaImpressora('S2'), { paginas })
   const s2 = instalacoes.find((i: any) => i.id !== s1).id
   const ler = (instalacaoId: string, pb: number) =>
-    chamar('PUT', '/leituras', { instalacaoId, competencia: RETRASADO, contador: { pb, cor: 0 } })
+    chamar('PUT', '/leituras', { instalacaoId, competencia: RETRASADO, contador: pb })
   await ler(s1, 1100)
   expect(await gerar(RETRASADO)).toMatchObject({
     geradas: 1,
@@ -170,7 +163,7 @@ test('trocar impressora, reajustar e encerrar', async () => {
   const [velha, nova] = [await novaImpressora('S1'), await novaImpressora('S2')]
   const contrato = await novoContrato((await novoCliente()).id, { inicio: antigo })
   const { instalacoes } = await instalar(contrato, velha, { instaladaEm: antigo })
-  const saida = { retiradaEm: `${ANTERIOR}-10`, contadorFinal: { pb: 10, cor: 0 }, destino: 'manutencao' }
+  const saida = { retiradaEm: `${ANTERIOR}-10`, contadorFinal: 10, destino: 'manutencao' }
   await criar(`/contratos/${contrato.id}/instalacoes/${instalacoes[0].id}/retirada`, saida)
   expect((await acharImpressora('S1')).status).toBe('manutencao')
   await instalar(contrato, nova, { instaladaEm: `${ANTERIOR}-10` })
@@ -200,7 +193,7 @@ test('o banco protege ligações: local e cliente em uso, impressora em dois con
     db
       .prepare(
         `INSERT INTO contrato_impressoras SELECT 'x', contrato_id, impressora_id, endereco_id, valor_mensal_centavos,
-        instalada_em, contador_inicial_pb, contador_inicial_cor, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL FROM contrato_impressoras`,
+        instalada_em, contador_inicial, NULL, NULL, NULL, NULL, NULL FROM contrato_impressoras`,
       )
       .run(),
   ).rejects.toThrow('UNIQUE')
@@ -226,22 +219,22 @@ test('setores: do contrato à cobrança e às leituras', async () => {
     ['Educação', 20_000],
     ['Segurança', 30_000],
   ])
-  const porPaginas = await novoContrato(cliente.id, { modalidade: 'paginas' })
+  const porPaginas = await novoContrato(cliente.id)
   await instalar(porPaginas, await novaImpressora('S3'), { setor: 'Obras', paginas })
   expect((await chamar('GET', `/leituras?competencia=${MES}`)).corpo).toMatchObject([{ setor: 'Obras' }])
 })
 
 test('por páginas, cada impressora é cobrada e reajustada pelo seu valor', async () => {
   const inicio = primeiroDia(somarMeses(MES, -14))
-  const contrato = await novoContrato((await novoCliente()).id, { modalidade: 'paginas', inicio })
+  const contrato = await novoContrato((await novoCliente()).id, { inicio })
   await instalar(contrato, await novaImpressora('S1'), { setor: 'Saúde', paginas })
   const { instalacoes } = await instalar(contrato, await novaImpressora('S2'), {
     setor: 'Educação',
     valorMensalCentavos: 10_000,
-    paginas: { ...paginas, franquiaPb: 100 },
+    paginas: { ...paginas, franquia: 100 },
   })
   for (const { id: instalacaoId } of instalacoes)
-    await chamar('PUT', '/leituras', { instalacaoId, competencia: RETRASADO, contador: { pb: 300, cor: 0 } })
+    await chamar('PUT', '/leituras', { instalacaoId, competencia: RETRASADO, contador: 300 })
   await gerar(RETRASADO)
   const [{ id, totalCentavos }] = (await chamar('GET', '/cobrancas')).corpo.itens
   // Só S2 passou da franquia: 200 × R$ 0,085 = R$ 17,00.
@@ -254,7 +247,35 @@ test('por páginas, cada impressora é cobrada e reajustada pelo seu valor', asy
   const reajustado = await criar(`/contratos/${contrato.id}/reajuste`, reajuste)
   const depois = reajustado.instalacoes.map((i: any) => [i.valorMensalCentavos, i.paginas]).toSorted()
   expect(depois).toEqual([
-    [11_000, { ...paginas, franquiaPb: 100, precoPb: 935, precoCor: 5500 }],
-    [33_000, { ...paginas, precoPb: 935, precoCor: 5500 }],
+    [11_000, { franquia: 100, preco: 935 }],
+    [33_000, { ...paginas, preco: 935 }],
   ])
+})
+
+test('valor fixo e por páginas no mesmo contrato, e a mudança de um para o outro', async () => {
+  const contrato = await novoContrato((await novoCliente()).id)
+  const [fixa] = (await instalar(contrato, await novaImpressora('S1'))).instalacoes
+  await instalar(contrato, await novaImpressora('S2'), { paginas })
+  expect((await chamar('GET', '/contratos')).corpo.itens[0].temPaginas).toBe(true)
+  const lidas = (await chamar('GET', `/leituras?competencia=${RETRASADO}`)).corpo
+  expect(lidas.map((l: any) => l.numeroSerie)).toEqual(['S2'])
+  expect(await gerar(RETRASADO)).toMatchObject({
+    geradas: 1,
+    pendencias: [{ impressoras: [{ numeroSerie: 'S2' }] }],
+  })
+
+  const mudanca = {
+    enderecoId: null,
+    setor: null,
+    valorMensalCentavos: 10_000,
+    paginas,
+    contadorAtual: 50_000,
+  }
+  await chamar('PUT', `/contratos/${contrato.id}/instalacoes/${fixa.id}`, mudanca)
+  const ler = { instalacaoId: fixa.id, competencia: ANTERIOR, contador: 51_200 }
+  expect((await chamar('PUT', '/leituras', ler)).status).toBe(200)
+  await gerar(ANTERIOR)
+  const { itens } = (await chamar('GET', `/cobrancas?competencia=${ANTERIOR}`)).corpo
+  // Só as 1.200 páginas depois da mudança: 200 × R$ 0,085 = R$ 17,00.
+  expect(itens.map((c: any) => c.totalCentavos)).toEqual([11_700])
 })

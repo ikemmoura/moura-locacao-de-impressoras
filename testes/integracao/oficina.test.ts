@@ -99,7 +99,6 @@ test('chamado de impressora instalada mostra cliente e setor, mesmo depois da re
   const cliente = await criar('/clientes', { tipo: 'PJ', nome: 'Padaria Sol' })
   const contrato = await criar('/contratos', {
     clienteId: cliente.id,
-    modalidade: 'fixo',
     inicio: primeiroDia(MES),
     primeiraCompetencia: MES,
     diaVencimento: 10,
@@ -112,7 +111,7 @@ test('chamado de impressora instalada mostra cliente e setor, mesmo depois da re
     enderecoId: null,
     setor: 'Caixa',
     instaladaEm: primeiroDia(MES),
-    contadorInicial: { pb: 0, cor: 0 },
+    contadorInicial: 0,
     valorMensalCentavos: 10_000,
     paginas: null,
   })
@@ -122,7 +121,7 @@ test('chamado de impressora instalada mostra cliente e setor, mesmo depois da re
     setor: 'Caixa',
     statusImpressora: 'locada',
   })
-  const retirada = { retiradaEm: HOJE, contadorFinal: { pb: 0, cor: 0 }, destino: 'manutencao' }
+  const retirada = { retiradaEm: HOJE, contadorFinal: 0, destino: 'manutencao' }
   await criar(`/contratos/${contrato.id}/instalacoes/${instalacoes[0].id}/retirada`, retirada)
   expect((await chamar('GET', '/manutencoes?q=padaria+hp')).corpo.total).toBe(1)
   const cancelado = await chamar('POST', `/manutencoes/${chamado.id}/cancelamento`, { motivo: 'Engano' })

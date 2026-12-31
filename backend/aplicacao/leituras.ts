@@ -1,10 +1,8 @@
 import type { DadosLeitura } from '../../shared/contratos/cobranca'
-import type { Contadores } from '../../shared/dominio/contrato'
 import { competenciaDe, formatarCompetencia } from '../../shared/dominio/data'
 import {
   aceitaLeitura,
   descreverContador,
-  menorQue,
   vizinhas,
   type Leitura,
   type LeituraDoMes,
@@ -57,13 +55,13 @@ export class CasosDeUsoLeituras {
   }
 }
 
-function conferirSequencia(contador: Contadores, { anterior, proxima }: ReturnType<typeof vizinhas>) {
-  if (menorQue(contador, anterior))
+function conferirSequencia(contador: number, { anterior, proxima }: ReturnType<typeof vizinhas>) {
+  if (contador < anterior)
     throw new ErroAplicacao(
       'invalido',
       `O contador não pode ser menor que o anterior: ${descreverContador(anterior)}`,
       'contador',
     )
-  if (proxima && menorQue(proxima, contador))
+  if (proxima !== null && contador > proxima)
     throw new ErroAplicacao('invalido', 'O contador é maior que o de um mês seguinte', 'contador')
 }

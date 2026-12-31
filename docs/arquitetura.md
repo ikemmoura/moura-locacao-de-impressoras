@@ -127,21 +127,20 @@ erDiagram
   USUARIOS ||--o{ LOG_AUDITORIA : gera
   CONTRATOS {
     int numero UK
-    text modalidade
     int dia_vencimento
   }
   CONTRATO_IMPRESSORAS {
     text setor
     int valor_mensal_centavos
-    int franquia_pb
-    int preco_pb
+    int contador_inicial
+    int franquia
+    int preco
     text instalada_em
     text retirada_em
   }
   LEITURAS {
     text competencia
-    int contador_pb
-    int contador_cor
+    int contador
   }
   COBRANCAS {
     text competencia
@@ -194,7 +193,7 @@ O próprio banco impede o que mais daria prejuízo: a mesma impressora em dois c
 
 ```mermaid
 flowchart TB
-  gerar["Gerar cobranças do mês"] --> tipo{"Tipo do contrato"}
+  gerar["Gerar cobranças do mês"] --> tipo{"Como a impressora<br/>é cobrada?"}
   tipo -->|valor fixo| fixo["Valor inteiro de cada<br/>impressora instalada"]
   tipo -->|por páginas| lida{"Para cada impressora:<br/>tem a leitura do mês?"}
   lida -->|não| pend["Entra na lista do que falta<br/>e pode ser gerada depois"]
@@ -208,7 +207,8 @@ flowchart TB
 
 As regras, em `shared/dominio/cobranca.ts` e `contrato.ts`:
 
-- **Valor e franquia:** são de cada impressora. O que sobra na franquia de uma não vale para outra; P&B e coloridas têm franquias separadas.
+- **Valor e franquia:** são de cada impressora. O que sobra na franquia de uma não vale para outra. Há um contador só: páginas coloridas e em preto e branco contam igual.
+- **Tipo de cobrança:** também é de cada impressora, e o mesmo contrato pode ter valor fixo e por páginas. Só as de páginas têm leitura. Ao passar de valor fixo para páginas, informa-se o contador atual, e o que foi impresso antes não é cobrado.
 - **Mês inteiro:** a conta não usa dias. Quem ficou instalada em qualquer dia do mês paga o valor, o mínimo e a franquia inteiros. Quem sai no dia 1º não paga aquele mês.
 - **Troca no mês:** se outra impressora entra no mesmo setor, no dia da retirada ou depois, só a que ficou é cobrada. Por páginas, as impressas das duas se somam em uma franquia.
 - **Gerar aos poucos:** a mesma impressora é cobrada uma vez por mês, e a tabela `cobranca_impressoras` garante isso. As que ficaram de fora geram outra cobrança do mesmo mês, sem mexer na primeira.

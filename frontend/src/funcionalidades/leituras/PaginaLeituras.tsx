@@ -22,7 +22,7 @@ export function PaginaLeituras() {
         Leituras
       </Titulo>
       {error && <Aviso>{error.message}</Aviso>}
-      {data?.length === 0 && <Vazio>Nenhuma impressora de contrato por páginas neste mês.</Vazio>}
+      {data?.length === 0 && <Vazio>Nenhuma impressora cobrada por páginas neste mês.</Vazio>}
       {data && data.length > 0 && (
         <>
           <p className="mb-3 text-suave">

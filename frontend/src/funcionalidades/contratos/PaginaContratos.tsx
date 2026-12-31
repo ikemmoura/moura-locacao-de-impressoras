@@ -54,9 +54,7 @@ export function PaginaContratos() {
                 celula: (c) => (
                   <>
                     {c.clienteNome}
-                    <span className="block font-normal text-suave">
-                      Contrato {c.numero}, {c.modalidade === 'fixo' ? 'valor fixo' : 'por páginas'}
-                    </span>
+                    <span className="block font-normal text-suave">Contrato {c.numero}</span>
                   </>
                 ),
               },
@@ -86,7 +84,7 @@ export function PaginaContratos() {
 function ValorMensal({ contrato }: { contrato: ResumoContrato }) {
   return (
     <span className="whitespace-nowrap">
-      {contrato.modalidade === 'paginas' && <span className="text-suave">mín. </span>}
+      {contrato.temPaginas && <span className="text-suave">mín. </span>}
       {formatarReais(contrato.valorMensalCentavos)}
     </span>
   )

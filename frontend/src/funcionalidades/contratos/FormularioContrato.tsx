@@ -1,12 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { ResumoCliente } from '../../../../shared/dominio/cliente'
-import {
-  MODALIDADES,
-  NOME_MODALIDADE,
-  type ContratoDetalhado,
-  type Modalidade,
-} from '../../../../shared/dominio/contrato'
+import type { ContratoDetalhado } from '../../../../shared/dominio/contrato'
 import { hojeNoBrasil } from '../../../../shared/dominio/data'
 import { lerInteiro } from '../../../../shared/dominio/numero'
 import { api, ErroApi } from '../../compartilhado/api'
@@ -24,7 +19,6 @@ export function FormularioContrato({ contrato, fechar, aoSalvar }: Props) {
   const hoje = hojeNoBrasil()
   const cache = useQueryClient()
   const [cliente, setCliente] = useState<ResumoCliente>()
-  const [modalidade, setModalidade] = useState<Modalidade>(contrato?.modalidade ?? 'fixo')
   const [inicio, setInicio] = useState(contrato?.inicio ?? hoje)
   const [primeiraCompetencia, setPrimeira] = useState(mesSugerido(inicio, hoje))
   const [vigenciaAte, setVigencia] = useState(contrato?.vigenciaAte ?? '')
@@ -48,7 +42,6 @@ export function FormularioContrato({ contrato, fechar, aoSalvar }: Props) {
       : await api<ContratoDetalhado>('/contratos', 'POST', {
           ...termos,
           clienteId: cliente!.id,
-          modalidade,
           inicio,
           primeiraCompetencia,
         })
@@ -76,13 +69,6 @@ export function FormularioContrato({ contrato, fechar, aoSalvar }: Props) {
                 escolher={setCliente}
               />
             </div>
-            <Selecao
-              rotulo="Tipo de contrato"
-              nome="modalidade"
-              valor={modalidade}
-              opcoes={MODALIDADES.map((m) => [m, NOME_MODALIDADE[m]] as const)}
-              mudar={setModalidade}
-            />
             <Campo
               rotulo="Início"
               nome="inicio"
@@ -121,8 +107,7 @@ export function FormularioContrato({ contrato, fechar, aoSalvar }: Props) {
       </div>
       {!contrato && (
         <p className="mt-4 text-sm text-suave">
-          O valor{modalidade === 'paginas' && ' mínimo e a franquia'} de cada impressora você informa ao
-          instalá-la.
+          O tipo de cobrança e o valor de cada impressora você informa ao instalá-la.
         </p>
       )}
       <div className="mt-4">

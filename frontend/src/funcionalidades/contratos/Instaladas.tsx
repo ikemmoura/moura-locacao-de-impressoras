@@ -13,19 +13,18 @@ type Props = { agir: (a: AcaoDaInstalacao) => void }
 
 export function Instaladas({ contrato, agir }: { contrato: ContratoDetalhado; agir: Props['agir'] }) {
   const grupos = agruparPorSetor(contrato.instalacoes.filter((i) => !i.retiradaEm))
-  const porPaginas = contrato.modalidade === 'paginas'
   return (
     <section className="rounded-lg border border-linha bg-white p-5">
       <h2 className="text-lg font-semibold">Impressoras instaladas</h2>
       {!grupos.length && (
         <p className="mt-2 text-suave">
           Nenhuma ainda. O valor do contrato é a soma das impressoras: clique em Instalar impressora para
-          informar o modelo, o número de série e o valor.
+          informar o modelo, o número de série, o tipo de cobrança e o valor.
         </p>
       )}
       {grupos.map((grupo) => (
         <div key={grupo.setor ?? ''} className="mt-4 first-of-type:mt-2">
-          {grupos.some((g) => g.setor) && <CabecalhoDoSetor grupo={grupo} porPaginas={porPaginas} />}
+          {grupos.some((g) => g.setor) && <CabecalhoDoSetor grupo={grupo} />}
           <ul className="divide-y divide-linha">
             {grupo.itens.map((i) => (
               <Linha key={i.id} instalacao={i} agir={agir} />
@@ -37,13 +36,8 @@ export function Instaladas({ contrato, agir }: { contrato: ContratoDetalhado; ag
   )
 }
 
-function CabecalhoDoSetor({
-  grupo,
-  porPaginas,
-}: {
-  grupo: GrupoDeSetor<InstalacaoDetalhada>
-  porPaginas: boolean
-}) {
+function CabecalhoDoSetor({ grupo }: { grupo: GrupoDeSetor<InstalacaoDetalhada> }) {
+  const porPaginas = grupo.itens.some((i) => i.paginas)
   const total = grupo.itens.length
   const valor = grupo.itens.reduce((soma, i) => soma + i.valorMensalCentavos, 0)
   return (
@@ -84,11 +78,5 @@ function Linha({ instalacao: i, agir }: Props & { instalacao: InstalacaoDetalhad
   )
 }
 
-function descreverFranquia({ franquiaPb, franquiaCor, precoPb, precoCor }: CondicoesPaginas): string {
-  const parte = (paginas: number, tipo: string, preco: number) =>
-    `${paginas.toLocaleString('pt-BR')} ${tipo} incluídas, depois ${formatarPrecoPorPagina(preco)}`
-  const pretoEBranco = parte(franquiaPb, 'P&B', precoPb)
-  return franquiaCor || precoCor
-    ? `${pretoEBranco}. ${parte(franquiaCor, 'coloridas', precoCor)}`
-    : pretoEBranco
-}
+const descreverFranquia = ({ franquia, preco }: CondicoesPaginas) =>
+  `${franquia.toLocaleString('pt-BR')} páginas incluídas, depois ${formatarPrecoPorPagina(preco)}`

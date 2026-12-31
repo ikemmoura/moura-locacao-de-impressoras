@@ -4,23 +4,17 @@ import { Route, Routes } from 'react-router'
 import { expect, test } from 'vitest'
 import { hojeNoBrasil } from '../../../../shared/dominio/data'
 import { pagina, renderizar, simularApi } from '../../compartilhado/testes'
-import { condicoesParaTexto, lerCondicoes } from './condicoes'
+import { CONDICOES_EM_BRANCO, condicoesParaTexto, lerCondicoes } from './condicoes'
 import { PaginaContrato } from './PaginaContrato'
 import { PaginaContratos } from './PaginaContratos'
 import { mesesParaComecar, mesSugerido } from './primeiraCobranca'
 
-const paginas = {
-  franquiaPb: 3000,
-  franquiaCor: 0,
-  precoPb: 850,
-  precoCor: 5000,
-}
+const paginas = { franquia: 3000, preco: 850 }
 const base = {
   id: 'c1',
   numero: 7,
   clienteId: 'sol',
   clienteNome: 'Escola Sol',
-  modalidade: 'fixo',
   inicio: hojeNoBrasil(),
   vigenciaAte: null,
   primeiraCompetencia: '2026-01',
@@ -38,7 +32,7 @@ const instalada = {
   paginas: null,
   valorMensalCentavos: 30_000,
   instaladaEm: '2026-01-10',
-  contadorInicial: { pb: 0, cor: 0 },
+  contadorInicial: 0,
   retiradaEm: null,
   contadorFinal: null,
   impressora: 'HP M428',
@@ -75,11 +69,11 @@ const janelaFechou = () => waitFor(() => expect(screen.queryByRole('dialog')).to
 
 test('condições da impressora: ida e volta entre texto e valores', () => {
   const texto = condicoesParaTexto({ valorMensalCentavos: 30_000, paginas })
-  expect(texto).toMatchObject({ valor: '300,00', precoPb: '0,085', precoCor: '0,5' })
-  expect(lerCondicoes(texto, 'paginas')).toEqual({ valorMensalCentavos: 30_000, paginas })
-  expect(lerCondicoes(texto, 'fixo')).toEqual({ valorMensalCentavos: 30_000, paginas: null })
-  expect(() => lerCondicoes({ ...texto, precoPb: 'x' }, 'paginas')).toThrow('Preço da página P&B')
-  expect(() => lerCondicoes({ ...texto, valor: '' }, 'fixo')).toThrow('Valor inválido')
+  expect(texto).toEqual({ tipo: 'paginas', valor: '300,00', franquia: '3000', preco: '0,085' })
+  expect(lerCondicoes(texto)).toEqual({ valorMensalCentavos: 30_000, paginas })
+  expect(lerCondicoes({ ...texto, tipo: 'fixo' })).toEqual({ valorMensalCentavos: 30_000, paginas: null })
+  expect(() => lerCondicoes({ ...texto, preco: 'x' })).toThrow('Preço da página')
+  expect(() => lerCondicoes(CONDICOES_EM_BRANCO)).toThrow('Valor inválido')
 })
 test('contrato antigo começa a ser cobrado no mês atual, e o novo no mês do início', () => {
   expect(mesSugerido('2020-03-10', '2026-05-15')).toBe('2026-05')
@@ -93,7 +87,7 @@ test('contrato antigo começa a ser cobrado no mês atual, e o novo no mês do i
   ])
   expect(mesesParaComecar('2026-05-10', '2026-05-15').map(([m]) => m)).toEqual(['2026-05', '2026-06'])
 })
-test('cria contrato por páginas', async () => {
+test('cria contrato sem perguntar o tipo de cobrança, que é de cada impressora', async () => {
   const chamadas = simularApi({
     'GET /contratos': pagina([]),
     'GET /clientes': pagina([sol]),
@@ -102,36 +96,35 @@ test('cria contrato por páginas', async () => {
   renderizar(<PaginaContratos />)
   await clicar('Novo contrato')
   await clicar('Escola Sol')
-  await userEvent.selectOptions(screen.getByLabelText('Tipo de contrato'), 'paginas')
-  expect(screen.getByText(/O valor mínimo e a franquia de cada impressora/)).toBeTruthy()
+  expect(screen.getByText(/O tipo de cobrança e o valor de cada impressora/)).toBeTruthy()
   await clicar('Salvar')
   await janelaFechou()
   expect(chamadas.find((c) => c.metodo === 'POST')!.corpo).toMatchObject({
     clienteId: 'sol',
-    modalidade: 'paginas',
     diaVencimento: 10,
   })
 })
-test('por páginas: cada impressora recebe as suas condições, sem copiar as de outra', async () => {
+test('num contrato com impressora fixa, instala outra por páginas', async () => {
   const chamadas = abrirContrato(
-    { ...base, modalidade: 'paginas', instalacoes: [{ ...instalada, paginas }] },
+    { ...base, instalacoes: [instalada, { ...instalada, id: 'i2', paginas }] },
     { ...rotasDeModelo, 'POST /contratos/c1/instalacoes': base },
   )
-  expect(await screen.findByText(/^3.000 P&B incluídas, depois R\$/)).toBeTruthy()
+  expect(await screen.findByText(/^3.000 páginas incluídas, depois R\$/)).toBeTruthy()
   await clicar('Instalar impressora')
   await clicar(/Epson L15150/)
+  await userEvent.selectOptions(screen.getByLabelText('Cobrança'), 'paginas')
   await clicar('Instalar')
   expect((await screen.findByRole('alert')).textContent).toContain('Valor inválido')
   await userEvent.type(screen.getByLabelText('Valor mínimo mensal (R$)'), '180')
   await clicar('Instalar')
-  expect((await screen.findByRole('alert')).textContent).toContain('páginas P&B estão incluídas')
-  await userEvent.type(screen.getByLabelText('Páginas P&B incluídas'), '1.500')
-  await userEvent.type(screen.getByLabelText('Página P&B excedente (R$)'), '0,07')
+  expect((await screen.findByRole('alert')).textContent).toContain('páginas estão incluídas')
+  await userEvent.type(screen.getByLabelText('Páginas incluídas'), '1.500')
+  await userEvent.type(screen.getByLabelText('Página excedente (R$)'), '0,07')
   await clicar('Instalar')
   await janelaFechou()
   expect(chamadas.find((c) => c.metodo === 'POST')!.corpo).toMatchObject({
     valorMensalCentavos: 18_000,
-    paginas: { franquiaPb: 1500, franquiaCor: 0, precoPb: 700, precoCor: 0 },
+    paginas: { franquia: 1500, preco: 700 },
   })
 })
 test('sem cliente escolhido, avisa antes de enviar', async () => {
@@ -151,7 +144,7 @@ test('instala escolhendo o modelo e digitando o número de série', async () => 
   await clicar('Epson L15150, 3 disponíveis')
   await waitFor(() => expect(document.querySelector('option[value="S2"]')).toBeTruthy())
   await userEvent.type(screen.getByLabelText('Número de série'), 'S9')
-  await userEvent.type(screen.getByLabelText('Contador inicial P&B'), '900')
+  await userEvent.type(screen.getByLabelText('Contador inicial'), '900')
   await userEvent.selectOptions(screen.getByLabelText('Local'), 'matriz')
   await userEvent.type(screen.getByLabelText('Setor'), 'Educação')
   await userEvent.type(screen.getByLabelText('Valor mensal (R$)'), '250,00')
@@ -163,7 +156,7 @@ test('instala escolhendo o modelo e digitando o número de série', async () => 
     enderecoId: 'matriz',
     setor: 'Educação',
     valorMensalCentavos: 25_000,
-    contadorInicial: { pb: 900, cor: 0 },
+    contadorInicial: 900,
   })
   expect(chamadas.some((c) => c.rota === '/modelos/m2/impressoras?livre=1')).toBe(true)
 })
@@ -175,12 +168,12 @@ test('retira exigindo o contador final', async () => {
   await clicar('Retirar')
   await clicar('Retirar')
   expect((await screen.findByRole('alert')).textContent).toBe('Informe o contador final')
-  await userEvent.type(screen.getByLabelText('Contador final P&B'), '1.200')
+  await userEvent.type(screen.getByLabelText('Contador final'), '1.200')
   await clicar('Retirar')
   await janelaFechou()
   expect(chamadas.find((c) => c.metodo === 'POST')!.corpo).toMatchObject({
     destino: 'disponivel',
-    contadorFinal: { pb: 1200, cor: 0 },
+    contadorFinal: 1200,
   })
 })
 test('muda o valor mensal e o setor de uma impressora', async () => {
@@ -200,6 +193,26 @@ test('muda o valor mensal e o setor de uma impressora', async () => {
     setor: 'Saúde',
     valorMensalCentavos: 32_050,
     paginas: null,
+    contadorAtual: null,
+  })
+})
+test('passa de valor fixo para páginas informando o contador atual', async () => {
+  const chamadas = abrirContrato(
+    { ...base, instalacoes: [instalada] },
+    { 'PUT /contratos/c1/instalacoes/i1': base },
+  )
+  await clicar('Alterar')
+  await userEvent.selectOptions(screen.getByLabelText('Cobrança'), 'paginas')
+  await userEvent.type(screen.getByLabelText('Páginas incluídas'), '1000')
+  await userEvent.type(screen.getByLabelText('Página excedente (R$)'), '0,08')
+  await clicar('Salvar')
+  expect((await screen.findByRole('alert')).textContent).toBe('Informe o contador atual')
+  await userEvent.type(screen.getByLabelText('Contador atual'), '12.500')
+  await clicar('Salvar')
+  await janelaFechou()
+  expect(chamadas.find((c) => c.metodo === 'PUT')!.corpo).toMatchObject({
+    paginas: { franquia: 1000, preco: 800 },
+    contadorAtual: 12_500,
   })
 })
 test('reajuste só aparece depois de um ano, e envia o percentual', async () => {
@@ -220,10 +233,10 @@ test('encerrar só com todas as impressoras retiradas; encerrado não tem açõe
   expect(screen.queryByRole('button', { name: 'Reajustar' })).toBeNull()
 })
 test('contrato encerrado é só leitura', async () => {
-  const retirada = { ...instalada, retiradaEm: '2026-05-10', contadorFinal: { pb: 1200, cor: 0 } }
+  const retirada = { ...instalada, retiradaEm: '2026-05-10', contadorFinal: 1200 }
   abrirContrato({ ...base, encerradoEm: '2026-06-01', instalacoes: [retirada] })
   expect(await screen.findByText('Encerrado em')).toBeTruthy()
-  expect(screen.getByText(/contador final: 1.200 P&B/)).toBeTruthy()
+  expect(screen.getByText(/contador final: 1.200 páginas/)).toBeTruthy()
   expect(screen.queryByRole('button')).toBeNull()
 })
 test('separa as impressoras por setor, com o total de cada um, e sugere os setores usados', async () => {

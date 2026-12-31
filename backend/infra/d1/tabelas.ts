@@ -2,7 +2,6 @@ import { sql } from 'drizzle-orm'
 import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { type ItemCobranca } from '../../../shared/dominio/cobranca'
 import { FORMAS_PAGAMENTO, STATUS_PAGAMENTO } from '../../../shared/dominio/pagamento'
-import { MODALIDADES } from '../../../shared/dominio/contrato'
 import { CATEGORIAS_DESPESA } from '../../../shared/dominio/despesa'
 import { CATEGORIAS_PRODUTO, TIPOS_MOVIMENTO } from '../../../shared/dominio/estoque'
 import { STATUS_IMPRESSORA } from '../../../shared/dominio/impressora'
@@ -125,7 +124,6 @@ export const contratos = sqliteTable(
     clienteId: text('cliente_id')
       .notNull()
       .references(() => clientes.id),
-    modalidade: text({ enum: MODALIDADES }).notNull(),
     inicio: text().notNull(),
     vigenciaAte: text('vigencia_ate'),
     primeiraCompetencia: text('primeira_competencia').notNull(),
@@ -151,17 +149,13 @@ export const contratoImpressoras = sqliteTable(
     enderecoId: text('endereco_id').references(() => clienteEnderecos.id),
     valorMensalCentavos: integer('valor_mensal_centavos').notNull(),
     instaladaEm: text('instalada_em').notNull(),
-    contadorInicialPb: integer('contador_inicial_pb').notNull(),
-    contadorInicialCor: integer('contador_inicial_cor').notNull(),
+    contadorInicial: integer('contador_inicial').notNull(),
     retiradaEm: text('retirada_em'),
-    contadorFinalPb: integer('contador_final_pb'),
-    contadorFinalCor: integer('contador_final_cor'),
+    contadorFinal: integer('contador_final'),
     setor: text('setor'),
-    /** Preenchidos só na modalidade "paginas". Preços em centésimos de centavo. */
-    franquiaPb: integer('franquia_pb'),
-    franquiaCor: integer('franquia_cor'),
-    precoPb: integer('preco_pb'),
-    precoCor: integer('preco_cor'),
+    /** Nulos em quem cobra valor fixo. Preço em centésimos de centavo. */
+    franquia: integer('franquia'),
+    preco: integer('preco'),
   },
   (t) => [
     index('contrato_impressoras_contrato').on(t.contratoId),
@@ -182,8 +176,7 @@ export const leituras = sqliteTable(
       .references(() => contratoImpressoras.id),
     competencia: text().notNull(),
     data: text().notNull(),
-    contadorPb: integer('contador_pb').notNull(),
-    contadorCor: integer('contador_cor').notNull(),
+    contador: integer().notNull(),
   },
   (t) => [uniqueIndex('leituras_instalacao_competencia').on(t.instalacaoId, t.competencia)],
 )

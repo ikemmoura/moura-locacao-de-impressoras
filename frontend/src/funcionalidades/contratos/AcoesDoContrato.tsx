@@ -36,6 +36,11 @@ function JanelaDeAcao(p: {
   )
 }
 
+function lerObrigatorio(contador: string, campo: string, mensagem: string) {
+  if (!contador.trim()) throw new ErroApi(mensagem, 400, campo)
+  return lerContador(contador, campo)
+}
+
 function descreverModelo(m: Modelo) {
   const livres = disponiveis(m)
   return `${nomeDoModelo(m)}, ${livres} ${livres === 1 ? 'disponível' : 'disponíveis'}`
@@ -47,7 +52,7 @@ export function InstalarImpressora({ contrato, fechar }: Props) {
   const [lugar, setLugar] = useState({ enderecoId: '', setor: '' })
   const [instaladaEm, setData] = useState(hojeNoBrasil())
   const [condicoes, setCondicoes] = useState(CONDICOES_EM_BRANCO)
-  const [contador, setContador] = useState({ pb: '', cor: '' })
+  const [contador, setContador] = useState('')
 
   async function enviar() {
     if (!modelo) throw new ErroApi('Escolha o modelo', 400, 'modeloId')
@@ -56,8 +61,8 @@ export function InstalarImpressora({ contrato, fechar }: Props) {
       numeroSerie,
       ...lerLugar(lugar),
       instaladaEm,
-      ...lerCondicoes(condicoes, contrato.modalidade),
-      contadorInicial: lerContadores(contador, modelo.colorida, 'contadorInicial'),
+      ...lerCondicoes(condicoes),
+      contadorInicial: lerContador(contador, 'contadorInicial'),
     })
   }
   return (
@@ -73,17 +78,16 @@ export function InstalarImpressora({ contrato, fechar }: Props) {
         />
       </div>
       <CampoDeSerie modelo={modelo} valor={numeroSerie} mudar={setNumeroSerie} />
-      <CamposDeCondicoes modalidade={contrato.modalidade} valores={condicoes} mudar={setCondicoes} />
+      <CamposDeCondicoes valores={condicoes} mudar={setCondicoes} />
       <CamposDeLugar contrato={contrato} valor={lugar} mudar={setLugar} />
       <Campo rotulo="Instalada em" nome="instaladaEm" type="date" value={instaladaEm} mudar={setData} />
-      <CamposDeContador
-        titulo="Contador inicial"
+      <CampoDeContador
+        rotulo="Contador inicial"
         nome="contadorInicial"
-        colorida={modelo?.colorida ?? false}
         valor={contador}
         mudar={setContador}
       />
-      {contrato.modalidade === 'paginas' && (
+      {condicoes.tipo === 'paginas' && (
         <p className="text-sm text-suave sm:col-span-2">
           Se ela já está no cliente, use o contador da última cobrança feita fora do sistema.
         </p>
@@ -95,10 +99,9 @@ export function InstalarImpressora({ contrato, fechar }: Props) {
 export function RetirarImpressora({ contrato, instalacao, fechar }: PropsInstalacao) {
   const [retiradaEm, setData] = useState(hojeNoBrasil())
   const [destino, setDestino] = useState<'disponivel' | 'manutencao'>('disponivel')
-  const [contador, setContador] = useState({ pb: '', cor: '' })
+  const [contador, setContador] = useState('')
   const enviar = async () => {
-    if (!contador.pb.trim()) throw new ErroApi('Informe o contador final', 400, 'contadorFinal')
-    const contadorFinal = lerContadores({ pb: contador.pb, cor: contador.cor }, true, 'contadorFinal')
+    const contadorFinal = lerObrigatorio(contador, 'contadorFinal', 'Informe o contador final')
     return api(`/contratos/${contrato.id}/instalacoes/${instalacao.id}/retirada`, 'POST', {
       retiradaEm,
       destino,
@@ -111,7 +114,7 @@ export function RetirarImpressora({ contrato, instalacao, fechar }: PropsInstala
         rotulo="Retirada em"
         nome="retiradaEm"
         type="date"
-        dica="Este dia já não é cobrado"
+        dica="O mês é cobrado inteiro, a não ser que entre outra no mesmo setor"
         value={retiradaEm}
         mudar={setData}
       />
@@ -125,13 +128,7 @@ export function RetirarImpressora({ contrato, instalacao, fechar }: PropsInstala
         ]}
         mudar={setDestino}
       />
-      <CamposDeContador
-        titulo="Contador final"
-        nome="contadorFinal"
-        colorida
-        valor={contador}
-        mudar={setContador}
-      />
+      <CampoDeContador rotulo="Contador final" nome="contadorFinal" valor={contador} mudar={setContador} />
     </JanelaDeAcao>
   )
 }
@@ -142,16 +139,30 @@ export function AlterarInstalacao({ contrato, instalacao, fechar }: PropsInstala
     setor: instalacao.setor ?? '',
   })
   const [condicoes, setCondicoes] = useState(() => condicoesParaTexto(instalacao))
+  const [contador, setContador] = useState('')
+  const passaParaPaginas = !instalacao.paginas && condicoes.tipo === 'paginas'
   const enviar = async () =>
     api(`/contratos/${contrato.id}/instalacoes/${instalacao.id}`, 'PUT', {
       ...lerLugar(lugar),
-      ...lerCondicoes(condicoes, contrato.modalidade),
+      ...lerCondicoes(condicoes),
+      contadorAtual: passaParaPaginas
+        ? lerObrigatorio(contador, 'contadorAtual', 'Informe o contador atual')
+        : null,
     })
   return (
     <JanelaDeAcao titulo={`Alterar ${instalacao.impressora}`} botao="Salvar" fechar={fechar} enviar={enviar}>
       <CamposDeLugar contrato={contrato} valor={lugar} mudar={setLugar} />
-      <CamposDeCondicoes modalidade={contrato.modalidade} valores={condicoes} mudar={setCondicoes} />
-      <p className="text-sm text-suave sm:col-span-2">O novo valor vale para as próximas cobranças.</p>
+      <CamposDeCondicoes valores={condicoes} mudar={setCondicoes} />
+      {passaParaPaginas && (
+        <CampoDeContador
+          rotulo="Contador atual"
+          nome="contadorAtual"
+          dica="As páginas são cobradas a partir daqui"
+          valor={contador}
+          mudar={setContador}
+        />
+      )}
+      <p className="text-sm text-suave sm:col-span-2">A mudança vale para as próximas cobranças.</p>
     </JanelaDeAcao>
   )
 }
@@ -191,7 +202,7 @@ export function EncerrarContrato({ contrato, fechar }: Props) {
         rotulo="Encerrado em"
         nome="encerradoEm"
         type="date"
-        dica="Este dia já não é cobrado"
+        dica="Primeiro dia já sem contrato"
         value={encerradoEm}
         mudar={setData}
       />
@@ -202,30 +213,13 @@ export function EncerrarContrato({ contrato, fechar }: Props) {
   )
 }
 
-type ContadorDigitado = { pb: string; cor: string }
-
-const lerContadores = (c: ContadorDigitado, colorida: boolean, campo: string) => ({
-  pb: lerContador(c.pb, campo),
-  cor: colorida ? lerContador(c.cor, campo) : 0,
-})
-
-function CamposDeContador(p: {
-  titulo: string
+function CampoDeContador(p: {
+  rotulo: string
   nome: string
-  colorida: boolean
-  valor: ContadorDigitado
-  mudar: (v: ContadorDigitado) => void
+  dica?: string
+  valor: string
+  mudar: (v: string) => void
 }) {
-  const campo = (chave: keyof ContadorDigitado) => ({
-    nome: p.nome,
-    inputMode: 'numeric' as const,
-    value: p.valor[chave],
-    mudar: (v: string) => p.mudar({ ...p.valor, [chave]: v }),
-  })
-  return (
-    <>
-      <Campo rotulo={`${p.titulo} P&B`} {...campo('pb')} />
-      {p.colorida && <Campo rotulo={`${p.titulo} colorido`} {...campo('cor')} />}
-    </>
-  )
+  const { valor, ...campo } = p
+  return <Campo inputMode="numeric" value={valor} {...campo} />
 }

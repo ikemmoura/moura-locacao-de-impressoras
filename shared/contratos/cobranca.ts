@@ -1,9 +1,9 @@
 import { z } from 'zod'
 import { FORMAS_PAGAMENTO } from '../dominio/pagamento'
-import { competencia, contadores, dataObrigatoria, inteiro, textoObrigatorio } from './campos'
+import { competencia, contador, dataObrigatoria, inteiro, textoObrigatorio } from './campos'
 
 export const esquemaCompetencia = competencia
-export const esquemaLeitura = z.object({ instalacaoId: z.uuid(), competencia, contador: contadores })
+export const esquemaLeitura = z.object({ instalacaoId: z.uuid(), competencia, contador })
 export const esquemaGeracao = z.object({ competencia })
 export const esquemaPagamento = z.object({
   data: dataObrigatoria('Informe a data do pagamento'),

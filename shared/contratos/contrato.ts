@@ -1,9 +1,9 @@
 import { z } from 'zod'
-import { MODALIDADES, type DadosContrato, type TermosContrato } from '../dominio/contrato'
+import type { DadosContrato, TermosContrato } from '../dominio/contrato'
 import { competenciaDe } from '../dominio/data'
 import {
   competencia,
-  contadores,
+  contador,
   dataObrigatoria,
   dataOpcional,
   inteiro,
@@ -12,10 +12,8 @@ import {
 } from './campos'
 
 const condicoesPaginas = z.object({
-  franquiaPb: inteiro('Franquia P&B'),
-  franquiaCor: inteiro('Franquia colorida'),
-  precoPb: inteiro('Preço da página P&B', 10_000_000),
-  precoCor: inteiro('Preço da página colorida', 10_000_000),
+  franquia: inteiro('Franquia'),
+  preco: inteiro('Preço da página', 10_000_000),
 })
 
 const termos = {
@@ -32,7 +30,6 @@ export const esquemaContrato = z
   .object({
     ...termos,
     clienteId: z.uuid('Escolha o cliente'),
-    modalidade: z.enum(MODALIDADES),
     inicio: dataObrigatoria('Informe a data de início'),
     primeiraCompetencia: competencia,
   })
@@ -51,18 +48,22 @@ const condicoesInstalacao = {
   valorMensalCentavos: inteiro('Valor mensal'),
   paginas: condicoesPaginas.nullable(),
 }
-export const esquemaCondicoesInstalacao = z.object(condicoesInstalacao)
+export const esquemaAlteracaoInstalacao = z.object({
+  ...condicoesInstalacao,
+  /** Exigido só ao passar de valor fixo para páginas. */
+  contadorAtual: contador.nullish(),
+})
 export const esquemaInstalacao = z.object({
   ...condicoesInstalacao,
   modeloId: z.uuid('Escolha o modelo'),
   numeroSerie,
   instaladaEm: dataObrigatoria('Informe a data da instalação'),
-  contadorInicial: contadores,
+  contadorInicial: contador,
 })
 
 export const esquemaRetirada = z.object({
   retiradaEm: dataObrigatoria('Informe a data da retirada'),
-  contadorFinal: contadores,
+  contadorFinal: contador,
   destino: z.enum(['disponivel', 'manutencao']),
 })
 
@@ -74,7 +75,7 @@ export const esquemaReajuste = z.object({
   percentual: inteiro('Percentual', 10_000).min(1, 'Informe o percentual'),
 })
 
-export type CondicoesInstalacao = z.output<typeof esquemaCondicoesInstalacao>
+export type AlteracaoInstalacao = z.output<typeof esquemaAlteracaoInstalacao>
 export type DadosInstalacao = z.output<typeof esquemaInstalacao>
 export type DadosRetirada = z.output<typeof esquemaRetirada>
 export type DadosReajuste = z.output<typeof esquemaReajuste>

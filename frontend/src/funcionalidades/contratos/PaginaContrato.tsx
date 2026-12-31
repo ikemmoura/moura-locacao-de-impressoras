@@ -3,7 +3,6 @@ import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useParams } from 'react-router'
 import {
-  NOME_MODALIDADE,
   proximoReajuste,
   type ContratoDetalhado,
   type InstalacaoDetalhada,
@@ -102,7 +101,6 @@ function Termos({ contrato }: { contrato: ContratoDetalhado }) {
     <section className="rounded-lg border border-linha bg-white p-5">
       <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
         <Termo nome="Contrato">{contrato.numero}</Termo>
-        <Termo nome="Tipo">{NOME_MODALIDADE[contrato.modalidade]}</Termo>
         <Termo nome="Início">{formatarData(contrato.inicio)}</Termo>
         <Termo nome="Vencimento">Dia {contrato.diaVencimento} do mês seguinte</Termo>
         {contrato.vigenciaAte && <Termo nome="Vigência até">{formatarData(contrato.vigenciaAte)}</Termo>}

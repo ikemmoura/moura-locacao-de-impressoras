@@ -1,19 +1,7 @@
 import { competenciaDe, somarDias, umAnoDepois } from './data'
 
-export const MODALIDADES = ['fixo', 'paginas'] as const
-export type Modalidade = (typeof MODALIDADES)[number]
-export const NOME_MODALIDADE: Record<Modalidade, string> = {
-  fixo: 'Valor fixo por impressora',
-  paginas: 'Por páginas, com franquia',
-}
-
-/** A franquia de uma impressora. Preços em centésimos de centavo. */
-export type CondicoesPaginas = {
-  franquiaPb: number
-  franquiaCor: number
-  precoPb: number
-  precoCor: number
-}
+/** A franquia de uma impressora. Preço em centésimos de centavo. */
+export type CondicoesPaginas = { franquia: number; preco: number }
 
 /** O que pode mudar depois de o contrato criado. */
 export type TermosContrato = {
@@ -23,7 +11,6 @@ export type TermosContrato = {
 }
 export type DadosContrato = TermosContrato & {
   clienteId: string
-  modalidade: Modalidade
   inicio: string
   /** Contratos anteriores ao sistema começam a ser cobrados por ele só a partir deste mês. */
   primeiraCompetencia: string
@@ -36,8 +23,6 @@ export type Contrato = DadosContrato & {
   encerradoEm: string | null
 }
 
-export type Contadores = { pb: number; cor: number }
-
 /** Uma impressora instalada em um contrato. */
 export type Instalacao = {
   id: string
@@ -46,15 +31,16 @@ export type Instalacao = {
   enderecoId: string | null
   /** Departamento do cliente, como "Educação". */
   setor: string | null
-  /** Cada impressora tem o seu: o valor fixo ou, na modalidade "paginas", o mínimo. */
+  /** Cada impressora tem o seu: o valor fixo ou, por páginas, o mínimo. */
   valorMensalCentavos: number
-  /** Só existe na modalidade "paginas". */
+  /** Quem cobra por páginas tem franquia; `null` é valor fixo. */
   paginas: CondicoesPaginas | null
   instaladaEm: string
-  contadorInicial: Contadores
+  /** De onde as páginas começam a contar. */
+  contadorInicial: number
   /** Primeiro dia já sem a impressora: quem sai no dia 1º não é cobrada naquele mês. */
   retiradaEm: string | null
-  contadorFinal: Contadores | null
+  contadorFinal: number | null
 }
 
 export type InstalacaoDetalhada = Instalacao & {
@@ -66,6 +52,8 @@ export type ContratoDetalhado = Contrato & { clienteNome: string; instalacoes: I
 export type ResumoContrato = Contrato & {
   clienteNome: string
   impressorasInstaladas: number
+  /** Alguma impressora instalada é por páginas: o valor mensal é o mínimo. */
+  temPaginas: boolean
   valorMensalCentavos: number
 }
 
@@ -93,10 +81,9 @@ export const proximoReajuste = ({ inicio, ultimoReajuste }: Pick<Contrato, 'inic
 export const reajustar = (valor: number, percentual: number) =>
   Math.round((valor * (10_000 + percentual)) / 10_000)
 
-export function reajustarPaginas(paginas: CondicoesPaginas, percentual: number): CondicoesPaginas {
-  return {
-    ...paginas,
-    precoPb: reajustar(paginas.precoPb, percentual),
-    precoCor: reajustar(paginas.precoCor, percentual),
-  }
+export function reajustarPaginas(
+  { franquia, preco }: CondicoesPaginas,
+  percentual: number,
+): CondicoesPaginas {
+  return { franquia, preco: reajustar(preco, percentual) }
 }

@@ -11,25 +11,21 @@ import { Botao, Campo } from '../../compartilhado/ui'
 const milhar = (n: number) => n.toLocaleString('pt-BR')
 
 export function CartaoDeLeitura({ leitura: l, competencia }: { leitura: LeituraDoMes; competencia: string }) {
-  const [pb, setPb] = useState(String(l.atual?.pb ?? ''))
-  const [cor, setCor] = useState(String(l.atual?.cor ?? ''))
+  const [texto, setTexto] = useState(String(l.atual ?? ''))
   const [erro, setErro] = useState('')
   const [salvando, setSalvando] = useState(false)
   const lugar = descreverLugar(l)
   const cache = useQueryClient()
-  const mudou = pb !== String(l.atual?.pb ?? '') || cor !== String(l.atual?.cor ?? '')
+  const mudou = texto !== String(l.atual ?? '')
 
   async function salvar(evento: FormEvent) {
     evento.preventDefault()
     setErro('')
     setSalvando(true)
     try {
-      const ler = (texto: string) =>
-        lerCampo(texto, lerInteiro, 'contador', 'Digite o contador, só com números')
-      const contador = { pb: ler(pb), cor: l.colorida ? ler(cor) : l.anterior.cor }
+      const contador = lerCampo(texto, lerInteiro, 'contador', 'Digite o contador, só com números')
       await api('/leituras', 'PUT', { instalacaoId: l.instalacaoId, competencia, contador })
-      setPb(String(contador.pb))
-      if (l.colorida) setCor(String(contador.cor))
+      setTexto(String(contador))
       await cache.invalidateQueries({ queryKey: ['leituras'] })
     } catch (e) {
       setErro((e as Error).message)
@@ -48,25 +44,14 @@ export function CartaoDeLeitura({ leitura: l, competencia }: { leitura: LeituraD
           </p>
         </div>
         <Campo
-          rotulo="Contador P&B"
+          rotulo="Contador"
           largura="w-36"
           inputMode="numeric"
-          dica={`Anterior: ${milhar(l.anterior.pb)}`}
+          dica={`Anterior: ${milhar(l.anterior)}`}
           disabled={l.cobrada}
-          value={pb}
-          mudar={setPb}
+          value={texto}
+          mudar={setTexto}
         />
-        {l.colorida && (
-          <Campo
-            rotulo="Contador colorido"
-            largura="w-36"
-            inputMode="numeric"
-            dica={`Anterior: ${milhar(l.anterior.cor)}`}
-            disabled={l.cobrada}
-            value={cor}
-            mudar={setCor}
-          />
-        )}
         <div className="mb-5 grid min-h-10 min-w-28 place-items-center">
           {l.cobrada ? (
             <span className="text-sm text-suave">Já cobrada</span>
