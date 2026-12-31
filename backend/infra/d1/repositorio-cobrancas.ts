@@ -9,6 +9,7 @@ import { competenciaDe, primeiroDia, somarMeses } from '../../../shared/dominio/
 import { contadorDePartida } from '../../../shared/dominio/leitura'
 import { ErroAplicacao } from '../../aplicacao/erros'
 import type {
+  AlteracaoDeCobranca,
   FiltroCobrancas,
   Recorte,
   RegistroAuditoria,
@@ -17,22 +18,34 @@ import type {
 import type { Banco } from './banco'
 import { filtroDeBusca } from './busca'
 import { paraContrato, paraInstalacaoDetalhada, selecionarInstalacoes } from './repositorio-contratos'
-import { clientes, cobrancaImpressoras, cobrancas, contratoImpressoras, contratos, leituras } from './tabelas'
+import {
+  clientes,
+  cobrancaImpressoras,
+  cobrancas,
+  contratoImpressoras,
+  contratos,
+  leituras,
+  ordens,
+} from './tabelas'
 
 const JA_COBRADO = new ErroAplicacao(
   'conflito',
   'Estas cobranças acabaram de ser geradas. Recarregue a página.',
 )
 
+const DO_CLIENTE = sql`${clientes.id} = coalesce(${contratos.clienteId}, ${ordens.clienteId})`
+
 const colunas = {
   cobranca: cobrancas,
-  contratoNumero: contratos.numero,
+  contratoNumero: sql<number | null>`${contratos.numero}`.as('contrato_numero'),
+  ordemNumero: sql<number | null>`${ordens.numero}`.as('ordem_numero'),
   clienteNome: sql<string>`${clientes.nome}`.as('cliente_nome'),
 }
 
 type LinhaDeCobranca = {
   cobranca: typeof cobrancas.$inferSelect
-  contratoNumero: number
+  contratoNumero: number | null
+  ordemNumero: number | null
   clienteNome: string
 }
 
@@ -55,8 +68,9 @@ export class RepositorioCobrancasD1 implements RepositorioCobrancas {
       db
         .select({ total: count() })
         .from(cobrancas)
-        .innerJoin(contratos, eq(contratos.id, cobrancas.contratoId))
-        .innerJoin(clientes, eq(clientes.id, contratos.clienteId))
+        .leftJoin(contratos, eq(contratos.id, cobrancas.contratoId))
+        .leftJoin(ordens, eq(ordens.id, cobrancas.ordemId))
+        .innerJoin(clientes, DO_CLIENTE)
         .where(onde),
     ])
     return { itens: linhas.map(paraResumo), total: totais[0]!.total }
@@ -71,13 +85,9 @@ export class RepositorioCobrancasD1 implements RepositorioCobrancas {
 
   async buscar(id: string) {
     const linha = await this.selecionar().where(eq(cobrancas.id, id)).get()
-    return (
-      linha && {
-        ...paraCobranca(linha.cobranca),
-        contratoNumero: linha.contratoNumero,
-        clienteNome: linha.clienteNome,
-      }
-    )
+    if (!linha) return undefined
+    const { cobranca, ...resto } = linha
+    return { ...paraCobranca(cobranca), ...resto }
   }
 
   async contratosACobrar(competencia: string): Promise<ContratoACobrar[]> {
@@ -150,31 +160,17 @@ export class RepositorioCobrancasD1 implements RepositorioCobrancas {
     await this.banco.gravar([inserirCobrancas(novas), ocuparMes(novas)], auditoria, JA_COBRADO)
   }
 
-  async alterar(cobranca: Cobranca, auditoria: RegistroAuditoria) {
-    const { status, pagamento, motivoCancelamento } = cobranca
-    const atualizar = this.banco.consultas
-      .update(cobrancas)
-      .set({
-        status,
-        motivoCancelamento,
-        pagoEm: pagamento?.data ?? null,
-        valorPagoCentavos: pagamento?.valorCentavos ?? null,
-        formaPagamento: pagamento?.forma ?? null,
-      })
-      .where(eq(cobrancas.id, cobranca.id))
-    const liberarMes = this.banco.consultas
-      .delete(cobrancaImpressoras)
-      .where(eq(cobrancaImpressoras.cobrancaId, cobranca.id))
-    const gravacoes = status === 'cancelada' ? [atualizar, liberarMes] : [atualizar]
-    await this.banco.gravar(gravacoes, auditoria, JA_COBRADO)
+  async alterar(cobranca: AlteracaoDeCobranca, auditoria: RegistroAuditoria) {
+    await this.banco.gravar(alterarCobranca(this.banco, cobranca), auditoria, JA_COBRADO)
   }
 
   private selecionar() {
     return this.banco.consultas
       .select(colunas)
       .from(cobrancas)
-      .innerJoin(contratos, eq(contratos.id, cobrancas.contratoId))
-      .innerJoin(clientes, eq(clientes.id, contratos.clienteId))
+      .leftJoin(contratos, eq(contratos.id, cobrancas.contratoId))
+      .leftJoin(ordens, eq(ordens.id, cobrancas.ordemId))
+      .innerJoin(clientes, DO_CLIENTE)
   }
 }
 
@@ -190,11 +186,30 @@ function filtroDeSituacao({ situacao, hoje }: FiltroCobrancas): SQL | undefined 
   return eq(cobrancas.status, situacao)
 }
 
-function inserirCobrancas(novas: NovaCobranca[]): SQL {
+/** Cancelar libera as impressoras para cobrar o mês de novo. */
+export function alterarCobranca(banco: Banco, { id, ...cobranca }: AlteracaoDeCobranca) {
+  const { status, pagamento, motivoCancelamento } = cobranca
+  const atualizar = banco.consultas
+    .update(cobrancas)
+    .set({
+      status,
+      motivoCancelamento,
+      pagoEm: pagamento?.data ?? null,
+      valorPagoCentavos: pagamento?.valorCentavos ?? null,
+      formaPagamento: pagamento?.forma ?? null,
+    })
+    .where(eq(cobrancas.id, id))
+  const liberarMes = banco.consultas.delete(cobrancaImpressoras).where(eq(cobrancaImpressoras.cobrancaId, id))
+  return status === 'cancelada' ? [atualizar, liberarMes] : [atualizar]
+}
+
+export function inserirCobrancas(novas: NovaCobranca[]): SQL {
   return sql`
-    INSERT INTO cobrancas (id, contrato_id, competencia, vencimento, total_centavos, status, itens)
-    SELECT value->>'id', value->>'contratoId', value->>'competencia', value->>'vencimento',
-      value->>'totalCentavos', value->>'status', value->'itens'
+    INSERT INTO cobrancas (id, contrato_id, ordem_id, competencia, vencimento, total_centavos, status, itens,
+      pago_em, valor_pago_centavos, forma_pagamento)
+    SELECT value->>'id', value->>'contratoId', value->>'ordemId', value->>'competencia', value->>'vencimento',
+      value->>'totalCentavos', value->>'status', value->'itens',
+      value->>'$.pagamento.data', value->>'$.pagamento.valorCentavos', value->>'$.pagamento.forma'
     FROM json_each(${JSON.stringify(novas)})`
 }
 
@@ -208,7 +223,7 @@ function ocuparMes(novas: NovaCobranca[]): SQL {
     FROM json_each(${JSON.stringify(linhas)})`
 }
 
-function paraCobranca(linha: typeof cobrancas.$inferSelect): Cobranca {
+export function paraCobranca(linha: typeof cobrancas.$inferSelect): Cobranca {
   const { pagoEm, valorPagoCentavos, formaPagamento, criadoEm: _, ...campos } = linha
   return {
     ...campos,

@@ -20,6 +20,12 @@ export type Endereco = {
   uf: string | null
 }
 
+/** "Rua A, 10, sala 2, Centro, Cidade/RS" */
+export function descreverEndereco(e: Endereco): string {
+  const cidade = [e.cidade, e.uf].filter(Boolean).join('/')
+  return [e.logradouro, e.numero, e.complemento, e.bairro, cidade].filter(Boolean).join(', ')
+}
+
 export type ResumoCliente = {
   id: string
   tipo: 'PF' | 'PJ'

@@ -5,6 +5,7 @@ import {
   vencimentoDe,
   type ContratoACobrar,
   type InstalacaoACobrar,
+  descreverOrigem,
 } from './cobranca'
 import { situacaoDe } from './pagamento'
 
@@ -218,4 +219,11 @@ test('atrasada só depois do vencimento, e só se estiver aberta', () => {
   expect(situacaoDe(c, '2026-04-11')).toBe('atrasada')
   expect(situacaoDe({ ...c, status: 'paga' }, '2026-04-11')).toBe('paga')
   expect(somar([])).toBe(0)
+})
+
+test('a cobrança diz de onde veio', () => {
+  const contrato = { competencia: '2026-04', contratoNumero: 7, ordemNumero: null }
+  expect(descreverOrigem(contrato)).toBe('04/2026, contrato 7')
+  const ordem = { competencia: null, contratoNumero: null, ordemNumero: 12 }
+  expect(descreverOrigem(ordem)).toBe('Ordem de serviço 12')
 })

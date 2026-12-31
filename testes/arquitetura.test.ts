@@ -12,7 +12,11 @@ const PERMITIDO: Record<string, { projeto: string[]; pacotes: string[] | 'todos'
     projeto: ['shared/dominio', 'shared/contratos', 'backend/aplicacao'],
     pacotes: ['hono', 'zod'],
   },
-  'frontend/src/compartilhado': { projeto: ['shared/dominio', 'shared/contratos'], pacotes: 'todos' },
+  'frontend/src/marca': { projeto: [], pacotes: [] },
+  'frontend/src/compartilhado': {
+    projeto: ['shared/dominio', 'shared/contratos', 'frontend/src/marca'],
+    pacotes: 'todos',
+  },
   'frontend/src/funcionalidades': {
     projeto: ['shared/dominio', 'shared/contratos', 'frontend/src/compartilhado'],
     pacotes: 'todos',

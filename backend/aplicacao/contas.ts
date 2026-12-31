@@ -10,6 +10,7 @@ import {
 import type { Pagamento } from '../../shared/dominio/pagamento'
 import type { Usuario } from '../../shared/dominio/usuario'
 import { ErroAplicacao } from './erros'
+import { impedirPagamentoFuturo } from './pagamento'
 import { montarPagina, recorteDaPagina } from './paginacao'
 import { exigirPermissao } from './permissao'
 import type {
@@ -67,8 +68,7 @@ export class CasosDeUsoContas {
   }
 
   async pagar(ator: Usuario, id: string, pagamento: Pagamento): Promise<Conta> {
-    if (pagamento.data > this.hoje())
-      throw new ErroAplicacao('invalido', 'A data do pagamento não pode ser futura', 'data')
+    impedirPagamentoFuturo(pagamento, this.hoje())
     return this.mudar(ator, id, 'pagar', ['aberta'], { status: 'paga', pagamento })
   }
 

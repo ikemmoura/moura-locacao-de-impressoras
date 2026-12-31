@@ -21,6 +21,8 @@ export type Movimento = {
   /** Negativa quando sai do estoque. */
   quantidade: number
   data: string
+  /** De onde veio, quando não foi à mão: "OS 12". */
+  origem: string | null
 }
 
 export const estaAcabando = ({ avisarEm, saldo }: Pick<Produto, 'avisarEm' | 'saldo'>) =>

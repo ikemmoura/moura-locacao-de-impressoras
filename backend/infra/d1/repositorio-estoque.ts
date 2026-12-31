@@ -1,9 +1,9 @@
-import { and, count, desc, eq, gt, lte, sql } from 'drizzle-orm'
+import { and, count, desc, eq, gt, lte, sql, type SQL } from 'drizzle-orm'
 import type { Movimento, Produto } from '../../../shared/dominio/estoque'
 import { ErroAplicacao } from '../../aplicacao/erros'
 import type { Recorte, RegistroAuditoria, RepositorioEstoque } from '../../aplicacao/portas'
 import type { Banco } from './banco'
-import { filtroDeBusca, textoDeBusca } from './busca'
+import { filtroDeBusca, naLista, textoDeBusca } from './busca'
 import { movimentosEstoque, produtos } from './tabelas'
 
 const MAX_MOVIMENTOS = 10
@@ -35,6 +35,11 @@ export class RepositorioEstoqueD1 implements RepositorioEstoque {
     return linha && paraProduto(linha)
   }
 
+  async buscarVarios(ids: string[]) {
+    const linhas = await this.banco.consultas.select().from(produtos).where(naLista(produtos.id, ids))
+    return linhas.map(paraProduto)
+  }
+
   async contarAcabando() {
     const linha = await this.banco.consultas.select({ total: count() }).from(produtos).where(acabando).get()
     return linha!.total
@@ -54,7 +59,11 @@ export class RepositorioEstoqueD1 implements RepositorioEstoque {
     // Nasce zerado: é o movimento inicial que põe a quantidade.
     const linha = { ...produto, saldo: 0, chave: textoDeBusca(produto.nome) }
     const inserir = this.banco.consultas.insert(produtos).values(linha)
-    await this.banco.gravar([inserir, ...this.aplicar(inicial)], auditoria, NOME_REPETIDO)
+    await this.banco.gravar(
+      [inserir, ...aplicarMovimentos(inicial ? [inicial] : [])],
+      auditoria,
+      NOME_REPETIDO,
+    )
   }
 
   async alterar({ id, nome, avisarEm }: Produto, correcao: Movimento | null, auditoria: RegistroAuditoria) {
@@ -62,11 +71,15 @@ export class RepositorioEstoqueD1 implements RepositorioEstoque {
       .update(produtos)
       .set({ nome, avisarEm, chave: textoDeBusca(nome) })
       .where(eq(produtos.id, id))
-    await this.banco.gravar([atualizar, ...this.aplicar(correcao)], auditoria, NOME_REPETIDO)
+    await this.banco.gravar(
+      [atualizar, ...aplicarMovimentos(correcao ? [correcao] : [])],
+      auditoria,
+      NOME_REPETIDO,
+    )
   }
 
   async movimentar(movimento: Movimento, auditoria: RegistroAuditoria) {
-    await this.banco.gravar(this.aplicar(movimento), auditoria, NOME_REPETIDO)
+    await this.banco.gravar(aplicarMovimentos([movimento]), auditoria, NOME_REPETIDO)
   }
 
   async excluir(id: string, auditoria: RegistroAuditoria) {
@@ -77,22 +90,24 @@ export class RepositorioEstoqueD1 implements RepositorioEstoque {
     ]
     await this.banco.gravar(apagar, auditoria, NOME_REPETIDO)
   }
+}
 
-  /** Soma no próprio banco: dois movimentos ao mesmo tempo não se perdem. */
-  private aplicar(movimento: Movimento | null) {
-    if (!movimento) return []
-    const db = this.banco.consultas
-    return [
-      db.insert(movimentosEstoque).values({
-        ...movimento,
-        ordem: sql`(SELECT coalesce(max(ordem), 0) + 1 FROM movimentos_estoque)`,
-      }),
-      db
-        .update(produtos)
-        .set({ saldo: sql`${produtos.saldo} + ${movimento.quantidade}` })
-        .where(eq(produtos.id, movimento.produtoId)),
-    ]
-  }
+/** Soma no próprio banco: dois movimentos ao mesmo tempo não se perdem. */
+export function aplicarMovimentos(movimentos: Movimento[]): SQL[] {
+  if (!movimentos.length) return []
+  const linhas = JSON.stringify(movimentos)
+  return [
+    sql`
+      INSERT INTO movimentos_estoque (id, ordem, produto_id, tipo, quantidade, data, origem)
+      SELECT value->>'id', (SELECT coalesce(max(ordem), 0) FROM movimentos_estoque) + key + 1,
+        value->>'produtoId', value->>'tipo', value->>'quantidade', value->>'data', value->>'origem'
+      FROM json_each(${linhas})`,
+    sql`
+      UPDATE produtos SET saldo = saldo + movido.quantidade
+      FROM (SELECT value->>'produtoId' AS produto_id, sum(value->>'quantidade') AS quantidade
+        FROM json_each(${linhas}) GROUP BY 1) AS movido
+      WHERE produtos.id = movido.produto_id`,
+  ]
 }
 
 function paraProduto({

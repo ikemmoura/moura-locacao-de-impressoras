@@ -71,7 +71,7 @@ export class CasosDeUsoEstoque {
   }
 
   private novoMovimento(produtoId: string, tipo: Movimento['tipo'], quantidade: number): Movimento {
-    return { id: this.novoId(), produtoId, tipo, quantidade, data: this.hoje() }
+    return { id: this.novoId(), produtoId, tipo, quantidade, data: this.hoje(), origem: null }
   }
 }
 

@@ -11,6 +11,7 @@ import {
   ImpressorasEmMemoria,
   LeiturasEmMemoria,
   ModelosEmMemoria,
+  OrdensEmMemoria,
   UsuariosEmMemoria,
   usuarioCom,
 } from '../aplicacao/dubles'
@@ -21,6 +22,7 @@ import { CasosDeUsoDespesasFixas } from '../aplicacao/despesas-fixas'
 import { CasosDeUsoEstoque } from '../aplicacao/estoque'
 import { CasosDeUsoLeituras } from '../aplicacao/leituras'
 import { CasosDeUsoModelos } from '../aplicacao/modelos'
+import { CasosDeUsoOrdens } from '../aplicacao/ordens'
 import { CasosDeUsoPainel } from '../aplicacao/painel'
 import { CasosDeUsoUsuarios } from '../aplicacao/usuarios'
 import { criarApp } from './app'
@@ -28,6 +30,7 @@ import { criarApp } from './app'
 let clientes: ClientesEmMemoria
 let modelos: ModelosEmMemoria
 let produtos: EstoqueEmMemoria
+let ordens: OrdensEmMemoria
 let app: ReturnType<typeof criarApp>
 beforeEach(() => {
   clientes = new ClientesEmMemoria()
@@ -40,6 +43,7 @@ beforeEach(() => {
   const contas = new ContasEmMemoria()
   produtos = new EstoqueEmMemoria()
   const hoje = () => '2026-05-15'
+  ordens = new OrdensEmMemoria(produtos, cobrancas)
   app = criarApp({
     clientes: new CasosDeUsoClientes(clientes, contratos, idsEmSequencia()),
     modelos: new CasosDeUsoModelos(modelos, impressoras, idsEmSequencia()),
@@ -50,7 +54,8 @@ beforeEach(() => {
     contas: new CasosDeUsoContas(contas, idsEmSequencia(), hoje),
     despesasFixas: new CasosDeUsoDespesasFixas(new DespesasFixasEmMemoria(contas), idsEmSequencia(), hoje),
     estoque: new CasosDeUsoEstoque(produtos, idsEmSequencia(), hoje),
-    painel: new CasosDeUsoPainel(clientes, modelos, cobrancas, contas, produtos, hoje),
+    ordens: new CasosDeUsoOrdens(ordens, clientes, produtos, idsEmSequencia(), hoje),
+    painel: new CasosDeUsoPainel(clientes, modelos, cobrancas, contas, produtos, ordens, hoje),
     autenticar: async (r) => r.headers.get('email') ?? 'admin@x.com',
   })
 })
@@ -96,6 +101,10 @@ test('interpreta os filtros da listagem', async () => {
     { pular: 0 },
     { pular: 50 },
   ])
+})
+test('ordens: sem filtro, só as em andamento', async () => {
+  for (const q of ['', '?situacao=entregue', '?situacao=nada']) await app.request(`/api/ordens${q}`)
+  expect(ordens.filtros.map((f: any) => f.situacao)).toEqual(['andamento', 'entregue', 'andamento'])
 })
 test('falha inesperada não vaza detalhes', async () => {
   const registro = vi.spyOn(console, 'error').mockImplementation(() => {})

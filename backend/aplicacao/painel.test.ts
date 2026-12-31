@@ -10,12 +10,14 @@ test('junta os números, e só mostra valores a quem pode ver finanças', async 
     new CobrancasEmMemoria(),
     new ContasEmMemoria(),
     { contarAcabando: async () => 9 },
+    { contarEmAndamento: async () => 8 },
     () => '2026-05-10',
   )
   expect(await painel.resumir(usuarioCom('financeiro'))).toEqual({
     clientesAtivos: 7,
     impressoras,
     produtosAcabando: 9,
+    ordensEmAndamento: 8,
     financeiro: { aReceberCentavos: 1, atrasadoCentavos: 2, recebidoCentavos: 3 },
     despesas: { aPagarCentavos: 4, atrasadoCentavos: 5, pagoCentavos: 6 },
   })

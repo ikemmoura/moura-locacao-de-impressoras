@@ -102,6 +102,7 @@ test('modelos: quantidade, nome único, busca e painel', async () => {
     clientesAtivos: 0,
     impressoras: { disponiveis: 4, locadas: 0 },
     produtosAcabando: 0,
+    ordensEmAndamento: 0,
     financeiro: { aReceberCentavos: 0, atrasadoCentavos: 0, recebidoCentavos: 0 },
     despesas: { aPagarCentavos: 0, atrasadoCentavos: 0, pagoCentavos: 0 },
   })

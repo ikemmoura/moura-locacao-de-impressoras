@@ -7,10 +7,13 @@ import { PaginaPainel } from './PaginaPainel'
 const zerado = { disponiveis: 0, locadas: 0 }
 
 test('mostra os totais e liga às impressoras', async () => {
-  simularApi({ 'GET /painel': { clientesAtivos: 9, impressoras: { disponiveis: 3, locadas: 4 } } })
+  const impressoras = { disponiveis: 3, locadas: 4 }
+  simularApi({ 'GET /painel': { clientesAtivos: 9, ordensEmAndamento: 5, impressoras } })
   renderizar(<PaginaPainel />)
   expect(await screen.findByText('7 no total')).toBeTruthy()
   expect(screen.getByRole('link', { name: /Locada/ }).getAttribute('href')).toBe('/estoque/impressoras')
+  const ordens = screen.getByRole('link', { name: /Ordens em andamento/ })
+  expect([ordens.getAttribute('href'), ordens.textContent]).toEqual(['/ordens', 'Ordens em andamento5'])
   expect(screen.queryByText('Comece pelos seus cadastros')).toBeNull()
 })
 test('vazio, orienta os primeiros passos conforme o perfil', async () => {

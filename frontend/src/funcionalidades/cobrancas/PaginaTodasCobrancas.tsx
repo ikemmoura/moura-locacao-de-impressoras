@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { NOME_SITUACAO, type ResumoCobranca } from '../../../../shared/dominio/cobranca'
+import { descreverOrigem, NOME_SITUACAO, type ResumoCobranca } from '../../../../shared/dominio/cobranca'
 import { situacaoDe, SITUACOES } from '../../../../shared/dominio/pagamento'
-import { formatarCompetencia, formatarData, hojeNoBrasil } from '../../../../shared/dominio/data'
+import { formatarData, hojeNoBrasil } from '../../../../shared/dominio/data'
 import { formatarReais } from '../../../../shared/dominio/dinheiro'
 import {
   Aviso,
@@ -50,9 +50,7 @@ export function PaginaTodasCobrancas() {
                 celula: (c) => (
                   <>
                     {c.clienteNome}
-                    <span className="block font-normal text-suave">
-                      {formatarCompetencia(c.competencia)}, contrato {c.contratoNumero}
-                    </span>
+                    <span className="block font-normal text-suave">{descreverOrigem(c)}</span>
                   </>
                 ),
               },

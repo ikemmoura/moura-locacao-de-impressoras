@@ -10,6 +10,8 @@ const cobranca = {
   id: 'b1',
   contratoId: 'c1',
   contratoNumero: 7,
+  ordemId: null,
+  ordemNumero: null,
   clienteNome: 'Escola Sol',
   competencia: '2020-04',
   vencimento: '2020-05-10',
@@ -155,4 +157,19 @@ test('mostra o subtotal de cada setor', async () => {
   await abrir({ ...cobranca, itens: [item('Saúde', 10_000), item('Educação', 15_000), item('Saúde', 5000)] })
   const titulos = screen.getAllByRole('heading', { level: 3 }).map((t) => t.textContent!.replace(/\s/g, ' '))
   expect(titulos.slice(0, 2)).toEqual(['EducaçãoR$ 150,00', 'SaúdeR$ 150,00'])
+})
+
+test('a cobrança de uma ordem de serviço leva até ela', async () => {
+  const daOrdem = {
+    contratoId: null,
+    contratoNumero: null,
+    competencia: null,
+    ordemId: 'o1',
+    ordemNumero: 12,
+  }
+  await abrir({ ...cobranca, ...daOrdem })
+  const link = within(screen.getByRole('dialog')).getByRole('link', { name: 'Ordem de serviço 12' })
+  expect(link.getAttribute('href')).toBe('/ordens/o1')
+  await clicar('Cancelar cobrança')
+  expect(screen.getByText('Para cobrar de novo, reabra a ordem de serviço.')).toBeTruthy()
 })

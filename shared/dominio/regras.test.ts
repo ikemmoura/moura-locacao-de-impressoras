@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { chaveCliente, chavesDeClienteCadastrado } from './cliente'
+import { chaveCliente, chavesDeClienteCadastrado, descreverEndereco } from './cliente'
 import { separarRepetidos } from './importacao'
 import { perderiaOProprioAcesso, podeEditar, type Usuario } from './usuario'
 
@@ -32,4 +32,13 @@ test('separa repetidos do banco e do próprio arquivo, mantendo a ordem', () => 
     novos: ['a', 'b'],
     repetidos: ['a', 'c'],
   })
+})
+
+test('endereço em uma linha, só com o que foi preenchido', () => {
+  const vazio = { id: 'e', descricao: 'Matriz', cep: null, numero: null, complemento: null, bairro: null }
+  const endereco = { ...vazio, logradouro: 'Rua A', cidade: null, uf: null }
+  expect(descreverEndereco(endereco)).toBe('Rua A')
+  expect(descreverEndereco({ ...endereco, numero: '10', cidade: 'Lagoa', uf: 'RS' })).toBe(
+    'Rua A, 10, Lagoa/RS',
+  )
 })

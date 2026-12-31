@@ -22,9 +22,9 @@ export function App() {
   const menu = menuDo(usuario.papel)
   return (
     <ContextoUsuario value={usuario}>
-      <div className="md:grid md:min-h-dvh md:grid-cols-[15rem_1fr]">
+      <div className="md:grid md:min-h-dvh md:grid-cols-[15rem_1fr] print:block">
         <Menu itens={menu} />
-        <main className="mx-auto w-full max-w-6xl min-w-0 p-4 pb-24 md:p-8">
+        <main className="mx-auto w-full max-w-6xl min-w-0 p-4 pb-24 md:p-8 print:max-w-none print:p-0">
           <Routes>
             {menu.map((item) => ('abas' in item ? rotasDasAbas(item) : rotaDaTela(item)))}
             {telasInternasDo(usuario.papel).map(rotaDaTela)}

@@ -74,6 +74,7 @@ export function PaginaPainel() {
         </section>
         <div className="grid grid-cols-2 content-start gap-3 lg:grid-cols-1">
           <Numero nome="Clientes ativos" rota="/clientes" valor={data.clientesAtivos} />
+          <Numero nome="Ordens em andamento" rota="/ordens" valor={data.ordensEmAndamento} />
           <Numero
             nome="Produtos acabando"
             rota="/estoque/produtos?situacao=acabando"

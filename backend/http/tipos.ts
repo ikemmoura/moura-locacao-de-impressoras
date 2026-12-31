@@ -7,6 +7,7 @@ import type { CasosDeUsoDespesasFixas } from '../aplicacao/despesas-fixas'
 import type { CasosDeUsoEstoque } from '../aplicacao/estoque'
 import type { CasosDeUsoLeituras } from '../aplicacao/leituras'
 import type { CasosDeUsoModelos } from '../aplicacao/modelos'
+import type { CasosDeUsoOrdens } from '../aplicacao/ordens'
 import type { CasosDeUsoPainel } from '../aplicacao/painel'
 import type { CasosDeUsoUsuarios } from '../aplicacao/usuarios'
 
@@ -20,6 +21,7 @@ export type Dependencias = {
   contas: CasosDeUsoContas
   despesasFixas: CasosDeUsoDespesasFixas
   estoque: CasosDeUsoEstoque
+  ordens: CasosDeUsoOrdens
   painel: CasosDeUsoPainel
   autenticar: (requisicao: Request) => Promise<string>
 }

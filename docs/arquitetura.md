@@ -92,17 +92,17 @@ sequenceDiagram
 
 ## 4. Frontend
 
-O menu, em `app/paginas.ts`, tem Painel, Clientes, Contratos, Cobranças, Despesas, Estoque e Configurações. Estoque e Configurações são grupos de abas: Impressoras e Toner e peças; Usuários e Importar. O técnico vê Contadores no lugar de Cobranças. Quem junta as funcionalidades em abas é o `app`.
+O menu, em `app/paginas.ts`, tem Painel, Clientes, Contratos, Cobranças, Ordens de serviço, Despesas, Estoque e Configurações. Estoque e Configurações são grupos de abas: Impressoras e Toner e peças; Usuários e Importar. O técnico vê Contadores no lugar de Cobranças. Quem junta as funcionalidades em abas é o `app`.
 
 Organizado por funcionalidade. Uma funcionalidade nunca importa outra; o que é comum fica em `compartilhado`.
 
 ```mermaid
 flowchart TB
   app["app<br/>menu, rotas e tela de entrada"]
-  app --> painel & clientes & impressoras & contratos & leituras & cobrancas & despesas & estoque & importacao & usuarios
-  painel & clientes & impressoras & contratos & leituras & cobrancas & despesas & estoque & importacao & usuarios --> comp["compartilhado<br/>API, sessão, botões, tabelas"]
+  app --> painel & clientes & impressoras & contratos & leituras & cobrancas & ordens & despesas & estoque & importacao & usuarios
+  painel & clientes & impressoras & contratos & leituras & cobrancas & ordens & despesas & estoque & importacao & usuarios --> comp["compartilhado<br/>API, sessão, tabelas, folha impressa"]
   comp --> shared["shared<br/>mesmas regras do backend"]
-  app --> marca["marca<br/>logo e fita"]
+  app & comp --> marca["marca<br/>logo e fita"]
 ```
 
 ## 5. Dados
@@ -116,7 +116,9 @@ erDiagram
   MODELOS ||--o{ IMPRESSORAS : "tem máquinas"
   IMPRESSORAS ||--o{ CONTRATO_IMPRESSORAS : "é locada em"
   CONTRATO_IMPRESSORAS ||--o{ LEITURAS : recebe
-  CONTRATOS ||--o{ COBRANCAS : gera
+  CONTRATOS |o--o{ COBRANCAS : gera
+  CLIENTES ||--o{ ORDENS : traz
+  ORDENS |o--o{ COBRANCAS : gera
   COBRANCAS ||--o{ COBRANCA_IMPRESSORAS : cobra
   CONTRATO_IMPRESSORAS ||--o{ COBRANCA_IMPRESSORAS : "uma vez por mês"
   DESPESAS_FIXAS |o--o{ CONTAS : lança
@@ -144,6 +146,14 @@ erDiagram
     text vencimento
     text status
     json itens
+  }
+  ORDENS {
+    int numero UK
+    text equipamento
+    text status
+    json pecas
+    int mao_de_obra_centavos
+    int versao
   }
   DESPESAS_FIXAS {
     int dia_vencimento
@@ -212,7 +222,29 @@ As regras, em `shared/dominio/cobranca.ts` e `contrato.ts`:
 
 **Setores:** um cliente pode ter várias impressoras no mesmo contrato, cada uma em um setor, como Educação ou Segurança em uma prefeitura. O setor fica na instalação, não na impressora, e pode mudar sem retirá-la. A cobrança traz o subtotal de cada setor. A regra está em `shared/dominio/setor.ts`.
 
-## 7. Despesas e avisos
+## 7. Ordem de serviço
+
+```mermaid
+flowchart LR
+  chega["Equipamento chega"] --> aberta["Aberta"]
+  aberta <-->|serviço feito| pronta["Pronta"]
+  aberta & pronta -->|entregar| entregue["Entregue"]
+  entregue -->|pago agora| paga["Cobrança paga"]
+  entregue -->|vai pagar depois| receber["Cobrança a receber"]
+  entregue -->|reabrir| pronta
+  aberta & pronta -->|cancelar| cancelada["Cancelada<br/>as peças voltam"]
+```
+
+As regras, em `shared/dominio/ordem.ts` e `backend/aplicacao/ordens.ts`:
+
+- **Peças:** saem do estoque ao salvar, e só a diferença é movimentada. A ordem guarda o nome e o preço do dia, então excluir o produto depois não a altera.
+- **Entregar gera uma cobrança**, na mesma tabela das dos contratos. Assim ela entra nos totais do Painel e em "Todas as cobranças". Sem valor, não há cobrança.
+- **Reabrir** cancela a cobrança que ainda não foi recebida. Se já foi, é preciso desfazer o recebimento antes.
+- **Permissões:** o técnico abre, preenche, entrega e cancela. Registrar pagamento e reabrir é de quem cuida das cobranças.
+- **Duas pessoas ao mesmo tempo:** cada gravação confere a `versao` lida. A segunda é recusada, e as peças não saem nem voltam em dobro.
+- **Imprimir ou salvar em PDF:** `compartilhado/FolhaImpressa.tsx` é um papel timbrado escondido na tela. Na impressão, só ele aparece. Não há geração de PDF no servidor.
+
+## 8. Despesas e avisos
 
 ```mermaid
 flowchart TB
@@ -233,7 +265,7 @@ As regras, em `shared/dominio/despesa.ts`:
 - **Cancelar uma conta** vale só para aquele mês, e a rotina não a lança de novo.
 - **A rotina pode falhar ou repetir** sem duplicar contas. O que ela faz fica na auditoria sem usuário.
 
-## 8. Estoque
+## 9. Estoque
 
 ```mermaid
 flowchart LR
@@ -249,7 +281,7 @@ As regras, em `shared/dominio/estoque.ts` e `backend/aplicacao/estoque.ts`:
 - **Toda mudança vira movimento**, inclusive a correção feita ao editar. A janela do produto mostra os últimos.
 - **Duas pessoas ao mesmo tempo:** o banco soma a diferença e recusa quantidade negativa.
 
-## 9. Testes
+## 10. Testes
 
 | Tipo        | O que verifica                                        | Onde                           |
 | ----------- | ----------------------------------------------------- | ------------------------------ |
@@ -258,7 +290,7 @@ As regras, em `shared/dominio/estoque.ts` e `backend/aplicacao/estoque.ts`:
 | Arquitetura | Se as camadas respeitam as setas                      | `testes/arquitetura.test.ts`   |
 | Integração  | A API completa com um D1 local                        | `testes/integracao`            |
 
-## 10. Como criar uma funcionalidade
+## 11. Como criar uma funcionalidade
 
 1. Regras em `shared/dominio` e formato dos dados em `shared/contratos`.
 2. Interface do repositório em `backend/aplicacao/portas.ts` e o caso de uso ao lado.

@@ -11,11 +11,13 @@ import type { Conta, DespesaFixa, ResumoConta } from '../../shared/dominio/despe
 import { estaAcabando, type Movimento, type Produto } from '../../shared/dominio/estoque'
 import type { Leitura, LeituraDoMes } from '../../shared/dominio/leitura'
 import type { Modelo, ModeloCadastrado } from '../../shared/dominio/modelo'
+import { emAndamento, type Ordem } from '../../shared/dominio/ordem'
 import type { Papel, Usuario } from '../../shared/dominio/usuario'
 import type {
   GeradorDeId,
   RegistroAuditoria,
   RepositorioClientes,
+  AlteracaoDeCobranca,
   RepositorioCobrancas,
   RepositorioContas,
   RepositorioContratos,
@@ -24,6 +26,7 @@ import type {
   RepositorioImpressoras,
   RepositorioLeituras,
   RepositorioModelos,
+  RepositorioOrdens,
   RepositorioUsuarios,
 } from './portas'
 
@@ -178,10 +181,10 @@ export class CobrancasEmMemoria implements RepositorioCobrancas {
     this.itens.filter((c) => c.competencia === competencia && c.status !== 'cancelada')
   totais = async () => ({ aReceberCentavos: 1, atrasadoCentavos: 2, recebidoCentavos: 3 })
   inserir = async (novas: NovaCobranca[], auditoria: RegistroAuditoria) => {
-    this.itens.push(...novas.map((c) => ({ ...c, contratoNumero: 1, clienteNome: 'Sol' })))
+    this.itens.push(...novas.map((c) => ({ ...c, contratoNumero: 1, ordemNumero: null, clienteNome: 'Sol' })))
     this.auditorias.push(auditoria)
   }
-  alterar = async (cobranca: Cobranca, auditoria: RegistroAuditoria) => {
+  alterar = async (cobranca: AlteracaoDeCobranca, auditoria: RegistroAuditoria) => {
     this.itens = this.itens.map((c) => (c.id === cobranca.id ? { ...c, ...cobranca } : c))
     this.auditorias.push(auditoria)
   }
@@ -249,6 +252,7 @@ export class EstoqueEmMemoria implements RepositorioEstoque {
     return { itens: this.itens, total: this.itens.length }
   }
   buscar = async (id: string) => this.itens.find((p) => p.id === id)
+  buscarVarios = async (ids: string[]) => this.itens.filter((p) => ids.includes(p.id))
   contarAcabando = async () => this.itens.filter(estaAcabando).length
   ultimosMovimentos = async (id: string) => this.registrados.filter((m) => m.produtoId === id).toReversed()
   inserir = async (produto: Produto, inicial: Movimento | null, auditoria: RegistroAuditoria) => {
@@ -260,10 +264,13 @@ export class EstoqueEmMemoria implements RepositorioEstoque {
     this.registrar(correcao, auditoria)
   }
   movimentar = async (movimento: Movimento, auditoria: RegistroAuditoria) => {
-    this.itens = this.itens.map((p) =>
-      p.id === movimento.produtoId ? { ...p, saldo: p.saldo + movimento.quantidade } : p,
-    )
-    this.registrar(movimento, auditoria)
+    this.aplicar([movimento])
+    this.auditorias.push(auditoria)
+  }
+  aplicar(movimentos: Movimento[]) {
+    for (const { produtoId, quantidade } of movimentos)
+      this.itens = this.itens.map((p) => (p.id === produtoId ? { ...p, saldo: p.saldo + quantidade } : p))
+    this.registrados.push(...movimentos)
   }
   excluir = async (id: string, auditoria: RegistroAuditoria) => {
     this.itens = this.itens.filter((p) => p.id !== id)
@@ -271,6 +278,39 @@ export class EstoqueEmMemoria implements RepositorioEstoque {
   }
   private registrar(movimento: Movimento | null, auditoria: RegistroAuditoria) {
     if (movimento) this.registrados.push(movimento)
+    this.auditorias.push(auditoria)
+  }
+}
+
+/** Aplica também os efeitos no estoque e nas cobranças, como no banco. */
+export class OrdensEmMemoria implements RepositorioOrdens {
+  itens: Ordem[] = []
+  auditorias: RegistroAuditoria[] = []
+  filtros: unknown[] = []
+  constructor(
+    private readonly estoque: EstoqueEmMemoria,
+    private readonly cobrancas: CobrancasEmMemoria,
+  ) {}
+  listar = async (filtro: unknown) => {
+    this.filtros.push(filtro)
+    return { itens: [], total: 0 }
+  }
+  buscar = async (id: string) => {
+    const ordem = this.itens.find((o) => o.id === id)
+    const cobranca = this.cobrancas.itens.find((c) => c.ordemId === id && c.status !== 'cancelada') ?? null
+    const cliente = { nome: 'Sol', documento: null, telefone: null, enderecos: [] }
+    return ordem && { ...ordem, cliente, cobranca }
+  }
+  contarEmAndamento = async () => this.itens.filter(emAndamento).length
+  inserir: RepositorioOrdens['inserir'] = async (ordem, auditoria) => {
+    this.itens.push({ ...ordem, numero: this.itens.length + 1 })
+    this.auditorias.push(auditoria)
+  }
+  alterar: RepositorioOrdens['alterar'] = async (ordem, efeitos, auditoria) => {
+    this.itens = this.itens.map((o) => (o.id === ordem.id ? { ...ordem, versao: ordem.versao + 1 } : o))
+    this.estoque.aplicar(efeitos.movimentos ?? [])
+    if (efeitos.novaCobranca) await this.cobrancas.inserir([efeitos.novaCobranca], auditoria)
+    if (efeitos.cobrancaCancelada) await this.cobrancas.alterar(efeitos.cobrancaCancelada, auditoria)
     this.auditorias.push(auditoria)
   }
 }

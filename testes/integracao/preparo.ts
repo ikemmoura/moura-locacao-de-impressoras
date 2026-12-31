@@ -31,6 +31,7 @@ beforeEach(async () => {
     'despesas_fixas',
     'cobranca_impressoras',
     'cobrancas',
+    'ordens',
     'leituras',
     'contrato_impressoras',
     'contratos',

@@ -20,6 +20,7 @@ export type Area =
   | 'cobrancas'
   | 'despesas'
   | 'estoque'
+  | 'ordens'
 
 /**
  * Quem pode alterar cada área. Consultar clientes e impressoras é livre para todo usuário ativo;
@@ -35,6 +36,7 @@ const QUEM_EDITA: Record<Area, readonly Papel[]> = {
   cobrancas: ['admin', 'financeiro'],
   despesas: ['admin', 'financeiro'],
   estoque: ['admin', 'financeiro', 'tecnico'],
+  ordens: ['admin', 'financeiro', 'tecnico'],
 }
 
 export function podeEditar(papel: Papel, area: Area): boolean {

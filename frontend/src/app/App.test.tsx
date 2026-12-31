@@ -16,6 +16,7 @@ test('o menu mostra só o que o perfil pode usar', async () => {
     'Painel',
     'Clientes',
     'Contadores',
+    'Ordens de serviço',
     'Estoque',
   ])
 })
@@ -28,6 +29,7 @@ test('o administrador vê o menu enxuto', async () => {
     'Clientes',
     'Contratos',
     'Cobranças',
+    'Ordens de serviço',
     'Despesas',
     'Estoque',
     'Configurações',

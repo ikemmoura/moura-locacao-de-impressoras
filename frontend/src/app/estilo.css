@@ -40,3 +40,14 @@ h3 {
 button:not(:disabled) {
   cursor: pointer;
 }
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+  body {
+    @apply bg-white;
+    print-color-adjust: exact;
+  }
+}

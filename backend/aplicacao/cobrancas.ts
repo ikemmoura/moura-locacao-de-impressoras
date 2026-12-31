@@ -12,6 +12,7 @@ import { type Pagamento, type Situacao } from '../../shared/dominio/pagamento'
 import { competenciaDe } from '../../shared/dominio/data'
 import type { Usuario } from '../../shared/dominio/usuario'
 import { ErroAplicacao } from './erros'
+import { impedirPagamentoFuturo } from './pagamento'
 import { montarPagina, recorteDaPagina } from './paginacao'
 import { exigirPermissao } from './permissao'
 import type {
@@ -88,6 +89,7 @@ export class CasosDeUsoCobrancas {
         novas.push({
           id: this.novoId(),
           contratoId: contrato.id,
+          ordemId: null,
           competencia,
           vencimento: vencimentoDe(competencia, contrato.diaVencimento),
           totalCentavos: somar(itens),
@@ -110,8 +112,7 @@ export class CasosDeUsoCobrancas {
   }
 
   async receber(ator: Usuario, id: string, pagamento: Pagamento): Promise<CobrancaDetalhada> {
-    if (pagamento.data > this.hoje())
-      throw new ErroAplicacao('invalido', 'A data do pagamento não pode ser futura', 'data')
+    impedirPagamentoFuturo(pagamento, this.hoje())
     return this.mudar(ator, id, 'aberta', 'receber', { status: 'paga', pagamento })
   }
 

@@ -4,10 +4,11 @@ import type { ResumoCliente } from '../../../../shared/dominio/cliente'
 import type { ContratoDetalhado } from '../../../../shared/dominio/contrato'
 import { hojeNoBrasil } from '../../../../shared/dominio/data'
 import { api, ErroApi } from '../../compartilhado/api'
+import { lerLista, nomearItem } from '../../compartilhado/listaDigitada'
 import { Campo, EscolhaComBusca, JanelaFormulario, MaisOpcoes, Selecao, Texto } from '../../compartilhado/ui'
 import { DiaDoVencimento, lerDiaDoVencimento } from './DiaDoVencimento'
 import { ImpressorasDoContrato } from './ImpressorasDoContrato'
-import { impressoraEmBranco, lerImpressoras, nomearImpressora } from './impressoraDigitada'
+import { impressoraEmBranco, lerImpressora } from './impressoraDigitada'
 import { mesesParaComecar, mesSugerido } from './primeiraCobranca'
 
 type Props = { fechar: () => void; aoCriar: (contrato: ContratoDetalhado) => void }
@@ -38,13 +39,13 @@ export function NovoContrato({ fechar, aoCriar }: Props) {
         ...opcoes,
         clienteId: cliente.id,
         diaVencimento: lerDiaDoVencimento(diaVencimento),
-        impressoras: lerImpressoras(impressoras),
+        impressoras: lerLista('impressoras', impressoras, lerImpressora),
       })
       void cache.invalidateQueries()
       fechar()
       aoCriar(contrato)
     } catch (erro) {
-      throw nomearImpressora(erro)
+      throw nomearItem('impressoras', 'Impressora', erro)
     }
   }
   return (

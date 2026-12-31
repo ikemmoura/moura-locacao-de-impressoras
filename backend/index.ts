@@ -7,6 +7,7 @@ import { CasosDeUsoDespesasFixas } from './aplicacao/despesas-fixas'
 import { CasosDeUsoEstoque } from './aplicacao/estoque'
 import { CasosDeUsoLeituras } from './aplicacao/leituras'
 import { CasosDeUsoModelos } from './aplicacao/modelos'
+import { CasosDeUsoOrdens } from './aplicacao/ordens'
 import { CasosDeUsoPainel } from './aplicacao/painel'
 import { RotinaDiaria } from './aplicacao/rotina-diaria'
 import { CasosDeUsoUsuarios } from './aplicacao/usuarios'
@@ -22,6 +23,7 @@ import { RepositorioEstoqueD1 } from './infra/d1/repositorio-estoque'
 import { RepositorioImpressorasD1 } from './infra/d1/repositorio-impressoras'
 import { RepositorioLeiturasD1 } from './infra/d1/repositorio-leituras'
 import { RepositorioModelosD1 } from './infra/d1/repositorio-modelos'
+import { RepositorioOrdensD1 } from './infra/d1/repositorio-ordens'
 import { RepositorioUsuariosD1 } from './infra/d1/repositorio-usuarios'
 import { criarCarteiro } from './infra/email/cloudflare-email'
 
@@ -51,6 +53,7 @@ export function montarSistema(env: Ambiente) {
   const contas = new RepositorioContasD1(banco)
   const despesasFixas = new RepositorioDespesasFixasD1(banco)
   const produtos = new RepositorioEstoqueD1(banco)
+  const ordens = new RepositorioOrdensD1(banco)
 
   return criarApp({
     clientes: new CasosDeUsoClientes(clientes, contratos, novoId),
@@ -62,7 +65,8 @@ export function montarSistema(env: Ambiente) {
     contas: new CasosDeUsoContas(contas, novoId, hoje),
     despesasFixas: new CasosDeUsoDespesasFixas(despesasFixas, novoId, hoje),
     estoque: new CasosDeUsoEstoque(produtos, novoId, hoje),
-    painel: new CasosDeUsoPainel(clientes, modelos, cobrancas, contas, produtos, hoje),
+    ordens: new CasosDeUsoOrdens(ordens, clientes, produtos, novoId, hoje),
+    painel: new CasosDeUsoPainel(clientes, modelos, cobrancas, contas, produtos, ordens, hoje),
     autenticar: (requisicao) =>
       autenticarPeloAccess(requisicao, {
         dominioDoTime: env.ACCESS_TEAM_DOMAIN,

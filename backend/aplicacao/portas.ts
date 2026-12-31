@@ -20,6 +20,7 @@ import type {
 import type { Movimento, Produto } from '../../shared/dominio/estoque'
 import type { Leitura, LeituraDoMes } from '../../shared/dominio/leitura'
 import type { Modelo, ModeloCadastrado, TotaisDeImpressoras } from '../../shared/dominio/modelo'
+import { STATUS_ORDEM, type Ordem, type OrdemDetalhada, type ResumoOrdem } from '../../shared/dominio/ordem'
 import type { Usuario } from '../../shared/dominio/usuario'
 
 // Interfaces que a aplicação exige do mundo externo. A camada de infra as implementa.
@@ -41,6 +42,7 @@ export type RegistroAuditoria = {
     | 'cancelar'
     | 'movimentar'
     | 'excluir'
+    | 'entregar'
   entidade:
     | 'cliente'
     | 'impressora'
@@ -52,6 +54,7 @@ export type RegistroAuditoria = {
     | 'conta'
     | 'produto'
     | 'modelo'
+    | 'ordem'
   entidadeId: string | null
   dados: unknown
 }
@@ -132,6 +135,8 @@ export interface RepositorioLeituras {
 
 export type FiltroCobrancas = { competencia?: string; situacao?: Situacao; hoje: string }
 
+export type AlteracaoDeCobranca = Pick<Cobranca, 'id' | 'status' | 'pagamento' | 'motivoCancelamento'>
+
 export interface RepositorioCobrancas {
   listar(filtro: Recorte & FiltroCobrancas): Promise<Listagem<ResumoCobranca>>
   buscar(id: string): Promise<CobrancaDetalhada | undefined>
@@ -143,7 +148,7 @@ export interface RepositorioCobrancas {
   totais(hoje: string): Promise<TotaisCobranca>
   inserir(cobrancas: NovaCobranca[], auditoria: RegistroAuditoria): Promise<void>
   /** Cancelar libera as impressoras para cobrar o mês de novo. */
-  alterar(cobranca: Cobranca, auditoria: RegistroAuditoria): Promise<void>
+  alterar(cobranca: AlteracaoDeCobranca, auditoria: RegistroAuditoria): Promise<void>
 }
 
 export interface RepositorioDespesasFixas {
@@ -178,6 +183,7 @@ export interface RepositorioContas {
 export interface RepositorioEstoque {
   listar(filtro: Recorte & { soAcabando: boolean }): Promise<Listagem<Produto>>
   buscar(id: string): Promise<Produto | undefined>
+  buscarVarios(ids: string[]): Promise<Produto[]>
   contarAcabando(): Promise<number>
   /** Do mais novo para o mais antigo. */
   ultimosMovimentos(produtoId: string): Promise<Movimento[]>
@@ -186,6 +192,27 @@ export interface RepositorioEstoque {
   movimentar(movimento: Movimento, auditoria: RegistroAuditoria): Promise<void>
   /** Apaga também os movimentos. */
   excluir(id: string, auditoria: RegistroAuditoria): Promise<void>
+}
+
+/** "andamento" junta as abertas e as prontas. */
+export const FILTROS_ORDEM = ['andamento', ...STATUS_ORDEM, 'todas'] as const
+export type FiltroOrdem = (typeof FILTROS_ORDEM)[number]
+
+/** O que muda junto com a ordem, na mesma gravação. */
+export type EfeitosDaOrdem = {
+  movimentos?: Movimento[]
+  novaCobranca?: NovaCobranca
+  cobrancaCancelada?: AlteracaoDeCobranca
+}
+
+export interface RepositorioOrdens {
+  listar(filtro: Recorte & { situacao: FiltroOrdem }): Promise<Listagem<ResumoOrdem>>
+  buscar(id: string): Promise<OrdemDetalhada | undefined>
+  contarEmAndamento(): Promise<number>
+  /** O número da ordem é definido na gravação. */
+  inserir(ordem: Omit<Ordem, 'numero'>, auditoria: RegistroAuditoria): Promise<void>
+  /** Recusa se a ordem mudou desde que foi lida. */
+  alterar(ordem: Ordem, efeitos: EfeitosDaOrdem, auditoria: RegistroAuditoria): Promise<void>
 }
 
 export type MensagemDeEmail = { para: string; assunto: string; texto: string }

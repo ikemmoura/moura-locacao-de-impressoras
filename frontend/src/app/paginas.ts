@@ -7,6 +7,7 @@ import {
   Settings,
   Users,
   Wallet,
+  Wrench,
   type LucideIcon,
 } from 'lucide-react'
 import type { ComponentType } from 'react'
@@ -22,6 +23,8 @@ import { PaginaEstoque } from '../funcionalidades/estoque/PaginaEstoque'
 import { PaginaImportacao } from '../funcionalidades/importacao/PaginaImportacao'
 import { PaginaImpressoras } from '../funcionalidades/impressoras/PaginaImpressoras'
 import { PaginaLeituras } from '../funcionalidades/leituras/PaginaLeituras'
+import { PaginaOrdem } from '../funcionalidades/ordens/PaginaOrdem'
+import { PaginaOrdens } from '../funcionalidades/ordens/PaginaOrdens'
 import { PaginaPainel } from '../funcionalidades/painel/PaginaPainel'
 import { PaginaUsuarios } from '../funcionalidades/usuarios/PaginaUsuarios'
 import { SeloDeAvisos } from './SeloDeAvisos'
@@ -59,6 +62,7 @@ const MENU: ItemDoMenu[] = [
     incluidaEm: 'cobrancas',
   },
   { rota: '/cobrancas', nome: 'Cobranças', Icone: Receipt, Pagina: PaginaCobrancas, area: 'cobrancas' },
+  { rota: '/ordens', nome: 'Ordens de serviço', Icone: Wrench, Pagina: PaginaOrdens, area: 'ordens' },
   {
     rota: '/despesas',
     nome: 'Despesas',
@@ -91,6 +95,7 @@ const MENU: ItemDoMenu[] = [
 const TELAS_INTERNAS: Tela[] = [
   { rota: '/contratos/:id', Pagina: PaginaContrato, area: 'contratos' },
   { rota: '/cobrancas/todas', Pagina: PaginaTodasCobrancas, area: 'cobrancas' },
+  { rota: '/ordens/:id', Pagina: PaginaOrdem, area: 'ordens' },
   { rota: '/despesas/fixas', Pagina: PaginaDespesasFixas, area: 'despesas' },
 ]
 

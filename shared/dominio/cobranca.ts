@@ -19,8 +19,10 @@ export type ItemCobranca = { descricao: string; valorCentavos: number; setor?: s
 /** Guarda os valores calculados: mudanças futuras no contrato não alteram o que já foi cobrado. */
 export type Cobranca = {
   id: string
-  contratoId: string
-  competencia: string
+  /** De um contrato, com o mês cobrado, ou de uma ordem de serviço. */
+  contratoId: string | null
+  ordemId: string | null
+  competencia: string | null
   vencimento: string
   totalCentavos: number
   status: StatusPagamento
@@ -30,9 +32,19 @@ export type Cobranca = {
 }
 /** Cada impressora só é cobrada uma vez por mês: `instalacaoIds` diz quais esta cobrança cobra. */
 export type NovaCobranca = Cobranca & { instalacaoIds: string[] }
-export type ResumoCobranca = Omit<Cobranca, 'itens'> & { contratoNumero: number; clienteNome: string }
+export type ResumoCobranca = Omit<Cobranca, 'itens'> & {
+  contratoNumero: number | null
+  ordemNumero: number | null
+  clienteNome: string
+}
 export type CobrancaDetalhada = ResumoCobranca & { itens: ItemCobranca[] }
 export type TotaisCobranca = Record<'aReceberCentavos' | 'atrasadoCentavos' | 'recebidoCentavos', number>
+
+/** "04/2026, contrato 7" ou "Ordem de serviço 12". */
+export function descreverOrigem(c: Pick<ResumoCobranca, 'competencia' | 'contratoNumero' | 'ordemNumero'>) {
+  if (c.ordemNumero !== null) return `Ordem de serviço ${c.ordemNumero}`
+  return `${formatarCompetencia(c.competencia!)}, contrato ${c.contratoNumero}`
+}
 
 /** Vence no mês seguinte ao cobrado. */
 export const vencimentoDe = (competencia: string, dia: number) =>

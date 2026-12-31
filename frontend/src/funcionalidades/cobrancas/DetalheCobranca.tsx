@@ -1,9 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { NOME_SITUACAO, type CobrancaDetalhada } from '../../../../shared/dominio/cobranca'
+import { descreverOrigem, NOME_SITUACAO, type CobrancaDetalhada } from '../../../../shared/dominio/cobranca'
 import { NOME_FORMA, situacaoDe } from '../../../../shared/dominio/pagamento'
-import { formatarCompetencia, formatarData, hojeNoBrasil } from '../../../../shared/dominio/data'
+import { formatarData, hojeNoBrasil } from '../../../../shared/dominio/data'
 import { formatarReais } from '../../../../shared/dominio/dinheiro'
 import { api } from '../../compartilhado/api'
 import { CamposDePagamento, usePagamento } from '../../compartilhado/CamposDePagamento'
@@ -49,7 +49,7 @@ function Detalhe({ cobranca, fechar }: { cobranca: CobrancaDetalhada; fechar: ()
   }
   return (
     <JanelaFormulario
-      titulo={`${cobranca.clienteNome}, ${formatarCompetencia(cobranca.competencia)}`}
+      titulo={cobranca.clienteNome}
       textoSalvar={acao.botao}
       textoFechar="Fechar"
       podeSalvar={cobranca.status !== 'cancelada'}
@@ -69,7 +69,7 @@ function Detalhe({ cobranca, fechar }: { cobranca: CobrancaDetalhada; fechar: ()
             <Campo
               rotulo="Motivo"
               nome="motivo"
-              dica="As impressoras desta cobrança poderão ser cobradas de novo neste mês."
+              dica={paraCobrarDeNovo(cobranca)}
               value={motivo}
               mudar={setMotivo}
             />
@@ -82,14 +82,22 @@ function Detalhe({ cobranca, fechar }: { cobranca: CobrancaDetalhada; fechar: ()
   )
 }
 
+const paraCobrarDeNovo = ({ ordemId }: CobrancaDetalhada) =>
+  ordemId
+    ? 'Para cobrar de novo, reabra a ordem de serviço.'
+    : 'As impressoras desta cobrança poderão ser cobradas de novo neste mês.'
+
 function Resumo({ cobranca: c }: { cobranca: CobrancaDetalhada }) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
         <EtiquetaSituacao valor={situacaoDe(c, hojeNoBrasil())} nomes={NOME_SITUACAO} />
         <span>Vence em {formatarData(c.vencimento)}</span>
-        <Link to={`/contratos/${c.contratoId}`} className="text-marca underline">
-          Contrato {c.contratoNumero}
+        <Link
+          to={c.ordemId ? `/ordens/${c.ordemId}` : `/contratos/${c.contratoId}`}
+          className="text-marca underline"
+        >
+          {descreverOrigem(c)}
         </Link>
       </div>
       <ItensDaCobranca itens={c.itens} />

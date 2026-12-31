@@ -1,9 +1,10 @@
 import { Plus, Trash2 } from 'lucide-react'
 import { useContext } from 'react'
 import { setoresDe } from '../../../../shared/dominio/setor'
+import { campoDoItem } from '../../compartilhado/listaDigitada'
 import { Botao, ErroDoCampo } from '../../compartilhado/ui'
 import { CamposDaImpressora } from './CamposDaImpressora'
-import { campoDaImpressora, impressoraEmBranco, type ImpressoraDigitada } from './impressoraDigitada'
+import { impressoraEmBranco, type ImpressoraDigitada } from './impressoraDigitada'
 
 type Props = { impressoras: ImpressoraDigitada[]; mudar: (lista: ImpressoraDigitada[]) => void }
 
@@ -33,7 +34,7 @@ export function ImpressorasDoContrato({ impressoras, mudar }: Props) {
               </Botao>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              <ErroDoCampo value={campoDaImpressora(erro, indice)}>
+              <ErroDoCampo value={campoDoItem('impressoras', erro, indice)}>
                 <CamposDaImpressora valor={impressora} mudar={trocar} setores={setoresDe(impressoras)} />
               </ErroDoCampo>
             </div>

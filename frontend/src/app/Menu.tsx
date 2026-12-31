@@ -27,11 +27,11 @@ export function Menu({ itens }: { itens: ItemDoMenu[] }) {
   const escondido = (indice: number) => temMais && !expandido && indice >= ITENS_NO_CELULAR
   return (
     <>
-      <header className="flex items-center justify-between bg-white px-4 py-2 md:hidden">
+      <header className="flex items-center justify-between bg-white px-4 py-2 md:hidden print:hidden">
         <LogoMoura className="w-24" />
         <LinkSair className="text-suave" />
       </header>
-      <aside className="fixed inset-x-0 bottom-0 z-30 bg-marca-noite md:sticky md:top-0 md:flex md:h-dvh md:flex-col">
+      <aside className="fixed inset-x-0 bottom-0 z-30 bg-marca-noite md:sticky md:top-0 md:flex md:h-dvh md:flex-col print:hidden">
         <div className="hidden bg-white md:block">
           <LogoMoura className="mx-auto w-44 pt-6 pb-1" />
           <Fita className="h-8" />

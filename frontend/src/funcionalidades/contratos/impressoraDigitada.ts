@@ -34,28 +34,3 @@ export function lerImpressora({ modelo, numeroSerie, setor, condicoes, contador 
     contadorInicial: condicoes.tipo === 'paginas' ? lerContador(contador, 'contadorInicial') : 0,
   }
 }
-
-const prefixo = (indice: number) => `impressoras.${indice}.`
-
-/** Os erros apontam o campo da impressora certa, como a API faz. */
-export function lerImpressoras(digitadas: ImpressoraDigitada[]) {
-  return digitadas.map((digitada, i) => {
-    try {
-      return lerImpressora(digitada)
-    } catch (erro) {
-      if (!(erro instanceof ErroApi)) throw erro
-      throw new ErroApi(erro.message, erro.status, prefixo(i) + erro.campo)
-    }
-  })
-}
-
-/** "impressoras.1.setor" → "setor", se for a impressora deste índice. */
-export const campoDaImpressora = (campo: string | undefined, indice: number) =>
-  campo?.startsWith(prefixo(indice)) ? campo.slice(prefixo(indice).length) : undefined
-
-/** Diz na mensagem de qual impressora é o erro. */
-export function nomearImpressora(erro: unknown): unknown {
-  const indice = erro instanceof ErroApi && /^impressoras\.(\d+)\./.exec(erro.campo ?? '')?.[1]
-  if (!indice) return erro
-  return new ErroApi(`Impressora ${Number(indice) + 1}: ${erro.message}`, erro.status, erro.campo)
-}

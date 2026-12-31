@@ -27,6 +27,7 @@ test('entrou, saiu, correção, movimentos e filtros', async () => {
     tipo: 'contagem',
     quantidade: -5,
     data: hojeNoBrasil(),
+    origem: null,
   })
   expect((await chamar('GET', '/estoque?situacao=acabando&q=m402')).corpo.total).toBe(1)
   expect((await chamar('GET', '/painel')).corpo.produtosAcabando).toBe(1)
