@@ -16,6 +16,8 @@ const condicoesPaginas = z.object({
   preco: inteiro('Preço da página', 10_000_000),
 })
 
+const MAX_IMPRESSORAS = 200
+
 const termos = {
   vigenciaAte: dataOpcional,
   diaVencimento: inteiro('Dia do vencimento')
@@ -25,22 +27,6 @@ const termos = {
 }
 
 export const esquemaTermosContrato = z.object(termos) satisfies z.ZodType<TermosContrato>
-
-export const esquemaContrato = z
-  .object({
-    ...termos,
-    clienteId: z.uuid('Escolha o cliente'),
-    inicio: dataObrigatoria('Informe a data de início'),
-    primeiraCompetencia: competencia,
-  })
-  .superRefine((c, contexto) => {
-    const erro = (campo: string, message: string) =>
-      contexto.addIssue({ code: 'custom', path: [campo], message })
-    if (c.vigenciaAte && c.vigenciaAte <= c.inicio)
-      erro('vigenciaAte', 'O fim da vigência deve ser depois do início')
-    if (c.primeiraCompetencia < competenciaDe(c.inicio))
-      erro('primeiraCompetencia', 'A cobrança não pode começar antes do contrato')
-  }) satisfies z.ZodType<DadosContrato>
 
 const condicoesInstalacao = {
   setor: textoOpcional(80),
@@ -52,13 +38,33 @@ export const esquemaAlteracaoInstalacao = z.object({
   /** Exigido só ao passar de valor fixo para páginas. */
   contadorAtual: contador.nullish(),
 })
-export const esquemaInstalacao = z.object({
+/** Uma impressora do contrato novo: instalada no dia em que ele começa. */
+const impressoraDoContrato = z.object({
   ...condicoesInstalacao,
   modeloId: z.uuid('Escolha o modelo'),
   numeroSerie,
-  instaladaEm: dataObrigatoria('Informe a data da instalação'),
   contadorInicial: contador,
 })
+export const esquemaInstalacao = impressoraDoContrato.extend({
+  instaladaEm: dataObrigatoria('Informe a data da instalação'),
+})
+
+export const esquemaContrato = z
+  .object({
+    ...termos,
+    clienteId: z.uuid('Escolha o cliente'),
+    inicio: dataObrigatoria('Informe a data de início'),
+    primeiraCompetencia: competencia,
+    impressoras: z.array(impressoraDoContrato).max(MAX_IMPRESSORAS).default([]),
+  })
+  .superRefine((c, contexto) => {
+    const erro = (campo: string, message: string) =>
+      contexto.addIssue({ code: 'custom', path: [campo], message })
+    if (c.vigenciaAte && c.vigenciaAte <= c.inicio)
+      erro('vigenciaAte', 'O fim da vigência deve ser depois do início')
+    if (c.primeiraCompetencia < competenciaDe(c.inicio))
+      erro('primeiraCompetencia', 'A cobrança não pode começar antes do contrato')
+  }) satisfies z.ZodType<DadosContrato>
 
 export const esquemaRetirada = z.object({
   retiradaEm: dataObrigatoria('Informe a data da retirada'),
@@ -73,6 +79,7 @@ export const esquemaReajuste = z.object({
   percentual: inteiro('Percentual', 10_000).min(1, 'Informe o percentual'),
 })
 
+export type DadosNovoContrato = z.output<typeof esquemaContrato>
 export type AlteracaoInstalacao = z.output<typeof esquemaAlteracaoInstalacao>
 export type DadosInstalacao = z.output<typeof esquemaInstalacao>
 export type DadosRetirada = z.output<typeof esquemaRetirada>

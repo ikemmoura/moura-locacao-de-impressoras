@@ -19,7 +19,7 @@ import {
   ReajustarContrato,
   RetirarImpressora,
 } from './AcoesDoContrato'
-import { FormularioContrato } from './FormularioContrato'
+import { EditarContrato } from './EditarContrato'
 import { Instaladas } from './Instaladas'
 
 type Acao =
@@ -82,7 +82,7 @@ export function PaginaContrato() {
 function JanelaDaAcao({ acao, ...p }: { acao: Acao; contrato: ContratoDetalhado; fechar: () => void }) {
   switch (acao.tipo) {
     case 'editar':
-      return <FormularioContrato {...p} />
+      return <EditarContrato {...p} />
     case 'instalar':
       return <InstalarImpressora {...p} />
     case 'reajustar':

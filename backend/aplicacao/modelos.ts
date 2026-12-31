@@ -84,14 +84,10 @@ export class CasosDeUsoModelos {
   }
 }
 
-/** Um número de série novo só pode ser de uma máquina que está na quantidade do modelo. */
-export async function exigirMaquinaSemSerie(
-  modelos: Pick<RepositorioModelos, 'buscar'>,
-  modeloId: string,
-): Promise<Modelo> {
-  const modelo = await modelos.buscar(modeloId)
+/** Um número de série novo só pode ser de uma máquina da quantidade do modelo, menos as já `reservadas`. */
+export function exigirMaquinaSemSerie(modelo: Modelo | undefined, reservadas = 0): Modelo {
   if (!modelo) throw new ErroAplicacao('invalido', 'Escolha o modelo', 'modeloId')
-  if (semSerie(modelo) <= 0)
+  if (semSerie(modelo) <= reservadas)
     throw new ErroAplicacao(
       'conflito',
       `Todas as ${nomeDoModelo(modelo)} (${modelo.quantidade}) já têm número de série. Confira o número ou aumente a quantidade em Impressoras.`,

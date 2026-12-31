@@ -293,3 +293,37 @@ test('valor fixo e por páginas no mesmo contrato, e a mudança de um para o out
   // Só as 1.200 páginas depois da mudança: 200 × R$ 0,085 = R$ 17,00.
   expect(itens.map((c: any) => c.totalCentavos)).toEqual([11_700])
 })
+
+test('contrato criado de uma vez com todas as impressoras, ou nada', async () => {
+  const cliente = await novoCliente()
+  const { id: modeloId } = await criar('/modelos', { marca: 'HP', modelo: 'M1', quantidade: 30 })
+  const impressora = (n: number) => ({
+    modeloId,
+    numeroSerie: `s${n}`,
+    setor: n % 2 ? 'Saúde' : null,
+    valorMensalCentavos: 10_000 + n,
+    paginas: n % 2 ? paginas : null,
+    contadorInicial: n,
+  })
+  const impressoras = Array.from({ length: 30 }, (_, n) => impressora(n))
+  const dados = { clienteId: cliente.id, inicio: primeiroDia(RETRASADO), primeiraCompetencia: RETRASADO }
+  const contrato = await criar('/contratos', { ...dados, diaVencimento: 10, impressoras })
+  expect(contrato.instalacoes).toHaveLength(30)
+  expect(contrato.instalacoes.find((i: any) => i.numeroSerie === 'S3')).toMatchObject({
+    setor: 'Saúde',
+    paginas,
+    valorMensalCentavos: 10_003,
+    instaladaEm: dados.inicio,
+    contadorInicial: 3,
+    retiradaEm: null,
+  })
+  expect((await chamar('GET', `/modelos/${modeloId}`)).corpo.contagem.locada).toBe(30)
+  expect((await acharImpressora('S3')).status).toBe('locada')
+
+  const repetida = { ...dados, diaVencimento: 10, impressoras: [impressora(3)] }
+  const recusado = await chamar('POST', '/contratos', repetida)
+  expect([recusado.status, recusado.corpo.campo]).toEqual([409, 'impressoras.0.numeroSerie'])
+  const semValor = { ...dados, diaVencimento: 10, impressoras: [{ ...impressora(40), numeroSerie: '' }] }
+  expect((await chamar('POST', '/contratos', semValor)).corpo.campo).toBe('impressoras.0.numeroSerie')
+  expect((await chamar('GET', '/contratos')).corpo.total).toBe(1)
+})

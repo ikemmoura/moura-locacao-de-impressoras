@@ -73,6 +73,7 @@ export interface RepositorioClientes {
 export interface RepositorioModelos {
   listar(filtro: Recorte): Promise<Listagem<Modelo>>
   buscar(id: string): Promise<Modelo | undefined>
+  buscarVarios(ids: string[]): Promise<Modelo[]>
   nomes(): Promise<Pick<Modelo, 'marca' | 'modelo'>[]>
   inserir(modelos: ModeloCadastrado[], auditoria: RegistroAuditoria): Promise<void>
   alterar(modelo: ModeloCadastrado, auditoria: RegistroAuditoria): Promise<void>
@@ -84,7 +85,7 @@ export type FiltroImpressoras = { modeloId?: string; livre?: boolean }
 export interface RepositorioImpressoras {
   listar(filtro: Recorte & FiltroImpressoras): Promise<Listagem<Impressora>>
   buscar(id: string): Promise<Impressora | undefined>
-  buscarPorSerie(numeroSerie: string): Promise<Impressora | undefined>
+  buscarPorSeries(numerosSerie: string[]): Promise<Impressora[]>
   contarPorStatus(): Promise<ContagemPorStatus>
   inserir(impressora: Impressora, auditoria: RegistroAuditoria): Promise<void>
   alterar(impressora: Impressora, auditoria: RegistroAuditoria): Promise<void>
@@ -100,15 +101,23 @@ export interface RepositorioUsuarios {
   alterar(usuario: Usuario, auditoria: RegistroAuditoria): Promise<void>
 }
 
+/** `nova`: máquina que ganhou número de série agora, gravada junto. */
+export type NovaInstalacao = { instalacao: Instalacao; nova?: Impressora }
+
 export interface RepositorioContratos {
   listar(filtro: Recorte & { ativo?: boolean }): Promise<Listagem<ResumoContrato>>
   buscar(id: string): Promise<ContratoDetalhado | undefined>
   /** Meses em que a impressora instalada já foi cobrada. */
   competenciasCobradas(instalacaoId: string): Promise<string[]>
   clienteTemContratoAtivo(clienteId: string): Promise<boolean>
-  impressoraEstaInstalada(impressoraId: string): Promise<boolean>
-  /** O número do contrato é definido na gravação. */
-  inserir(contrato: Omit<Contrato, 'numero'>, auditoria: RegistroAuditoria): Promise<void>
+  /** Destas impressoras, quais estão em um contrato. */
+  impressorasInstaladas(impressoraIds: string[]): Promise<string[]>
+  /** Grava o contrato e as impressoras dele. O número é definido na gravação. */
+  inserir(
+    contrato: Omit<Contrato, 'numero'>,
+    instalacoes: NovaInstalacao[],
+    auditoria: RegistroAuditoria,
+  ): Promise<void>
   /** Grava o contrato e, se informadas, as instalações alteradas junto com ele. */
   alterar(contrato: Contrato, instalacoes: Instalacao[], auditoria: RegistroAuditoria): Promise<void>
   /** Grava a instalação nova ou alterada e o status da impressora. */

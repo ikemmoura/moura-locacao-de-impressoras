@@ -3,14 +3,15 @@ import { useState, type ReactNode } from 'react'
 import type { ContratoDetalhado, InstalacaoDetalhada } from '../../../../shared/dominio/contrato'
 import { hojeNoBrasil } from '../../../../shared/dominio/data'
 import { lerCentavos } from '../../../../shared/dominio/dinheiro'
-import { disponiveis, nomeDoModelo, type Modelo } from '../../../../shared/dominio/modelo'
+import { setoresDe } from '../../../../shared/dominio/setor'
 import { api, ErroApi } from '../../compartilhado/api'
 import { lerCampo, lerContador } from '../../compartilhado/numeros'
-import { Campo, EscolhaComBusca, JanelaFormulario } from '../../compartilhado/ui'
-import { CampoDeSerie } from './CampoDeSerie'
+import { Campo, JanelaFormulario } from '../../compartilhado/ui'
+import { CamposDaImpressora } from './CamposDaImpressora'
 import { CamposDeCondicoes } from './CamposDeCondicoes'
 import { CampoDeSetor } from './CampoDeSetor'
-import { CONDICOES_EM_BRANCO, condicoesParaTexto, lerCondicoes } from './condicoes'
+import { condicoesParaTexto, lerCondicoes } from './condicoes'
+import { impressoraEmBranco, lerImpressora } from './impressoraDigitada'
 
 type Props = { contrato: ContratoDetalhado; fechar: () => void }
 type PropsInstalacao = Props & { instalacao: InstalacaoDetalhada }
@@ -41,57 +42,19 @@ function lerObrigatorio(contador: string, campo: string, mensagem: string) {
   return lerContador(contador, campo)
 }
 
-function descreverModelo(m: Modelo) {
-  const livres = disponiveis(m)
-  return `${nomeDoModelo(m)}, ${livres} ${livres === 1 ? 'disponível' : 'disponíveis'}`
-}
-
 export function InstalarImpressora({ contrato, fechar }: Props) {
-  const [modelo, setModelo] = useState<Modelo>()
-  const [numeroSerie, setNumeroSerie] = useState('')
-  const [setor, setSetor] = useState('')
+  const [impressora, setImpressora] = useState(() => impressoraEmBranco())
   const [instaladaEm, setData] = useState(hojeNoBrasil())
-  const [condicoes, setCondicoes] = useState(CONDICOES_EM_BRANCO)
-  const [contador, setContador] = useState('')
-
-  async function enviar() {
-    if (!modelo) throw new ErroApi('Escolha o modelo', 400, 'modeloId')
-    return api(`/contratos/${contrato.id}/instalacoes`, 'POST', {
-      modeloId: modelo.id,
-      numeroSerie,
-      setor,
-      instaladaEm,
-      ...lerCondicoes(condicoes),
-      contadorInicial: lerContador(contador, 'contadorInicial'),
-    })
-  }
+  const enviar = async () =>
+    api(`/contratos/${contrato.id}/instalacoes`, 'POST', { ...lerImpressora(impressora), instaladaEm })
   return (
     <JanelaDeAcao titulo="Instalar impressora" botao="Instalar" fechar={fechar} enviar={enviar}>
-      <div className="sm:col-span-2">
-        <EscolhaComBusca<Modelo>
-          rotulo="Modelo"
-          nome="modeloId"
-          rota="/modelos"
-          descrever={descreverModelo}
-          escolhido={modelo}
-          escolher={setModelo}
-        />
-      </div>
-      <CampoDeSerie modelo={modelo} valor={numeroSerie} mudar={setNumeroSerie} />
-      <CamposDeCondicoes valores={condicoes} mudar={setCondicoes} />
-      <CampoDeSetor contrato={contrato} valor={setor} mudar={setSetor} />
-      <Campo rotulo="Instalada em" nome="instaladaEm" type="date" value={instaladaEm} mudar={setData} />
-      <CampoDeContador
-        rotulo="Contador inicial"
-        nome="contadorInicial"
-        valor={contador}
-        mudar={setContador}
+      <CamposDaImpressora
+        valor={impressora}
+        mudar={setImpressora}
+        setores={setoresDe(contrato.instalacoes)}
       />
-      {condicoes.tipo === 'paginas' && (
-        <p className="text-sm text-suave sm:col-span-2">
-          Se ela já está no cliente, use o contador da última cobrança feita fora do sistema.
-        </p>
-      )}
+      <Campo rotulo="Instalada em" nome="instaladaEm" type="date" value={instaladaEm} mudar={setData} />
     </JanelaDeAcao>
   )
 }
@@ -136,7 +99,7 @@ export function AlterarInstalacao({ contrato, instalacao, fechar }: PropsInstala
     })
   return (
     <JanelaDeAcao titulo={`Alterar ${instalacao.impressora}`} botao="Salvar" fechar={fechar} enviar={enviar}>
-      <CampoDeSetor contrato={contrato} valor={setor} mudar={setSetor} />
+      <CampoDeSetor setores={setoresDe(contrato.instalacoes)} valor={setor} mudar={setSetor} />
       <CamposDeCondicoes valores={condicoes} mudar={setCondicoes} />
       {passaParaPaginas && (
         <CampoDeContador

@@ -1,4 +1,4 @@
-import { and, count, eq, sql, sum } from 'drizzle-orm'
+import { and, count, eq, sql, sum, type SQL } from 'drizzle-orm'
 import type { ContagemPorStatus, Impressora } from '../../../shared/dominio/impressora'
 import { ErroAplicacao } from '../../aplicacao/erros'
 import type {
@@ -8,7 +8,7 @@ import type {
   RepositorioImpressoras,
 } from '../../aplicacao/portas'
 import { agora, type Banco } from './banco'
-import { filtroDeBusca, textoDeBusca } from './busca'
+import { filtroDeBusca, naLista, textoDeBusca } from './busca'
 import { impressoras, modelos } from './tabelas'
 
 const SERIE_REPETIDA = new ErroAplicacao(
@@ -64,8 +64,8 @@ export class RepositorioImpressorasD1 implements RepositorioImpressoras {
     return this.selecionar().where(eq(impressoras.id, id)).get()
   }
 
-  buscarPorSerie(numeroSerie: string): Promise<Impressora | undefined> {
-    return this.selecionar().where(eq(impressoras.numeroSerie, numeroSerie)).get()
+  buscarPorSeries(numerosSerie: string[]): Promise<Impressora[]> {
+    return this.selecionar().where(naLista(impressoras.numeroSerie, numerosSerie)).all()
   }
 
   /** As que ainda não têm número de série contam como disponíveis. */
@@ -82,7 +82,7 @@ export class RepositorioImpressorasD1 implements RepositorioImpressoras {
   }
 
   async inserir(impressora: Impressora, auditoria: RegistroAuditoria) {
-    await this.banco.gravar([inserirImpressora(this.banco, impressora)], auditoria, SERIE_REPETIDA)
+    await this.banco.gravar([inserirImpressoras([impressora])], auditoria, SERIE_REPETIDA)
   }
 
   async alterar(impressora: Impressora, auditoria: RegistroAuditoria) {
@@ -101,8 +101,14 @@ export class RepositorioImpressorasD1 implements RepositorioImpressoras {
   }
 }
 
-export const inserirImpressora = (banco: Banco, impressora: Impressora) =>
-  banco.consultas.insert(impressoras).values(paraLinha(impressora))
+export function inserirImpressoras(novas: Impressora[]): SQL {
+  return sql`
+    INSERT INTO impressoras (id, modelo_id, numero_serie, patrimonio, status, data_compra,
+      valor_compra_centavos, observacoes, busca)
+    SELECT value->>'id', value->>'modeloId', value->>'numeroSerie', value->>'patrimonio', value->>'status',
+      value->>'dataCompra', value->>'valorCompraCentavos', value->>'observacoes', value->>'busca'
+    FROM json_each(${JSON.stringify(novas.map(paraLinha))})`
+}
 
 /** Marca e modelo são do modelo. */
 function paraLinha({ marca: _marca, modelo: _modelo, ...campos }: Impressora) {

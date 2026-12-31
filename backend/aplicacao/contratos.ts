@@ -1,6 +1,7 @@
 import type {
   AlteracaoInstalacao,
   DadosInstalacao,
+  DadosNovoContrato,
   DadosReajuste,
   DadosRetirada,
 } from '../../shared/contratos/contrato'
@@ -13,19 +14,16 @@ import {
   ultimaCompetenciaEmUso,
   type Contrato,
   type ContratoDetalhado,
-  type DadosContrato,
   type Instalacao,
   type ResumoContrato,
   type TermosContrato,
 } from '../../shared/dominio/contrato'
 import { formatarCompetencia, formatarData } from '../../shared/dominio/data'
 import { contadorDePartida, descreverContador } from '../../shared/dominio/leitura'
-import { type Impressora } from '../../shared/dominio/impressora'
-import { nomeDoModelo } from '../../shared/dominio/modelo'
 import type { Usuario } from '../../shared/dominio/usuario'
 import { ErroAplicacao } from './erros'
+import { EscolhaDeMaquinas } from './maquinas'
 import { montarPagina, recorteDaPagina } from './paginacao'
-import { exigirMaquinaSemSerie } from './modelos'
 import { exigirPermissao } from './permissao'
 import type {
   GeradorDeId,
@@ -40,14 +38,18 @@ import type {
 const invalido = (mensagem: string, campo?: string) => new ErroAplicacao('invalido', mensagem, campo)
 
 export class CasosDeUsoContratos {
+  private readonly maquinas: EscolhaDeMaquinas
+
   constructor(
     private readonly contratos: RepositorioContratos,
     private readonly clientes: Pick<RepositorioClientes, 'buscar'>,
-    private readonly impressoras: Pick<RepositorioImpressoras, 'buscarPorSerie'>,
-    private readonly modelos: Pick<RepositorioModelos, 'buscar'>,
+    impressoras: Pick<RepositorioImpressoras, 'buscarPorSeries'>,
+    modelos: Pick<RepositorioModelos, 'buscarVarios'>,
     private readonly leituras: Pick<RepositorioLeituras, 'daInstalacao'>,
     private readonly novoId: GeradorDeId,
-  ) {}
+  ) {
+    this.maquinas = new EscolhaDeMaquinas(contratos, impressoras, modelos, novoId)
+  }
 
   async listar(
     ator: Usuario,
@@ -65,12 +67,23 @@ export class CasosDeUsoContratos {
     return contrato
   }
 
-  async criar(ator: Usuario, dados: DadosContrato): Promise<ContratoDetalhado> {
+  /** Cria o contrato já com as impressoras: ou grava tudo, ou nada. */
+  async criar(ator: Usuario, { impressoras, ...dados }: DadosNovoContrato): Promise<ContratoDetalhado> {
     exigirPermissao(ator, 'contratos')
     const cliente = await this.clientes.buscar(dados.clienteId)
     if (!cliente?.ativo) throw invalido('Escolha um cliente ativo', 'clienteId')
     const contrato = { ...dados, id: this.novoId(), ultimoReajuste: null, encerradoEm: null }
-    await this.contratos.inserir(contrato, auditoria(ator, 'criar', contrato.id, contrato))
+    const maquinas = await this.maquinas.escolher(
+      impressoras,
+      (campo, indice) => `impressoras.${indice}.${campo}`,
+    )
+    const instalacoes = impressoras.map((dadosDaImpressora, i) => {
+      const { impressoraId, nova } = maquinas[i]!
+      const pedida = { ...dadosDaImpressora, instaladaEm: contrato.inicio }
+      return { instalacao: this.montarInstalacao(contrato.id, impressoraId, pedida), nova }
+    })
+    const registro = auditoria(ator, 'criar', contrato.id, { ...contrato, impressoras })
+    await this.contratos.inserir(contrato, instalacoes, registro)
     return this.buscar(ator, contrato.id)
   }
 
@@ -87,26 +100,14 @@ export class CasosDeUsoContratos {
     return this.buscar(ator, id)
   }
 
-  async instalar(
-    ator: Usuario,
-    id: string,
-    { modeloId, numeroSerie, ...dados }: DadosInstalacao,
-  ): Promise<ContratoDetalhado> {
+  async instalar(ator: Usuario, id: string, dados: DadosInstalacao): Promise<ContratoDetalhado> {
     const contrato = await this.buscarAtivo(ator, id)
     if (dados.instaladaEm < contrato.inicio)
       throw invalido(`O contrato começa em ${formatarData(contrato.inicio)}`, 'instaladaEm')
-    const { impressoraId, nova } = await this.escolherMaquina(modeloId, numeroSerie)
-
-    const instalacao: Instalacao = {
-      ...dados,
-      id: this.novoId(),
-      contratoId: id,
-      impressoraId,
-      retiradaEm: null,
-      contadorFinal: null,
-    }
-    const registro = auditoria(ator, 'instalar', id, { ...instalacao, numeroSerie })
-    await this.contratos.gravarInstalacao(instalacao, 'locada', registro, nova)
+    const [maquina] = await this.maquinas.escolher([dados])
+    const instalacao = this.montarInstalacao(id, maquina!.impressoraId, dados)
+    const registro = auditoria(ator, 'instalar', id, { ...instalacao, numeroSerie: dados.numeroSerie })
+    await this.contratos.gravarInstalacao(instalacao, 'locada', registro, maquina!.nova)
     return this.buscar(ator, id)
   }
 
@@ -191,47 +192,25 @@ export class CasosDeUsoContratos {
     return this.buscar(ator, id)
   }
 
+  private montarInstalacao(
+    contratoId: string,
+    impressoraId: string,
+    { modeloId: _modelo, numeroSerie: _serie, ...dados }: DadosInstalacao,
+  ): Instalacao {
+    return {
+      ...dados,
+      id: this.novoId(),
+      contratoId,
+      impressoraId,
+      retiradaEm: null,
+      contadorFinal: null,
+    }
+  }
+
   private async buscarAtivo(ator: Usuario, id: string): Promise<ContratoDetalhado> {
     const contrato = await this.buscar(ator, id)
     if (contrato.encerradoEm) throw new ErroAplicacao('conflito', 'Este contrato já foi encerrado')
     return contrato
-  }
-
-  /** Uma máquina que voltou é reconhecida pelo número de série; um número novo a tira da quantidade. */
-  private async escolherMaquina(
-    modeloId: string,
-    numeroSerie: string,
-  ): Promise<{ impressoraId: string; nova?: Impressora }> {
-    const conhecida = await this.impressoras.buscarPorSerie(numeroSerie)
-    if (conhecida) {
-      await this.conferirLivre(conhecida, modeloId)
-      return { impressoraId: conhecida.id }
-    }
-    const { marca, modelo } = await exigirMaquinaSemSerie(this.modelos, modeloId)
-    const id = this.novoId()
-    const nova: Impressora = {
-      id,
-      modeloId,
-      marca,
-      modelo,
-      numeroSerie,
-      patrimonio: null,
-      status: 'locada',
-      dataCompra: null,
-      valorCompraCentavos: null,
-      observacoes: null,
-    }
-    return { impressoraId: id, nova }
-  }
-
-  private async conferirLivre(impressora: Impressora, modeloId: string) {
-    const recusar = (motivo: string) => {
-      throw new ErroAplicacao('conflito', motivo, 'numeroSerie')
-    }
-    if (impressora.modeloId !== modeloId) recusar(`Este número de série é de uma ${nomeDoModelo(impressora)}`)
-    if (await this.contratos.impressoraEstaInstalada(impressora.id))
-      recusar('A impressora com este número de série já está em um contrato')
-    if (impressora.status === 'baixada') recusar('Esta impressora foi baixada')
   }
 
   /** De valor fixo para páginas: o que foi impresso até aqui não pode ser cobrado. */

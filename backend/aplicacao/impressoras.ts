@@ -12,7 +12,7 @@ export class CasosDeUsoImpressoras {
   constructor(
     private readonly impressoras: RepositorioImpressoras,
     private readonly modelos: Pick<RepositorioModelos, 'buscar'>,
-    private readonly contratos: Pick<RepositorioContratos, 'impressoraEstaInstalada'>,
+    private readonly contratos: Pick<RepositorioContratos, 'impressorasInstaladas'>,
     private readonly novoId: GeradorDeId,
   ) {}
 
@@ -35,7 +35,7 @@ export class CasosDeUsoImpressoras {
     { modeloId, ...dados }: DadosImpressora & { modeloId: string },
   ): Promise<Impressora> {
     exigirPermissao(ator, 'impressoras')
-    const { marca, modelo } = await exigirMaquinaSemSerie(this.modelos, modeloId)
+    const { marca, modelo } = exigirMaquinaSemSerie(await this.modelos.buscar(modeloId))
     const impressora = { ...dados, id: this.novoId(), modeloId, marca, modelo }
     await this.impressoras.inserir(impressora, {
       usuarioId: ator.id,
@@ -51,7 +51,7 @@ export class CasosDeUsoImpressoras {
     exigirPermissao(ator, 'impressoras')
     const antes = await this.buscar(id)
     const mudouStatus = antes.status !== dados.status
-    if (mudouStatus && (await this.contratos.impressoraEstaInstalada(id)))
+    if (mudouStatus && (await this.contratos.impressorasInstaladas([id])).length)
       throw new ErroAplicacao(
         'conflito',
         'Esta impressora está em um contrato. Faça a retirada por lá.',

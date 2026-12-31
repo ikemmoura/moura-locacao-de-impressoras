@@ -6,7 +6,7 @@ import { formatarData, hojeNoBrasil } from '../../../../shared/dominio/data'
 import { formatarReais } from '../../../../shared/dominio/dinheiro'
 import { Aviso, Botao, CampoBusca, Filtro, Paginacao, Tabela, Titulo, Vazio } from '../../compartilhado/ui'
 import { useLista } from '../../compartilhado/useLista'
-import { FormularioContrato } from './FormularioContrato'
+import { NovoContrato } from './NovoContrato'
 
 export function PaginaContratos() {
   const { data, error, filtros, filtrar } = useLista<ResumoContrato>('contratos')
@@ -76,7 +76,7 @@ export function PaginaContratos() {
           </Vazio>
         ))}
       {data && <Paginacao {...data} mudar={(p) => filtrar('pagina', String(p))} />}
-      {criando && <FormularioContrato fechar={() => setCriando(false)} aoSalvar={abrir} />}
+      {criando && <NovoContrato fechar={() => setCriando(false)} aoCriar={abrir} />}
     </>
   )
 }

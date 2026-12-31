@@ -66,7 +66,7 @@ const contarStatus = (impressoras: Impressora[]) => {
 
 export class ImpressorasEmMemoria extends EmMemoria<Impressora> implements RepositorioImpressoras {
   listar = async (filtro: Parameters<RepositorioImpressoras['listar']>[0]) => this.recortar(filtro)
-  buscarPorSerie = async (serie: string) => this.itens.find((i) => i.numeroSerie === serie)
+  buscarPorSeries = async (series: string[]) => this.itens.filter((i) => series.includes(i.numeroSerie))
   contarPorStatus = async () => contarStatus(this.itens)
   inserir = async (nova: Impressora, auditoria: RegistroAuditoria) => this.guardar([nova], auditoria)
 }
@@ -84,6 +84,7 @@ export class ModelosEmMemoria implements RepositorioModelos {
     return { itens: this.itens.map(this.contar), total: this.itens.length }
   }
   buscar = async (id: string) => this.itens.filter((m) => m.id === id).map(this.contar)[0]
+  buscarVarios = async (ids: string[]) => this.itens.filter((m) => ids.includes(m.id)).map(this.contar)
   nomes = async () => this.itens
   inserir = async (novos: ModeloCadastrado[], auditoria: RegistroAuditoria) => {
     this.itens.push(...novos)
@@ -119,10 +120,17 @@ export class ContratosEmMemoria implements RepositorioContratos {
   buscar = async (id: string) => structuredClone(this.itens.find((c) => c.id === id))
   competenciasCobradas = async () => this.cobradas
   clienteTemContratoAtivo = async (id: string) => this.itens.some((c) => c.clienteId === id && !c.encerradoEm)
-  impressoraEstaInstalada = async (id: string) =>
-    this.itens.some((c) => c.instalacoes.some((i) => i.impressoraId === id && !i.retiradaEm))
-  inserir: RepositorioContratos['inserir'] = async (contrato, auditoria) => {
+  impressorasInstaladas = async (ids: string[]) =>
+    this.itens
+      .flatMap((c) => c.instalacoes)
+      .filter((i) => ids.includes(i.impressoraId) && !i.retiradaEm)
+      .map((i) => i.impressoraId)
+  inserir: RepositorioContratos['inserir'] = async (contrato, instalacoes, auditoria) => {
     this.itens.push({ ...contrato, numero: this.itens.length + 1, clienteNome: 'Sol', instalacoes: [] })
+    for (const { instalacao, nova } of instalacoes) {
+      if (nova) this.novas.push(nova)
+      this.trocar(instalacao)
+    }
     this.auditorias.push(auditoria)
   }
   alterar: RepositorioContratos['alterar'] = async (contrato, instalacoes, auditoria) => {

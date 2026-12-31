@@ -175,9 +175,11 @@ erDiagram
 
 O próprio banco impede o que mais daria prejuízo: a mesma impressora em dois contratos, o mesmo mês cobrado duas vezes (cobrança ou despesa fixa) e estoque negativo.
 
-**Modelo e máquina:** o cadastro é do modelo, com a quantidade. Uma linha em `impressoras` é uma máquina com número de série e nasce na primeira instalação em um contrato, ou em "Informar número de série", na página do modelo. Só ela pode ter leituras. As máquinas sem número contam como disponíveis. Um número novo é recusado quando toda a quantidade já tem número. Um número conhecido reaproveita a máquina, com o histórico. A regra está em `shared/dominio/modelo.ts`.
+**Modelo e máquina:** o cadastro é do modelo, com a quantidade. Uma linha em `impressoras` é uma máquina com número de série e nasce ao entrar em um contrato, ou em "Informar número de série", na página do modelo. Só ela pode ter leituras. As máquinas sem número contam como disponíveis. Um número novo é recusado quando toda a quantidade já tem número. Um número conhecido reaproveita a máquina, com o histórico. A regra está em `shared/dominio/modelo.ts`.
 
 ## 6. Do contrato ao recebimento
+
+**Contrato de uma vez:** `POST /api/contratos` recebe o cliente, o vencimento e a lista de impressoras, instaladas no dia em que o contrato começa. Tudo vai em uma gravação só: se uma impressora não pode entrar, nada é gravado, e o erro aponta qual é (`impressoras.1.numeroSerie`). Quem confere os números de série e as quantidades é `backend/aplicacao/maquinas.ts`, também usado ao instalar uma impressora depois.
 
 ```mermaid
 flowchart TB

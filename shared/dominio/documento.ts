@@ -3,6 +3,13 @@ export function limparDocumento(texto: string): string {
   return texto.toUpperCase().replace(/[^0-9A-Z]/g, '')
 }
 
+/** 11 números são um CPF; mais que isso, um CNPJ. Incompleto não muda o que já se sabia. */
+export function tipoPeloDocumento(texto: string, atual: 'PF' | 'PJ'): 'PF' | 'PJ' {
+  const documento = limparDocumento(texto)
+  if (documento.length > 11) return 'PJ'
+  return /^\d{11}$/.test(documento) ? 'PF' : atual
+}
+
 export function cpfValido(cpf: string): boolean {
   if (!/^\d{11}$/.test(cpf) || /^(\d)\1+$/.test(cpf)) return false
   const digito = (n: number) => {

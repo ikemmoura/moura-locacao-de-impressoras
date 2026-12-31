@@ -18,6 +18,10 @@ export function palavrasDaBusca(digitado = ''): string[] {
   return numeroPontuado ? [texto.replace(/\D/g, '')] : texto.split(' ').slice(0, MAX_PALAVRAS)
 }
 
+/** Um único parâmetro para a lista toda: o D1 limita parâmetros por consulta. */
+export const naLista = (coluna: SQLiteColumn, valores: string[]): SQL =>
+  sql`${coluna} IN (SELECT value FROM json_each(${JSON.stringify(valores)}))`
+
 /** Todas as palavras precisam aparecer, em qualquer ordem. */
 export function filtroDeBusca(coluna: SQLiteColumn | SQL, digitado?: string): SQL | undefined {
   const palavras = palavrasDaBusca(digitado)

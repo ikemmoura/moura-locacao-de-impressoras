@@ -4,7 +4,7 @@ import { chaveDoModelo, type Modelo, type ModeloCadastrado } from '../../../shar
 import { ErroAplicacao } from '../../aplicacao/erros'
 import type { Recorte, RegistroAuditoria, RepositorioModelos } from '../../aplicacao/portas'
 import type { Banco } from './banco'
-import { filtroDeBusca } from './busca'
+import { filtroDeBusca, naLista } from './busca'
 import { modelos } from './tabelas'
 
 const MODELO_REPETIDO = new ErroAplicacao('conflito', 'Este modelo já está cadastrado', 'modelo')
@@ -28,6 +28,11 @@ export class RepositorioModelosD1 implements RepositorioModelos {
   async buscar(id: string) {
     const linha = await this.selecionar().where(eq(modelos.id, id)).get()
     return linha && paraModelo(linha)
+  }
+
+  async buscarVarios(ids: string[]) {
+    const linhas = await this.selecionar().where(naLista(modelos.id, ids))
+    return linhas.map(paraModelo)
   }
 
   nomes() {

@@ -18,7 +18,7 @@ beforeEach(() => {
   impressoras = new CasosDeUsoImpressoras(
     repositorio,
     new ModelosEmMemoria(repositorio, [hp]),
-    { impressoraEstaInstalada: async () => instalada },
+    { impressorasInstaladas: async (ids) => (instalada ? ids : []) },
     idsEmSequencia(),
   )
 })

@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, test } from 'vitest'
 import { esquemaCliente } from '../../shared/contratos/cliente'
-import type { DadosInstalacao, DadosRetirada } from '../../shared/contratos/contrato'
+import type { DadosInstalacao, DadosNovoContrato, DadosRetirada } from '../../shared/contratos/contrato'
 import type { Impressora } from '../../shared/dominio/impressora'
-import type { DadosContrato } from '../../shared/dominio/contrato'
 import { CasosDeUsoContratos } from './contratos'
 import {
   ClientesEmMemoria,
@@ -16,13 +15,14 @@ import {
 
 const ator = usuarioCom('financeiro')
 const paginas = { franquia: 3000, preco: 800 }
-const termos: DadosContrato = {
+const termos: DadosNovoContrato = {
   clienteId: 'sol',
   inicio: '2026-01-10',
   vigenciaAte: null,
   primeiraCompetencia: '2026-01',
   diaVencimento: 10,
   observacoes: null,
+  impressoras: [],
 }
 const instalacao = (parte: Partial<DadosInstalacao> = {}): DadosInstalacao => ({
   modeloId: 'm1',
@@ -86,6 +86,33 @@ test('cria só para cliente ativo', async () => {
   expect(await contratos.criar(ator, termos)).toMatchObject({ numero: 1, encerradoEm: null })
   await expect(contratos.criar(ator, { ...termos, clienteId: 'inativo' })).rejects.toMatchObject({
     campo: 'clienteId',
+  })
+})
+describe('criar já com as impressoras', () => {
+  const impressora = (numeroSerie: string, parte: Partial<DadosInstalacao> = {}) => {
+    const { instaladaEm: _, ...dados } = instalacao({ numeroSerie, ...parte })
+    return dados
+  }
+  const criar = (...impressoras: DadosNovoContrato['impressoras']) =>
+    contratos.criar(ator, { ...termos, impressoras })
+
+  test('instala todas no dia em que o contrato começa', async () => {
+    const nova = impressora('S9', { setor: 'Saúde', paginas, valorMensalCentavos: 18_000 })
+    const { id, instalacoes } = await criar(impressora('S1'), nova)
+    expect(instalacoes).toMatchObject([
+      { contratoId: id, impressoraId: 'p1', instaladaEm: termos.inicio, valorMensalCentavos: 30_000 },
+      { setor: 'Saúde', paginas, valorMensalCentavos: 18_000 },
+    ])
+    expect(repositorio.novas).toMatchObject([{ numeroSerie: 'S9', status: 'locada' }])
+    expect(repositorio.auditorias).toHaveLength(1)
+  })
+  test('se uma não pode, nada é gravado, e o erro diz qual', async () => {
+    const recusa = { campo: 'impressoras.1.numeroSerie' }
+    await expect(criar(impressora('S9'), impressora('S2'))).rejects.toMatchObject(recusa)
+    await expect(criar(impressora('S9'), impressora('S9'))).rejects.toThrow('repetido')
+    // Só uma das duas máquinas do modelo ainda está sem número.
+    await expect(criar(impressora('S8'), impressora('S9'))).rejects.toMatchObject(recusa)
+    expect(repositorio.itens).toEqual([])
   })
 })
 test('altera os termos', async () => {

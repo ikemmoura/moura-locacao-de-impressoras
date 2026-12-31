@@ -15,9 +15,11 @@ type Props<T> = {
   descrever: (item: T) => string
   escolhido: T | undefined
   escolher: (item: T | undefined) => void
+  /** O que fazer quando a busca não acha nada. */
+  seNaoAchar?: string
 }
 
-/** Escolhe um registro (cliente, impressora) digitando parte dele. */
+/** Escolhe um registro (cliente, modelo) digitando parte dele. As opções aparecem ao entrar no campo. */
 export function EscolhaComBusca<T extends { id: string }>({
   rotulo,
   nome,
@@ -25,8 +27,10 @@ export function EscolhaComBusca<T extends { id: string }>({
   descrever,
   escolhido,
   escolher,
+  seNaoAchar = '',
 }: Props<T>) {
   const [texto, setTexto] = useState('')
+  const [aberta, setAberta] = useState(false)
   const { data, error } = useQuery({
     queryKey: ['escolha', rota, texto],
     queryFn: () => api<Pagina<T>>(`${rota}${rota.includes('?') ? '&' : '?'}q=${encodeURIComponent(texto)}`),
@@ -46,7 +50,7 @@ export function EscolhaComBusca<T extends { id: string }>({
       </div>
     )
   return (
-    <div>
+    <div onFocus={() => setAberta(true)}>
       <Campo
         rotulo={rotulo}
         nome={nome}
@@ -55,21 +59,25 @@ export function EscolhaComBusca<T extends { id: string }>({
         value={texto}
         mudar={setTexto}
       />
-      <ul className="mt-1 divide-y divide-linha overflow-hidden rounded-md border border-linha">
-        {error && <li className="px-3 py-2 text-sm text-erro">{error.message}</li>}
-        {data?.itens.length === 0 && <li className="px-3 py-2 text-sm text-suave">Nada encontrado.</li>}
-        {data?.itens.slice(0, MAX_OPCOES).map((item) => (
-          <li key={item.id}>
-            <button
-              type="button"
-              className="w-full px-3 py-2 text-left hover:bg-marca-clara"
-              onClick={() => escolher(item)}
-            >
-              {descrever(item)}
-            </button>
-          </li>
-        ))}
-      </ul>
+      {aberta && (
+        <ul className="mt-1 divide-y divide-linha overflow-hidden rounded-md border border-linha">
+          {error && <li className="px-3 py-2 text-sm text-erro">{error.message}</li>}
+          {data?.itens.length === 0 && (
+            <li className="px-3 py-2 text-sm text-suave">Nada encontrado. {seNaoAchar}</li>
+          )}
+          {data?.itens.slice(0, MAX_OPCOES).map((item) => (
+            <li key={item.id}>
+              <button
+                type="button"
+                className="w-full px-3 py-2 text-left hover:bg-marca-clara"
+                onClick={() => escolher(item)}
+              >
+                {descrever(item)}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }

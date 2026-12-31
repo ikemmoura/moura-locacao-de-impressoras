@@ -84,21 +84,102 @@ test('contrato antigo começa a ser cobrado no mês atual, e o novo no mês do i
   ])
   expect(mesesParaComecar('2026-05-10', '2026-05-15').map(([m]) => m)).toEqual(['2026-05', '2026-06'])
 })
-test('cria contrato sem perguntar o tipo de cobrança, que é de cada impressora', async () => {
+const escolher = async (rotulo: string, opcao: string | RegExp) => {
+  await userEvent.click(screen.getByLabelText(rotulo))
+  await clicar(opcao)
+}
+const digitar = (rotulo: string, texto: string, indice = 0) =>
+  userEvent.type(screen.getAllByLabelText(rotulo)[indice]!, texto)
+
+async function abrirNovo(rotas = {}) {
   const chamadas = simularApi({
     'GET /contratos': pagina([]),
     'GET /clientes': pagina([sol]),
-    'POST /contratos': base,
+    ...rotasDeModelo,
+    ...rotas,
   })
   renderizar(<PaginaContratos />)
   await clicar('Novo contrato')
-  await clicar('Escola Sol')
-  expect(screen.getByText(/O tipo de cobrança e o valor de cada impressora/)).toBeTruthy()
+  return chamadas
+}
+
+test('cria o contrato de uma vez, com cliente, vencimento e impressoras', async () => {
+  const chamadas = await abrirNovo({ 'POST /contratos': base })
+  await escolher('Cliente', 'Escola Sol')
+  await escolher('Modelo', /Epson L15150/)
+  await digitar('Número de série', 'S1')
+  await digitar('Setor', 'Educação')
+  await digitar('Valor mensal (R$)', '300')
+  // A segunda já vem com o mesmo modelo, mas sem o valor.
+  await clicar('Adicionar impressora')
+  await digitar('Número de série', 'S2', 1)
+  await userEvent.selectOptions(screen.getAllByLabelText('Cobrança')[1]!, 'paginas')
+  await digitar('Valor mínimo mensal (R$)', '180')
+  await digitar('Páginas incluídas', '1500')
+  await digitar('Página excedente (R$)', '0,07')
+  await digitar('Contador inicial', '900')
   await clicar('Salvar')
   await janelaFechou()
   expect(chamadas.find((c) => c.metodo === 'POST')!.corpo).toMatchObject({
     clienteId: 'sol',
     diaVencimento: 10,
+    inicio: hojeNoBrasil(),
+    impressoras: [
+      {
+        modeloId: 'm2',
+        numeroSerie: 'S1',
+        setor: 'Educação',
+        valorMensalCentavos: 30_000,
+        paginas: null,
+        contadorInicial: 0,
+      },
+      {
+        modeloId: 'm2',
+        numeroSerie: 'S2',
+        valorMensalCentavos: 18_000,
+        paginas: { franquia: 1500, preco: 700 },
+        contadorInicial: 900,
+      },
+    ],
+  })
+})
+test('o erro diz de qual impressora é, e destaca só o campo dela', async () => {
+  const recusa = { erro: 'Número de série repetido', campo: 'impressoras.1.numeroSerie' }
+  await abrirNovo({ 'POST /contratos': { status: 409, corpo: recusa } })
+  await escolher('Cliente', 'Escola Sol')
+  await clicar('Salvar')
+  expect((await screen.findByRole('alert')).textContent).toBe('Impressora 1: Escolha o modelo')
+  await escolher('Modelo', /Epson L15150/)
+  await digitar('Valor mensal (R$)', '300')
+  await clicar('Adicionar impressora')
+  await digitar('Valor mensal (R$)', '300', 1)
+  await clicar('Salvar')
+  expect(await screen.findByText('Impressora 2: Número de série repetido')).toBeTruthy()
+  const invalidos = screen.getAllByLabelText('Número de série').map((c) => c.getAttribute('aria-invalid'))
+  expect(invalidos).toEqual([null, 'true'])
+})
+test('erro em um campo de "Mais opções" abre a seção; dá para criar sem impressoras', async () => {
+  const recusa = { erro: 'O fim da vigência deve ser depois do início', campo: 'vigenciaAte' }
+  const chamadas = await abrirNovo({ 'POST /contratos': { status: 400, corpo: recusa } })
+  const secao = screen.getByText('Mais opções').closest('details')!
+  expect(secao.open).toBe(false)
+  await escolher('Cliente', 'Escola Sol')
+  await clicar('Remover impressora 1')
+  await clicar('Salvar')
+  await waitFor(() => expect(secao.open).toBe(true))
+  expect(chamadas.find((c) => c.metodo === 'POST')!.corpo).toMatchObject({ impressoras: [] })
+})
+test('edita o vencimento do contrato', async () => {
+  const chamadas = abrirContrato({ ...base, instalacoes: [] }, { 'PUT /contratos/c1': base })
+  await clicar('Editar')
+  await userEvent.clear(screen.getByLabelText('Dia do vencimento'))
+  await digitar('Dia do vencimento', '15')
+  await clicar('Salvar')
+  await janelaFechou()
+  expect(chamadas.find((c) => c.metodo === 'PUT')!.corpo).toEqual({
+    diaVencimento: 15,
+    vigenciaAte: '',
+    observacoes: '',
   })
 })
 test('num contrato com impressora fixa, instala outra por páginas', async () => {
@@ -108,7 +189,7 @@ test('num contrato com impressora fixa, instala outra por páginas', async () =>
   )
   expect(await screen.findByText(/^3.000 páginas incluídas, depois R\$/)).toBeTruthy()
   await clicar('Instalar impressora')
-  await clicar(/Epson L15150/)
+  await escolher('Modelo', /Epson L15150/)
   await userEvent.selectOptions(screen.getByLabelText('Cobrança'), 'paginas')
   await clicar('Instalar')
   expect((await screen.findByRole('alert')).textContent).toContain('Valor inválido')
@@ -125,9 +206,7 @@ test('num contrato com impressora fixa, instala outra por páginas', async () =>
   })
 })
 test('sem cliente escolhido, avisa antes de enviar', async () => {
-  const chamadas = simularApi({ 'GET /contratos': pagina([]), 'GET /clientes': pagina([sol]) })
-  renderizar(<PaginaContratos />)
-  await clicar('Novo contrato')
+  const chamadas = await abrirNovo()
   await clicar('Salvar')
   expect((await screen.findByRole('alert')).textContent).toBe('Escolha o cliente')
   expect(chamadas.some((c) => c.metodo === 'POST')).toBe(false)
@@ -138,10 +217,10 @@ test('instala escolhendo o modelo e digitando o número de série', async () => 
     { ...rotasDeModelo, 'POST /contratos/c1/instalacoes': base },
   )
   await clicar('Instalar impressora')
-  await clicar('Epson L15150, 3 disponíveis')
+  await escolher('Modelo', 'Epson L15150, 3 disponíveis')
+  expect(screen.queryByLabelText('Contador inicial')).toBeNull()
   await waitFor(() => expect(document.querySelector('option[value="S2"]')).toBeTruthy())
   await userEvent.type(screen.getByLabelText('Número de série'), 'S9')
-  await userEvent.type(screen.getByLabelText('Contador inicial'), '900')
   await userEvent.type(screen.getByLabelText('Setor'), 'Educação')
   await userEvent.type(screen.getByLabelText('Valor mensal (R$)'), '250,00')
   await clicar('Instalar')
@@ -151,7 +230,7 @@ test('instala escolhendo o modelo e digitando o número de série', async () => 
     numeroSerie: 'S9',
     setor: 'Educação',
     valorMensalCentavos: 25_000,
-    contadorInicial: 900,
+    contadorInicial: 0,
   })
   expect(chamadas.some((c) => c.rota === '/modelos/m2/impressoras?livre=1')).toBe(true)
 })
