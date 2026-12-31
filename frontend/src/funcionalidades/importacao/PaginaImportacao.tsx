@@ -80,7 +80,7 @@ export function PaginaImportacao() {
             valor={tipo}
             opcoes={[
               ['clientes', 'Clientes'],
-              ['impressoras', 'Impressoras'],
+              ['modelos', 'Modelos de impressora'],
             ]}
             mudar={(t) => {
               setTipo(t)
@@ -104,6 +104,8 @@ export function PaginaImportacao() {
           </label>
           {!arquivo && (
             <p className="text-sm text-suave sm:col-span-2">
+              {tipo === 'modelos' &&
+                'Pode ser um modelo por linha, com a quantidade, ou uma impressora por linha: as iguais são somadas. '}
               A primeira linha deve ter os títulos das colunas. Só a primeira aba é lida, e nada é gravado
               antes de você conferir.
             </p>

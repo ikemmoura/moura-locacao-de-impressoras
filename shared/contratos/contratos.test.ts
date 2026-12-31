@@ -4,10 +4,11 @@ import { MAX_LINHAS_IMPORTACAO } from '../dominio/importacao'
 import { esquemaCliente } from './cliente'
 import { esquemaLote } from './importacao'
 import { esquemaImpressora } from './impressora'
+import { esquemaModelo } from './modelo'
 import { esquemaUsuario } from './usuario'
 
 const erro = (esquema: z.ZodType, dado: unknown) => esquema.safeParse(dado).error?.issues[0]?.message
-const impressora = { numeroSerie: 'a1', marca: 'HP', modelo: 'M1' }
+const impressora = { numeroSerie: 'a1' }
 
 test('cliente: limpa os dados e completa o que falta', () => {
   const cliente = esquemaCliente.parse({
@@ -30,15 +31,18 @@ test('cliente: recusa dados inválidos', () => {
   expect(erro(esquemaCliente, { tipo: 'PF', nome: 'A', documento: '11222333000181' })).toBe('CPF inválido')
   expect(erro(esquemaCliente, { tipo: 'PF', nome: 'A', email: 'x' })).toBe('E-mail inválido')
 })
-test('impressora: padroniza a série e valida contador, data e valor', () => {
-  expect(esquemaImpressora.parse(impressora)).toMatchObject({
-    numeroSerie: 'A1',
-    status: 'disponivel',
-    contadorPb: 0,
-  })
-  expect(erro(esquemaImpressora, { ...impressora, contadorPb: -1 })).toBe('Contador não pode ser negativo')
+test('impressora: padroniza a série e valida data e valor', () => {
+  expect(esquemaImpressora.parse(impressora)).toMatchObject({ numeroSerie: 'A1', status: 'disponivel' })
   expect(erro(esquemaImpressora, { ...impressora, dataCompra: '2024-02-31' })).toBe('Data inválida')
-  expect(erro(esquemaImpressora, { ...impressora, valorCompraCentavos: NaN })).toBe('Valor inválido')
+  expect(erro(esquemaImpressora, { ...impressora, valorCompraCentavos: NaN })).toBe(
+    'Valor da compra: valor inválido',
+  )
+})
+test('modelo: quantidade é um número inteiro, não negativo', () => {
+  const modelo = { marca: ' HP ', modelo: 'M1', quantidade: 0 }
+  expect(esquemaModelo.parse(modelo)).toMatchObject({ marca: 'HP', colorida: false, quantidade: 0 })
+  expect(erro(esquemaModelo, { ...modelo, quantidade: -1 })).toBe('Quantidade: não pode ser negativo')
+  expect(erro(esquemaModelo, { ...modelo, quantidade: 1.5 })).toBeTruthy()
 })
 test('usuário: e-mail em minúsculas e perfil conhecido', () => {
   expect(esquemaUsuario.parse({ email: 'A@X.com', nome: 'A', papel: 'admin' }).email).toBe('a@x.com')

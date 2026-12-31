@@ -58,10 +58,7 @@ export function PaginaPainel() {
           <ul className="mt-3 divide-y divide-linha">
             {STATUS_IMPRESSORA.map((s) => (
               <li key={s}>
-                <Link
-                  to={`/impressoras?status=${s}`}
-                  className="flex items-center gap-3 py-3 hover:text-marca"
-                >
+                <Link to="/impressoras" className="flex items-center gap-3 py-3 hover:text-marca">
                   <span className={`size-2.5 rounded-full ${COR_STATUS[s]}`} />
                   <span className="flex-1">{NOME_STATUS[s]}</span>
                   <span className="text-lg font-semibold tabular-nums">{data.impressoras[s]}</span>

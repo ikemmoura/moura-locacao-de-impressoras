@@ -6,11 +6,11 @@ import { PaginaPainel } from './PaginaPainel'
 
 const zerado = { disponivel: 0, locada: 0, manutencao: 0, baixada: 0 }
 
-test('mostra os totais e liga cada status à lista filtrada', async () => {
+test('mostra os totais e liga às impressoras', async () => {
   simularApi({ 'GET /painel': { clientesAtivos: 9, impressoras: { ...zerado, disponivel: 3, locada: 4 } } })
   renderizar(<PaginaPainel />)
   expect(await screen.findByText('7 no total')).toBeTruthy()
-  expect(screen.getByRole('link', { name: /Locada/ }).getAttribute('href')).toBe('/impressoras?status=locada')
+  expect(screen.getByRole('link', { name: /Locada/ }).getAttribute('href')).toBe('/impressoras')
   expect(screen.queryByText('Comece pelos seus cadastros')).toBeNull()
 })
 test('vazio, orienta os primeiros passos conforme o perfil', async () => {

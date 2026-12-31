@@ -1,18 +1,8 @@
 import type { z } from 'zod'
 import { esquemaCliente } from '../../../../shared/contratos/cliente'
-import { esquemaImpressora } from '../../../../shared/contratos/impressora'
+import { esquemaModelo } from '../../../../shared/contratos/modelo'
 import type { Mapa, TipoImportacao } from './campos'
-import {
-  celulaVazia,
-  lerColorida,
-  lerContador,
-  lerData,
-  lerDocumento,
-  lerStatus,
-  lerValorEmCentavos,
-  textoDaCelula,
-  type Celula,
-} from './celula'
+import { celulaVazia, lerColorida, lerDocumento, lerQuantidade, textoDaCelula, type Celula } from './celula'
 
 type LeitorDeCampo = (campo: string) => Celula
 type Convertida = { dado: unknown } | { erro: string }
@@ -39,28 +29,22 @@ function converterCliente(ler: LeitorDeCampo): Convertida {
   }
 }
 
-function converterImpressora(ler: LeitorDeCampo): Convertida {
-  const status = lerStatus(ler('status'))
-  if (!status) return { erro: `Status desconhecido: "${textoDaCelula(ler('status'))}"` }
+function converterModelo(ler: LeitorDeCampo): Convertida {
   const colorida = lerColorida(ler('colorida'))
   if (colorida === undefined)
     return { erro: `Colorida deve ser sim ou não (veio "${textoDaCelula(ler('colorida'))}")` }
   return {
     dado: {
-      ...lerTextos(['numeroSerie', 'patrimonio', 'marca', 'modelo', 'observacoes'], ler),
-      status,
+      ...lerTextos(['marca', 'modelo', 'observacoes'], ler),
       colorida,
-      contadorPb: lerContador(ler('contadorPb')),
-      contadorCor: lerContador(ler('contadorCor')),
-      dataCompra: lerData(ler('dataCompra')),
-      valorCompraCentavos: lerValorEmCentavos(ler('valorCompra')),
+      quantidade: lerQuantidade(ler('quantidade')),
     },
   }
 }
 
 const TIPOS: Record<TipoImportacao, { converter: (ler: LeitorDeCampo) => Convertida; esquema: z.ZodType }> = {
   clientes: { converter: converterCliente, esquema: esquemaCliente },
-  impressoras: { converter: converterImpressora, esquema: esquemaImpressora },
+  modelos: { converter: converterModelo, esquema: esquemaModelo },
 }
 
 /** A primeira linha é o cabeçalho. `numero` é a linha como aparece na planilha. */

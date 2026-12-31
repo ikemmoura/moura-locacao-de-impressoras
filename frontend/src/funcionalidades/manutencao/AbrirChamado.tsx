@@ -26,6 +26,7 @@ export function AbrirChamado({ fechar, aoAbrir }: { fechar: () => void; aoAbrir:
           rotulo="Impressora"
           nome="impressoraId"
           rota="/impressoras"
+          seNaoAchar="Informe o número de série dela em Impressoras, na página do modelo."
           descrever={descreverImpressora}
           escolhido={impressora}
           escolher={setImpressora}

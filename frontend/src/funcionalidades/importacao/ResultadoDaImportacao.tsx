@@ -3,6 +3,8 @@ import type { ResultadoImportacao } from '../../../../shared/contratos/respostas
 import { Botao, classeBotao, Titulo } from '../../compartilhado/ui'
 import type { TipoImportacao } from './campos'
 
+const ROTA: Record<TipoImportacao, string> = { clientes: '/clientes', modelos: '/impressoras' }
+
 type Props = { tipo: TipoImportacao; resultado: ResultadoImportacao; comErro: number; recomecar: () => void }
 
 export function ResultadoDaImportacao({ tipo, resultado, comErro, recomecar }: Props) {
@@ -34,7 +36,7 @@ export function ResultadoDaImportacao({ tipo, resultado, comErro, recomecar }: P
           </details>
         )}
         <div className="flex flex-wrap gap-2">
-          <Link to={`/${tipo}`} className={classeBotao()}>
+          <Link to={ROTA[tipo]} className={classeBotao()}>
             Ver {tipo}
           </Link>
           <Botao variante="secundario" onClick={recomecar}>

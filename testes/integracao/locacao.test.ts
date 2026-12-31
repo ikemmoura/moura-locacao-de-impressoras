@@ -13,8 +13,13 @@ async function criar(rota: string, corpo: unknown) {
 }
 const novoCliente = (nome = 'Sol') =>
   criar('/clientes', { tipo: 'PJ', nome, enderecos: [{ descricao: 'Matriz', logradouro: 'Rua A' }] })
-const novaImpressora = (numeroSerie: string) =>
-  criar('/impressoras', { numeroSerie, marca: 'HP', modelo: 'M1', colorida: true })
+/** "S1" é uma máquina do modelo HP M1, cadastrado só com a quantidade. */
+const novaImpressora = async (numeroSerie: string) => {
+  const modelo = { marca: 'HP', modelo: numeroSerie.replace('S', 'M'), colorida: true, quantidade: 1 }
+  return { modeloId: (await criar('/modelos', modelo)).id as string, numeroSerie }
+}
+const acharImpressora = async (serie: string) =>
+  (await chamar('GET', `/impressoras?q=${serie}`)).corpo.itens[0]
 const novoContrato = (clienteId: string, parte = {}) =>
   criar('/contratos', {
     clienteId,
@@ -27,7 +32,7 @@ const novoContrato = (clienteId: string, parte = {}) =>
   })
 const instalar = (contrato: any, impressora: any, parte = {}) =>
   criar(`/contratos/${contrato.id}/instalacoes`, {
-    impressoraId: impressora.id,
+    ...impressora,
     enderecoId: null,
     valorMensalCentavos: 30_000,
     paginas: null,
@@ -48,11 +53,12 @@ test('contrato fixo: do cadastro ao recebimento', async () => {
   const [cliente, hp] = [await novoCliente(), await novaImpressora('S1')]
   const contrato = await novoContrato(cliente.id)
   expect(contrato).toMatchObject({ numero: 1, clienteNome: 'Sol' })
-  expect((await chamar('GET', '/impressoras?livre=1')).corpo.total).toBe(1)
+  const doModelo = async () => (await chamar('GET', `/modelos/${hp.modeloId}`)).corpo
+  expect(await doModelo()).toMatchObject({ quantidade: 1, contagem: { locada: 0 } })
   const { instalacoes } = await instalar(contrato, hp, { enderecoId: cliente.enderecos[0].id })
   expect(instalacoes[0]).toMatchObject({ impressora: 'HP M1', numeroSerie: 'S1', local: 'Matriz' })
-  expect((await chamar('GET', '/impressoras?livre=1')).corpo.total).toBe(0)
-  expect((await chamar('GET', `/impressoras/${hp.id}`)).corpo.status).toBe('locada')
+  expect(await doModelo()).toMatchObject({ quantidade: 1, contagem: { locada: 1 } })
+  expect(await acharImpressora('S1')).toMatchObject({ status: 'locada', modelo: 'M1', colorida: true })
   expect((await chamar('GET', '/contratos?q=sol')).corpo.itens[0]).toMatchObject({
     impressorasInstaladas: 1,
     valorMensalCentavos: 30_000,
@@ -124,7 +130,7 @@ test('cancelar libera o mês para cobrar de novo', async () => {
   await gerar(RETRASADO)
   const [cobranca] = (await chamar('GET', '/cobrancas')).corpo.itens
   const bloqueado = await chamar('POST', `/contratos/${contrato.id}/instalacoes`, {
-    impressoraId: (await novaImpressora('S2')).id,
+    ...(await novaImpressora('S2')),
     enderecoId: null,
     valorMensalCentavos: 1000,
     paginas: null,
@@ -144,7 +150,7 @@ test('trocar impressora, reajustar e encerrar', async () => {
   const { instalacoes } = await instalar(contrato, velha, { instaladaEm: antigo })
   const saida = { retiradaEm: `${ANTERIOR}-10`, contadorFinal: { pb: 10, cor: 0 }, destino: 'manutencao' }
   await criar(`/contratos/${contrato.id}/instalacoes/${instalacoes[0].id}/retirada`, saida)
-  expect((await chamar('GET', `/impressoras/${velha.id}`)).corpo.status).toBe('manutencao')
+  expect((await acharImpressora('S1')).status).toBe('manutencao')
   await instalar(contrato, nova, { instaladaEm: `${ANTERIOR}-10` })
   await gerar(ANTERIOR)
   expect((await chamar('GET', '/cobrancas')).corpo.itens[0].totalCentavos).toBe(30_000)
@@ -165,7 +171,9 @@ test('o banco protege ligações: local e cliente em uso, impressora em dois con
   await instalar(contrato, hp, { enderecoId: cliente.enderecos[0].id })
   expect((await chamar('PUT', `/clientes/${cliente.id}`, { ...cliente, enderecos: [] })).status).toBe(409)
   expect((await chamar('PUT', `/clientes/${cliente.id}`, { ...cliente, ativo: false })).status).toBe(409)
-  expect((await chamar('PUT', `/impressoras/${hp.id}`, { ...hp, status: 'baixada' })).status).toBe(409)
+  const maquina = await acharImpressora('S1')
+  const baixar = chamar('PUT', `/impressoras/${maquina.id}`, { ...maquina, status: 'baixada' })
+  expect((await baixar).status).toBe(409)
   await expect(
     db
       .prepare(

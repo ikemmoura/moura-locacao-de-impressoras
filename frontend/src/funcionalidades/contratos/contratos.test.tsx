@@ -46,14 +46,17 @@ const instalada = {
   local: 'Matriz',
 }
 const sol = { id: 'sol', nome: 'Escola Sol', enderecos: [{ id: 'matriz', descricao: 'Matriz' }] }
-const livre = {
-  id: 'p2',
+const epson = {
+  id: 'm2',
   marca: 'Epson',
   modelo: 'L15150',
-  numeroSerie: 'S2',
   colorida: true,
-  contadorPb: 900,
-  contadorCor: 40,
+  quantidade: 5,
+  contagem: { disponivel: 1, locada: 2, manutencao: 0, baixada: 0 },
+}
+const rotasDeModelo = {
+  'GET /modelos': pagina([epson]),
+  'GET /modelos/m2/impressoras': pagina([{ id: 'p2', numeroSerie: 'S2' }]),
 }
 
 const abrirContrato = (contrato: object, rotas = {}) => {
@@ -112,7 +115,7 @@ test('cria contrato por páginas', async () => {
 test('por páginas: cada impressora recebe as suas condições, sem copiar as de outra', async () => {
   const chamadas = abrirContrato(
     { ...base, modalidade: 'paginas', instalacoes: [{ ...instalada, paginas }] },
-    { 'GET /impressoras': pagina([livre]), 'POST /contratos/c1/instalacoes': base },
+    { ...rotasDeModelo, 'POST /contratos/c1/instalacoes': base },
   )
   expect(await screen.findByText(/^3.000 P&B incluídas, depois R\$/)).toBeTruthy()
   await clicar('Instalar impressora')
@@ -139,26 +142,30 @@ test('sem cliente escolhido, avisa antes de enviar', async () => {
   expect((await screen.findByRole('alert')).textContent).toBe('Escolha o cliente')
   expect(chamadas.some((c) => c.metodo === 'POST')).toBe(false)
 })
-test('instala impressora partindo do contador dela', async () => {
+test('instala escolhendo o modelo e digitando o número de série', async () => {
   const chamadas = abrirContrato(
     { ...base, instalacoes: [] },
-    { 'GET /impressoras': pagina([livre]), 'POST /contratos/c1/instalacoes': base },
+    { ...rotasDeModelo, 'POST /contratos/c1/instalacoes': base },
   )
   await clicar('Instalar impressora')
-  await clicar(/Epson L15150/)
+  await clicar('Epson L15150, 3 disponíveis')
+  await waitFor(() => expect(document.querySelector('option[value="S2"]')).toBeTruthy())
+  await userEvent.type(screen.getByLabelText('Número de série'), 'S9')
+  await userEvent.type(screen.getByLabelText('Contador inicial P&B'), '900')
   await userEvent.selectOptions(screen.getByLabelText('Local'), 'matriz')
   await userEvent.type(screen.getByLabelText('Setor'), 'Educação')
   await userEvent.type(screen.getByLabelText('Valor mensal (R$)'), '250,00')
   await clicar('Instalar')
   await janelaFechou()
   expect(chamadas.find((c) => c.metodo === 'POST')!.corpo).toMatchObject({
-    impressoraId: 'p2',
+    modeloId: 'm2',
+    numeroSerie: 'S9',
     enderecoId: 'matriz',
     setor: 'Educação',
     valorMensalCentavos: 25_000,
-    contadorInicial: { pb: 900, cor: 40 },
+    contadorInicial: { pb: 900, cor: 0 },
   })
-  expect(chamadas.find((c) => c.rota.startsWith('/impressoras'))!.rota).toContain('livre=1')
+  expect(chamadas.some((c) => c.rota === '/modelos/m2/impressoras?livre=1')).toBe(true)
 })
 test('retira exigindo o contador final', async () => {
   const chamadas = abrirContrato(

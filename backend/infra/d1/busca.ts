@@ -19,11 +19,11 @@ export function palavrasDaBusca(digitado = ''): string[] {
 }
 
 /** Todas as palavras precisam aparecer, em qualquer ordem. */
-export function filtroDeBusca(coluna: SQLiteColumn, digitado?: string): SQL | undefined {
+export function filtroDeBusca(coluna: SQLiteColumn | SQL, digitado?: string): SQL | undefined {
   const palavras = palavrasDaBusca(digitado)
   if (!palavras.length) return undefined
   return sql.join(
-    palavras.map((palavra) => sql`instr(${coluna}, ${palavra}) > 0`),
+    palavras.map((palavra) => sql`instr((${coluna}), ${palavra}) > 0`),
     sql` AND `,
   )
 }

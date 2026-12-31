@@ -5,18 +5,27 @@ import type {
   Instalacao,
   InstalacaoDetalhada,
 } from '../../../shared/dominio/contrato'
-import type { StatusImpressora } from '../../../shared/dominio/impressora'
+import type { Impressora, StatusImpressora } from '../../../shared/dominio/impressora'
 import { ErroAplicacao } from '../../aplicacao/erros'
 import type { Recorte, RegistroAuditoria, RepositorioContratos } from '../../aplicacao/portas'
 import { agora, type Banco } from './banco'
 import { filtroDeBusca } from './busca'
-import { clienteEnderecos, clientes, cobrancas, contratoImpressoras, contratos, impressoras } from './tabelas'
+import { inserirImpressora } from './repositorio-impressoras'
+import {
+  clienteEnderecos,
+  clientes,
+  cobrancas,
+  contratoImpressoras,
+  contratos,
+  impressoras,
+  modelos,
+} from './tabelas'
 
 const NUMERO_REPETIDO = new ErroAplicacao(
   'conflito',
   'Outro contrato foi criado ao mesmo tempo. Tente de novo.',
 )
-const JA_INSTALADA = new ErroAplicacao('conflito', 'Esta impressora já está em um contrato', 'impressoraId')
+const JA_INSTALADA = new ErroAplicacao('conflito', 'Esta impressora já está em um contrato', 'numeroSerie')
 
 const instalada = and(
   eq(contratoImpressoras.contratoId, contratos.id),
@@ -136,11 +145,17 @@ export class RepositorioContratosD1 implements RepositorioContratos {
     await this.banco.gravar(gravacoes, auditoria, NUMERO_REPETIDO)
   }
 
-  async gravarInstalacao(instalacao: Instalacao, status: StatusImpressora, auditoria: RegistroAuditoria) {
+  async gravarInstalacao(
+    instalacao: Instalacao,
+    status: StatusImpressora,
+    auditoria: RegistroAuditoria,
+    nova?: Impressora,
+  ) {
     const db = this.banco.consultas
     const linha = paraLinhaDeInstalacao(instalacao)
     await this.banco.gravar(
       [
+        ...(nova ? [inserirImpressora(this.banco, nova)] : []),
         db
           .insert(contratoImpressoras)
           .values(linha)
@@ -171,12 +186,13 @@ export function selecionarInstalacoes(banco: Banco) {
   return banco.consultas
     .select({
       ...getTableColumns(contratoImpressoras),
-      impressora: sql<string>`${impressoras.marca} || ' ' || ${impressoras.modelo}`.as('impressora'),
+      impressora: sql<string>`${modelos.marca} || ' ' || ${modelos.modelo}`.as('impressora'),
       numeroSerie: sql<string>`${impressoras.numeroSerie}`.as('serie'),
       local: sql<string | null>`${clienteEnderecos.descricao}`.as('local'),
     })
     .from(contratoImpressoras)
     .innerJoin(impressoras, eq(impressoras.id, contratoImpressoras.impressoraId))
+    .innerJoin(modelos, eq(modelos.id, impressoras.modeloId))
     .leftJoin(clienteEnderecos, eq(clienteEnderecos.id, contratoImpressoras.enderecoId))
 }
 

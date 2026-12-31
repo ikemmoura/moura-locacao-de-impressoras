@@ -1,28 +1,24 @@
-import type { Pagina, ResultadoImportacao } from '../../shared/contratos/respostas'
-import { separarRepetidos } from '../../shared/dominio/importacao'
-import type { DadosImpressora, Impressora, StatusImpressora } from '../../shared/dominio/impressora'
+import type { Pagina } from '../../shared/contratos/respostas'
+import type { DadosImpressora, Impressora } from '../../shared/dominio/impressora'
 import type { Usuario } from '../../shared/dominio/usuario'
 import { ErroAplicacao } from './erros'
+import { exigirMaquinaSemSerie } from './modelos'
 import { montarPagina, recorteDaPagina } from './paginacao'
 import { exigirPermissao } from './permissao'
-import type { GeradorDeId, RepositorioContratos, RepositorioImpressoras } from './portas'
+import type { GeradorDeId, RepositorioContratos, RepositorioImpressoras, RepositorioModelos } from './portas'
 
+/** Máquinas com número de série. A quantidade de cada modelo fica em `modelos.ts`. */
 export class CasosDeUsoImpressoras {
   constructor(
     private readonly impressoras: RepositorioImpressoras,
+    private readonly modelos: Pick<RepositorioModelos, 'buscar'>,
     private readonly contratos: Pick<RepositorioContratos, 'impressoraEstaInstalada'>,
     private readonly novoId: GeradorDeId,
   ) {}
 
-  async listar(filtro: {
-    busca?: string
-    status?: StatusImpressora
-    livre?: boolean
-    pagina: number
-  }): Promise<Pagina<Impressora>> {
-    const recorte = recorteDaPagina(filtro.pagina, filtro.busca)
+  async listar(filtro: { busca?: string; pagina: number }): Promise<Pagina<Impressora>> {
     return montarPagina(
-      await this.impressoras.listar({ ...recorte, status: filtro.status, livre: filtro.livre }),
+      await this.impressoras.listar(recorteDaPagina(filtro.pagina, filtro.busca)),
       filtro.pagina,
     )
   }
@@ -33,10 +29,15 @@ export class CasosDeUsoImpressoras {
     return impressora
   }
 
-  async cadastrar(ator: Usuario, dados: DadosImpressora): Promise<Impressora> {
+  /** Informa o número de série de uma máquina que ainda não foi para um contrato. */
+  async identificar(
+    ator: Usuario,
+    { modeloId, ...dados }: DadosImpressora & { modeloId: string },
+  ): Promise<Impressora> {
     exigirPermissao(ator, 'impressoras')
-    const impressora = { ...dados, id: this.novoId() }
-    await this.impressoras.inserir([impressora], {
+    const { marca, modelo, colorida } = await exigirMaquinaSemSerie(this.modelos, modeloId)
+    const impressora = { ...dados, id: this.novoId(), modeloId, marca, modelo, colorida }
+    await this.impressoras.inserir(impressora, {
       usuarioId: ator.id,
       acao: 'criar',
       entidade: 'impressora',
@@ -50,13 +51,13 @@ export class CasosDeUsoImpressoras {
     exigirPermissao(ator, 'impressoras')
     const antes = await this.buscar(id)
     const mudouStatus = antes.status !== dados.status
-    if (mudouStatus && dados.status !== 'locada' && (await this.contratos.impressoraEstaInstalada(id)))
+    if (mudouStatus && (await this.contratos.impressoraEstaInstalada(id)))
       throw new ErroAplicacao(
         'conflito',
         'Esta impressora está em um contrato. Faça a retirada por lá.',
         'status',
       )
-    const depois = { ...dados, id }
+    const depois = { ...antes, ...dados }
     await this.impressoras.alterar(depois, {
       usuarioId: ator.id,
       acao: 'alterar',
@@ -65,21 +66,5 @@ export class CasosDeUsoImpressoras {
       dados: { antes, depois },
     })
     return depois
-  }
-
-  async importar(ator: Usuario, linhas: DadosImpressora[]): Promise<ResultadoImportacao> {
-    exigirPermissao(ator, 'importacao')
-    const cadastradas = await this.impressoras.numerosDeSerie()
-    const { novos, repetidos } = separarRepetidos(linhas, cadastradas, (l) => l.numeroSerie)
-    const impressoras = novos.map((dados) => ({ ...dados, id: this.novoId() }))
-    if (impressoras.length)
-      await this.impressoras.inserir(impressoras, {
-        usuarioId: ator.id,
-        acao: 'importar',
-        entidade: 'impressora',
-        entidadeId: null,
-        dados: { ids: impressoras.map((i) => i.id) },
-      })
-    return { inseridos: impressoras.length, repetidos: repetidos.map((r) => r.numeroSerie) }
   }
 }

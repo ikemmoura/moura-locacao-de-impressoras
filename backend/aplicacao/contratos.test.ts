@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from 'vitest'
 import { esquemaCliente } from '../../shared/contratos/cliente'
 import type { DadosInstalacao, DadosRetirada } from '../../shared/contratos/contrato'
-import { esquemaImpressora } from '../../shared/contratos/impressora'
+import type { Impressora } from '../../shared/dominio/impressora'
 import type { DadosContrato } from '../../shared/dominio/contrato'
 import { CasosDeUsoContratos } from './contratos'
 import {
@@ -10,6 +10,7 @@ import {
   idsEmSequencia,
   ImpressorasEmMemoria,
   LeiturasEmMemoria,
+  ModelosEmMemoria,
   usuarioCom,
 } from './dubles'
 
@@ -25,7 +26,8 @@ const fixo: DadosContrato = {
   observacoes: null,
 }
 const instalacao = (parte: Partial<DadosInstalacao> = {}): DadosInstalacao => ({
-  impressoraId: 'p1',
+  modeloId: 'm1',
+  numeroSerie: 'S1',
   enderecoId: 'matriz',
   setor: null,
   paginas: null,
@@ -42,6 +44,7 @@ const retirada = (parte: Partial<DadosRetirada> = {}): DadosRetirada => ({
 })
 
 let repositorio: ContratosEmMemoria
+let modelos: ModelosEmMemoria
 let leituras: LeiturasEmMemoria
 let contratos: CasosDeUsoContratos
 beforeEach(() => {
@@ -55,7 +58,13 @@ beforeEach(() => {
     contatos: [],
     enderecos: [endereco],
   }
-  const impressora = esquemaImpressora.parse({ numeroSerie: 'S1', marca: 'HP', modelo: 'M1' })
+  const doModelo = { modeloId: 'm1', marca: 'HP', modelo: 'M1' } as Impressora
+  const impressoras = new ImpressorasEmMemoria([
+    { ...doModelo, id: 'p1', numeroSerie: 'S1', status: 'disponivel' },
+    { ...doModelo, id: 'quebrada', numeroSerie: 'S2', status: 'manutencao' },
+  ])
+  const modelo = { id: 'm1', marca: 'HP', modelo: 'M1', colorida: false, observacoes: null }
+  modelos = new ModelosEmMemoria(impressoras, [{ ...modelo, quantidade: 3 }])
   repositorio = new ContratosEmMemoria()
   leituras = new LeiturasEmMemoria(() => repositorio.itens.flatMap((c) => c.instalacoes))
   contratos = new CasosDeUsoContratos(
@@ -64,10 +73,8 @@ beforeEach(() => {
       { ...cliente, id: 'sol' },
       { ...cliente, id: 'inativo', ativo: false },
     ]),
-    new ImpressorasEmMemoria([
-      { ...impressora, id: 'p1' },
-      { ...impressora, id: 'quebrada', status: 'manutencao' },
-    ]),
+    impressoras,
+    modelos,
     leituras,
     idsEmSequencia(),
   )
@@ -110,13 +117,31 @@ describe('instalar', () => {
   test('recusa impressora ocupada ou em manutenção, local de outro cliente e data antes do contrato', async () => {
     const { id } = await comImpressora()
     const casos: [Partial<DadosInstalacao>, string][] = [
-      [{}, 'impressoraId'],
-      [{ impressoraId: 'quebrada' }, 'impressoraId'],
+      [{}, 'numeroSerie'],
+      [{ numeroSerie: 'S2' }, 'numeroSerie'],
+      [{ modeloId: 'm2', numeroSerie: 'S1' }, 'numeroSerie'],
+      [{ modeloId: 'm2', numeroSerie: 'S9' }, 'modeloId'],
       [{ enderecoId: 'de-outro' }, 'enderecoId'],
       [{ instaladaEm: '2026-01-09' }, 'instaladaEm'],
     ]
     for (const [parte, campo] of casos)
       await expect(contratos.instalar(ator, id, instalacao(parte))).rejects.toMatchObject({ campo })
+  })
+  test('número de série novo tira uma máquina da quantidade, até acabar', async () => {
+    const { id } = await contratos.criar(ator, fixo)
+    await contratos.instalar(ator, id, instalacao({ numeroSerie: 'S9' }))
+    expect(repositorio.novas).toMatchObject([
+      { modeloId: 'm1', numeroSerie: 'S9', marca: 'HP', status: 'locada' },
+    ])
+    modelos.itens[0]!.quantidade = 2
+    await expect(contratos.instalar(ator, id, instalacao({ numeroSerie: 'S10' }))).rejects.toThrow(
+      'aumente a quantidade',
+    )
+  })
+  test('máquina que voltou é reconhecida, sem gastar a quantidade', async () => {
+    const { id } = await comImpressora()
+    expect(repositorio.novas).toEqual([])
+    expect((await contratos.buscar(ator, id)).instalacoes[0]!.impressoraId).toBe('p1')
   })
   test('a franquia é exigida por páginas e recusada no valor fixo', async () => {
     const [doFixo, dePaginas] = [await contratos.criar(ator, fixo), await contratos.criar(ator, porPaginas)]

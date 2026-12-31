@@ -10,6 +10,7 @@ import { rotasEstoque } from './rotas/estoque'
 import { rotasImpressoras } from './rotas/impressoras'
 import { rotasLeituras } from './rotas/leituras'
 import { rotasManutencoes } from './rotas/manutencoes'
+import { rotasModelos } from './rotas/modelos'
 import { rotasUsuarios } from './rotas/usuarios'
 import type { AmbienteHttp, Dependencias } from './tipos'
 
@@ -40,6 +41,7 @@ export function criarApp(casos: Dependencias) {
   app.get('/eu', (c) => c.json(c.get('usuario')))
   app.get('/painel', async (c) => c.json(await casos.painel.resumir(c.get('usuario'))))
   app.route('/clientes', rotasClientes(casos.clientes))
+  app.route('/modelos', rotasModelos(casos.modelos))
   app.route('/impressoras', rotasImpressoras(casos.impressoras))
   app.route('/contratos', rotasContratos(casos.contratos))
   app.route('/leituras', rotasLeituras(casos.leituras))

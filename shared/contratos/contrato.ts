@@ -1,7 +1,15 @@
 import { z } from 'zod'
 import { MODALIDADES, type DadosContrato, type TermosContrato } from '../dominio/contrato'
 import { competenciaDe } from '../dominio/data'
-import { competencia, contadores, dataObrigatoria, dataOpcional, inteiro, textoOpcional } from './campos'
+import {
+  competencia,
+  contadores,
+  dataObrigatoria,
+  dataOpcional,
+  inteiro,
+  numeroSerie,
+  textoOpcional,
+} from './campos'
 
 const condicoesPaginas = z.object({
   franquiaPb: inteiro('Franquia P&B'),
@@ -46,7 +54,8 @@ const condicoesInstalacao = {
 export const esquemaCondicoesInstalacao = z.object(condicoesInstalacao)
 export const esquemaInstalacao = z.object({
   ...condicoesInstalacao,
-  impressoraId: z.uuid('Escolha a impressora'),
+  modeloId: z.uuid('Escolha o modelo'),
+  numeroSerie,
   instaladaEm: dataObrigatoria('Informe a data da instalação'),
   contadorInicial: contadores,
 })

@@ -15,6 +15,8 @@ type Props<T> = {
   descrever: (item: T) => string
   escolhido: T | undefined
   escolher: (item: T | undefined) => void
+  /** O que fazer quando a busca não acha nada. */
+  seNaoAchar?: string
 }
 
 /** Escolhe um registro (cliente, impressora) digitando parte dele. */
@@ -25,6 +27,7 @@ export function EscolhaComBusca<T extends { id: string }>({
   descrever,
   escolhido,
   escolher,
+  seNaoAchar = '',
 }: Props<T>) {
   const [texto, setTexto] = useState('')
   const { data, error } = useQuery({
@@ -57,7 +60,9 @@ export function EscolhaComBusca<T extends { id: string }>({
       />
       <ul className="mt-1 divide-y divide-linha overflow-hidden rounded-md border border-linha">
         {error && <li className="px-3 py-2 text-sm text-erro">{error.message}</li>}
-        {data?.itens.length === 0 && <li className="px-3 py-2 text-sm text-suave">Nada encontrado</li>}
+        {data?.itens.length === 0 && (
+          <li className="px-3 py-2 text-sm text-suave">Nada encontrado. {seNaoAchar}</li>
+        )}
         {data?.itens.slice(0, MAX_OPCOES).map((item) => (
           <li key={item.id}>
             <button

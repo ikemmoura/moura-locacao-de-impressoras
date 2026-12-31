@@ -1,50 +1,36 @@
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
-import type { Impressora } from '../../../../shared/dominio/impressora'
+import { useNavigate } from 'react-router'
+import { disponiveis, nomeDoModelo, type Modelo } from '../../../../shared/dominio/modelo'
 import { usePode } from '../../compartilhado/sessao'
-import {
-  Aviso,
-  Botao,
-  CampoBusca,
-  Filtro,
-  Paginacao,
-  Status,
-  Tabela,
-  Titulo,
-  Vazio,
-} from '../../compartilhado/ui'
+import { Aviso, Botao, CampoBusca, Paginacao, Tabela, Titulo, Vazio } from '../../compartilhado/ui'
 import { useLista } from '../../compartilhado/useLista'
-import { FormularioImpressora, OPCOES_STATUS } from './FormularioImpressora'
+import { FormularioModelo } from './FormularioModelo'
 
 export function PaginaImpressoras() {
-  const { data, error, filtros, filtrar } = useLista<Impressora>('impressoras')
-  const [aberta, setAberta] = useState<Impressora | 'nova'>()
+  const { data, error, filtros, filtrar } = useLista<Modelo>('modelos')
+  const [novo, setNovo] = useState(false)
   const pode = usePode('impressoras')
+  const navegar = useNavigate()
   return (
     <>
       <Titulo
         acoes={
           pode && (
-            <Botao onClick={() => setAberta('nova')}>
+            <Botao onClick={() => setNovo(true)}>
               <Plus size={18} />
-              Nova impressora
+              Novo modelo
             </Botao>
           )
         }
       >
         Impressoras
       </Titulo>
-      <div className="mb-4 flex flex-wrap gap-2">
+      <div className="mb-4 flex">
         <CampoBusca
-          rotulo="Buscar por série, patrimônio, marca…"
+          rotulo="Buscar por modelo ou número de série"
           valor={filtros.get('q') ?? ''}
           mudar={(v) => filtrar('q', v)}
-        />
-        <Filtro
-          rotulo="Status"
-          valor={filtros.get('status') ?? ''}
-          opcoes={[['', 'Todos os status'], ...OPCOES_STATUS]}
-          mudar={(v) => filtrar('status', v)}
         />
       </div>
       {error && <Aviso>{error.message}</Aviso>}
@@ -52,42 +38,41 @@ export function PaginaImpressoras() {
         (data.itens.length ? (
           <Tabela
             itens={data.itens}
-            abrir={setAberta}
+            abrir={(m) => navegar(`/impressoras/${m.id}`)}
             colunas={[
               {
-                titulo: 'Impressora',
-                celula: (i) => (
+                titulo: 'Modelo',
+                celula: (m) => (
                   <>
-                    {i.marca} {i.modelo}
-                    <span className="block font-normal text-suave">{i.numeroSerie}</span>
+                    {nomeDoModelo(m)}
+                    <span className="block font-normal text-suave">{m.colorida ? 'Colorida' : 'P&B'}</span>
                   </>
                 ),
               },
-              { titulo: 'Patrimônio', soTelaGrande: true, celula: (i) => i.patrimonio },
-              { titulo: 'Tipo', soTelaGrande: true, celula: (i) => (i.colorida ? 'Colorida' : 'P&B') },
+              { titulo: 'Total', direita: true, celula: (m) => m.quantidade },
+              { titulo: 'Locadas', direita: true, soTelaGrande: true, celula: (m) => m.contagem.locada },
               {
-                titulo: 'Contador inicial',
-                soTelaGrande: true,
+                titulo: 'Em manutenção',
                 direita: true,
-                celula: (i) => (i.contadorPb + i.contadorCor).toLocaleString('pt-BR'),
+                soTelaGrande: true,
+                celula: (m) => m.contagem.manutencao,
               },
-              { titulo: 'Status', celula: (i) => <Status valor={i.status} /> },
+              {
+                titulo: 'Disponíveis',
+                direita: true,
+                celula: (m) => <span className="font-semibold">{disponiveis(m)}</span>,
+              },
             ]}
           />
         ) : (
           <Vazio>
             {filtros.size
-              ? 'Nenhuma impressora encontrada com estes filtros.'
-              : 'Nenhuma impressora cadastrada ainda.'}
+              ? 'Nenhum modelo encontrado.'
+              : 'Nenhum modelo cadastrado. Cadastre cada modelo com a quantidade que você tem.'}
           </Vazio>
         ))}
       {data && <Paginacao {...data} mudar={(p) => filtrar('pagina', String(p))} />}
-      {aberta && (
-        <FormularioImpressora
-          impressora={aberta === 'nova' ? undefined : aberta}
-          fechar={() => setAberta(undefined)}
-        />
-      )}
+      {novo && <FormularioModelo fechar={() => setNovo(false)} />}
     </>
   )
 }

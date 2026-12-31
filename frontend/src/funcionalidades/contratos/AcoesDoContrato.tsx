@@ -3,10 +3,11 @@ import { useState, type ReactNode } from 'react'
 import type { ContratoDetalhado, InstalacaoDetalhada } from '../../../../shared/dominio/contrato'
 import { hojeNoBrasil } from '../../../../shared/dominio/data'
 import { lerCentavos } from '../../../../shared/dominio/dinheiro'
-import { descreverImpressora, type Impressora } from '../../../../shared/dominio/impressora'
+import { disponiveis, nomeDoModelo, type Modelo } from '../../../../shared/dominio/modelo'
 import { api, ErroApi } from '../../compartilhado/api'
 import { lerCampo, lerContador } from '../../compartilhado/numeros'
 import { Campo, EscolhaComBusca, JanelaFormulario, Selecao } from '../../compartilhado/ui'
+import { CampoDeSerie } from './CampoDeSerie'
 import { CamposDeCondicoes } from './CamposDeCondicoes'
 import { CamposDeLugar, lerLugar } from './CamposDeLugar'
 import { CONDICOES_EM_BRANCO, condicoesParaTexto, lerCondicoes } from './condicoes'
@@ -35,46 +36,50 @@ function JanelaDeAcao(p: {
   )
 }
 
+function descreverModelo(m: Modelo) {
+  const livres = disponiveis(m)
+  return `${nomeDoModelo(m)}, ${livres} ${livres === 1 ? 'disponível' : 'disponíveis'}`
+}
+
 export function InstalarImpressora({ contrato, fechar }: Props) {
-  const [impressora, setImpressora] = useState<Impressora>()
+  const [modelo, setModelo] = useState<Modelo>()
+  const [numeroSerie, setNumeroSerie] = useState('')
   const [lugar, setLugar] = useState({ enderecoId: '', setor: '' })
   const [instaladaEm, setData] = useState(hojeNoBrasil())
   const [condicoes, setCondicoes] = useState(CONDICOES_EM_BRANCO)
   const [contador, setContador] = useState({ pb: '', cor: '' })
 
-  function escolher(nova: Impressora | undefined) {
-    setImpressora(nova)
-    setContador({ pb: String(nova?.contadorPb ?? ''), cor: String(nova?.contadorCor ?? '') })
-  }
   async function enviar() {
-    if (!impressora) throw new ErroApi('Escolha a impressora', 400, 'impressoraId')
+    if (!modelo) throw new ErroApi('Escolha o modelo', 400, 'modeloId')
     return api(`/contratos/${contrato.id}/instalacoes`, 'POST', {
-      impressoraId: impressora.id,
+      modeloId: modelo.id,
+      numeroSerie,
       ...lerLugar(lugar),
       instaladaEm,
       ...lerCondicoes(condicoes, contrato.modalidade),
-      contadorInicial: lerContadores(contador, impressora.colorida, 'contadorInicial'),
+      contadorInicial: lerContadores(contador, modelo.colorida, 'contadorInicial'),
     })
   }
   return (
     <JanelaDeAcao titulo="Instalar impressora" botao="Instalar" fechar={fechar} enviar={enviar}>
       <div className="sm:col-span-2">
-        <EscolhaComBusca<Impressora>
-          rotulo="Impressora"
-          nome="impressoraId"
-          rota="/impressoras?livre=1"
-          descrever={descreverImpressora}
-          escolhido={impressora}
-          escolher={escolher}
+        <EscolhaComBusca<Modelo>
+          rotulo="Modelo"
+          nome="modeloId"
+          rota="/modelos"
+          descrever={descreverModelo}
+          escolhido={modelo}
+          escolher={setModelo}
         />
       </div>
+      <CampoDeSerie modelo={modelo} valor={numeroSerie} mudar={setNumeroSerie} />
+      <CamposDeCondicoes modalidade={contrato.modalidade} valores={condicoes} mudar={setCondicoes} />
       <CamposDeLugar contrato={contrato} valor={lugar} mudar={setLugar} />
       <Campo rotulo="Instalada em" nome="instaladaEm" type="date" value={instaladaEm} mudar={setData} />
-      <CamposDeCondicoes modalidade={contrato.modalidade} valores={condicoes} mudar={setCondicoes} />
       <CamposDeContador
         titulo="Contador inicial"
         nome="contadorInicial"
-        colorida={impressora?.colorida ?? false}
+        colorida={modelo?.colorida ?? false}
         valor={contador}
         mudar={setContador}
       />

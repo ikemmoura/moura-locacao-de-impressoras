@@ -8,11 +8,13 @@ import type { CasosDeUsoEstoque } from '../aplicacao/estoque'
 import type { CasosDeUsoImpressoras } from '../aplicacao/impressoras'
 import type { CasosDeUsoLeituras } from '../aplicacao/leituras'
 import type { CasosDeUsoManutencoes } from '../aplicacao/manutencoes'
+import type { CasosDeUsoModelos } from '../aplicacao/modelos'
 import type { CasosDeUsoPainel } from '../aplicacao/painel'
 import type { CasosDeUsoUsuarios } from '../aplicacao/usuarios'
 
 export type Dependencias = {
   clientes: CasosDeUsoClientes
+  modelos: CasosDeUsoModelos
   impressoras: CasosDeUsoImpressoras
   usuarios: CasosDeUsoUsuarios
   contratos: CasosDeUsoContratos

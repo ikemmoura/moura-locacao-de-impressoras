@@ -83,19 +83,30 @@ export const clienteEnderecos = sqliteTable(
   (t) => [index('cliente_enderecos_cliente').on(t.clienteId)],
 )
 
+export const modelos = sqliteTable('modelos', {
+  id: id(),
+  marca: text().notNull(),
+  modelo: text().notNull(),
+  /** Marca e modelo normalizados: impede repetir e serve para a busca. */
+  chave: text().notNull().unique(),
+  colorida: integer({ mode: 'boolean' }).notNull(),
+  /** Todas que já entraram, inclusive as baixadas. A quantidade atual desconta as baixadas. */
+  adquiridas: integer().notNull(),
+  observacoes: text(),
+  criadoEm: criadoEm(),
+})
+
 export const impressoras = sqliteTable(
   'impressoras',
   {
     id: id(),
     numeroSerie: text('numero_serie').notNull().unique(),
     patrimonio: text(),
-    marca: text().notNull(),
-    modelo: text().notNull(),
-    colorida: integer({ mode: 'boolean' }).notNull().default(false),
+    /** Sempre preenchido. No banco a coluna aceita nulo porque o SQLite não a cria já obrigatória. */
+    modeloId: text('modelo_id')
+      .notNull()
+      .references(() => modelos.id),
     status: text({ enum: STATUS_IMPRESSORA }).notNull().default('disponivel'),
-    /** Contadores no momento do cadastro. As leituras mensais terão tabela própria. */
-    contadorPb: integer('contador_pb').notNull().default(0),
-    contadorCor: integer('contador_cor').notNull().default(0),
     dataCompra: text('data_compra'),
     valorCompraCentavos: integer('valor_compra_centavos'),
     observacoes: text(),
@@ -103,7 +114,7 @@ export const impressoras = sqliteTable(
     criadoEm: criadoEm(),
     atualizadoEm: atualizadoEm(),
   },
-  (t) => [index('impressoras_status').on(t.status)],
+  (t) => [index('impressoras_status').on(t.status), index('impressoras_modelo').on(t.modeloId)],
 )
 
 export const contratos = sqliteTable(

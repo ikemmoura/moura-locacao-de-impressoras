@@ -6,6 +6,7 @@ import type { Conta, DespesaFixa, ResumoConta } from '../../shared/dominio/despe
 import { estaAcabando, type Movimento, type Produto } from '../../shared/dominio/estoque'
 import type { Leitura } from '../../shared/dominio/leitura'
 import { custoTotal, type Manutencao, type ManutencaoDetalhada } from '../../shared/dominio/manutencao'
+import type { Modelo, ModeloCadastrado } from '../../shared/dominio/modelo'
 import type { Papel, Usuario } from '../../shared/dominio/usuario'
 import type {
   GeradorDeId,
@@ -19,6 +20,7 @@ import type {
   RepositorioImpressoras,
   RepositorioLeituras,
   RepositorioManutencoes,
+  RepositorioModelos,
   RepositorioUsuarios,
 } from './portas'
 
@@ -53,15 +55,45 @@ export class ClientesEmMemoria extends EmMemoria<Cliente> implements Repositorio
   inserir = async (novos: Cliente[], auditoria: RegistroAuditoria) => this.guardar(novos, auditoria)
 }
 
+const contarStatus = (impressoras: Impressora[]) => {
+  const contagem = { disponivel: 0, locada: 0, manutencao: 0, baixada: 0 }
+  for (const { status } of impressoras) contagem[status]++
+  return contagem
+}
+
 export class ImpressorasEmMemoria extends EmMemoria<Impressora> implements RepositorioImpressoras {
   listar = async (filtro: Parameters<RepositorioImpressoras['listar']>[0]) => this.recortar(filtro)
-  numerosDeSerie = async () => this.itens.map((i) => i.numeroSerie)
-  contarPorStatus = async () => {
-    const contagem = { disponivel: 0, locada: 0, manutencao: 0, baixada: 0 }
-    for (const { status } of this.itens) contagem[status]++
-    return contagem
+  buscarPorSerie = async (serie: string) => this.itens.find((i) => i.numeroSerie === serie)
+  contarPorStatus = async () => contarStatus(this.itens)
+  inserir = async (nova: Impressora, auditoria: RegistroAuditoria) => this.guardar([nova], auditoria)
+}
+
+/** A contagem vem das impressoras, como no banco. */
+export class ModelosEmMemoria implements RepositorioModelos {
+  auditorias: RegistroAuditoria[] = []
+  filtros: unknown[] = []
+  constructor(
+    private readonly impressoras: ImpressorasEmMemoria,
+    public itens: ModeloCadastrado[] = [],
+  ) {}
+  listar = async (filtro: unknown) => {
+    this.filtros.push(filtro)
+    return { itens: this.itens.map(this.contar), total: this.itens.length }
   }
-  inserir = async (novas: Impressora[], auditoria: RegistroAuditoria) => this.guardar(novas, auditoria)
+  buscar = async (id: string) => this.itens.filter((m) => m.id === id).map(this.contar)[0]
+  nomes = async () => this.itens
+  inserir = async (novos: ModeloCadastrado[], auditoria: RegistroAuditoria) => {
+    this.itens.push(...novos)
+    this.auditorias.push(auditoria)
+  }
+  alterar = async (modelo: ModeloCadastrado, auditoria: RegistroAuditoria) => {
+    this.itens = this.itens.map((m) => (m.id === modelo.id ? modelo : m))
+    this.auditorias.push(auditoria)
+  }
+  private contar = (modelo: ModeloCadastrado): Modelo => ({
+    ...modelo,
+    contagem: contarStatus(this.impressoras.itens.filter((i) => i.modeloId === modelo.id)),
+  })
 }
 
 export class UsuariosEmMemoria extends EmMemoria<Usuario> implements RepositorioUsuarios {
@@ -78,6 +110,8 @@ export class ContratosEmMemoria implements RepositorioContratos {
   cobradas: string[] = []
   auditorias: RegistroAuditoria[] = []
   statusGravados: StatusImpressora[] = []
+  /** Máquinas que ganharam número de série ao instalar. */
+  novas: Impressora[] = []
   listar = async () => ({ itens: [], total: 0 })
   buscar = async (id: string) => structuredClone(this.itens.find((c) => c.id === id))
   competenciasCobradas = async () => this.cobradas
@@ -96,7 +130,13 @@ export class ContratosEmMemoria implements RepositorioContratos {
     instalacoes.forEach((i) => this.trocar(i))
     this.auditorias.push(auditoria)
   }
-  gravarInstalacao: RepositorioContratos['gravarInstalacao'] = async (instalacao, status, auditoria) => {
+  gravarInstalacao: RepositorioContratos['gravarInstalacao'] = async (
+    instalacao,
+    status,
+    auditoria,
+    nova,
+  ) => {
+    if (nova) this.novas.push(nova)
     this.trocar(instalacao)
     this.statusGravados.push(status)
     this.auditorias.push(auditoria)

@@ -1,10 +1,15 @@
-import { and, count, eq, sql, type SQL } from 'drizzle-orm'
-import type { ContagemPorStatus, Impressora, StatusImpressora } from '../../../shared/dominio/impressora'
+import { and, count, eq, sql, sum } from 'drizzle-orm'
+import type { ContagemPorStatus, Impressora } from '../../../shared/dominio/impressora'
 import { ErroAplicacao } from '../../aplicacao/erros'
-import type { Recorte, RegistroAuditoria, RepositorioImpressoras } from '../../aplicacao/portas'
+import type {
+  FiltroImpressoras,
+  Recorte,
+  RegistroAuditoria,
+  RepositorioImpressoras,
+} from '../../aplicacao/portas'
 import { agora, type Banco } from './banco'
 import { filtroDeBusca, textoDeBusca } from './busca'
-import { impressoras } from './tabelas'
+import { impressoras, modelos } from './tabelas'
 
 const SERIE_REPETIDA = new ErroAplicacao(
   'conflito',
@@ -12,22 +17,21 @@ const SERIE_REPETIDA = new ErroAplicacao(
   'numeroSerie',
 )
 
-const buscaDe = (i: Impressora) => textoDeBusca(i.numeroSerie, i.patrimonio, i.marca, i.modelo)
+/** Encontra pelo modelo, número de série ou patrimônio. */
+export const BUSCA_DA_IMPRESSORA = sql`${modelos.chave} || ' ' || ${impressoras.busca}`
 
-// "Locada" sem contrato é uma impressora importada, à espera do cadastro do contrato.
 const LIVRE_PARA_INSTALAR = sql`${impressoras.status} IN ('disponivel', 'locada') AND NOT EXISTS (
   SELECT 1 FROM contrato_impressoras ci WHERE ci.impressora_id = ${impressoras.id} AND ci.retirada_em IS NULL)`
 
 const colunas = {
   id: impressoras.id,
+  modeloId: impressoras.modeloId,
+  marca: modelos.marca,
+  modelo: modelos.modelo,
+  colorida: modelos.colorida,
   numeroSerie: impressoras.numeroSerie,
   patrimonio: impressoras.patrimonio,
-  marca: impressoras.marca,
-  modelo: impressoras.modelo,
-  colorida: impressoras.colorida,
   status: impressoras.status,
-  contadorPb: impressoras.contadorPb,
-  contadorCor: impressoras.contadorCor,
   dataCompra: impressoras.dataCompra,
   valorCompraCentavos: impressoras.valorCompraCentavos,
   observacoes: impressoras.observacoes,
@@ -36,75 +40,72 @@ const colunas = {
 export class RepositorioImpressorasD1 implements RepositorioImpressoras {
   constructor(private readonly banco: Banco) {}
 
-  async listar(filtro: Recorte & { status?: StatusImpressora; livre?: boolean }) {
-    const db = this.banco.consultas
+  async listar({ busca, modeloId, livre, limite, pular }: Recorte & FiltroImpressoras) {
     const onde = and(
-      filtroDeBusca(impressoras.busca, filtro.busca),
-      filtro.status && eq(impressoras.status, filtro.status),
-      filtro.livre ? LIVRE_PARA_INSTALAR : undefined,
+      filtroDeBusca(BUSCA_DA_IMPRESSORA, busca),
+      modeloId ? eq(impressoras.modeloId, modeloId) : undefined,
+      livre ? LIVRE_PARA_INSTALAR : undefined,
     )
-    const [itens, totais] = await db.batch([
-      db
-        .select(colunas)
-        .from(impressoras)
+    const [itens, totais] = await this.banco.consultas.batch([
+      this.selecionar()
         .where(onde)
-        .orderBy(
-          sql`${impressoras.marca} COLLATE NOCASE`,
-          sql`${impressoras.modelo} COLLATE NOCASE`,
-          impressoras.numeroSerie,
-        )
-        .limit(filtro.limite)
-        .offset(filtro.pular),
-      db.select({ total: count() }).from(impressoras).where(onde),
+        .orderBy(modelos.chave, impressoras.numeroSerie)
+        .limit(limite)
+        .offset(pular),
+      this.banco.consultas
+        .select({ total: count() })
+        .from(impressoras)
+        .innerJoin(modelos, eq(modelos.id, impressoras.modeloId))
+        .where(onde),
     ])
     return { itens, total: totais[0]!.total }
   }
 
   buscar(id: string): Promise<Impressora | undefined> {
-    return this.banco.consultas.select(colunas).from(impressoras).where(eq(impressoras.id, id)).get()
+    return this.selecionar().where(eq(impressoras.id, id)).get()
   }
 
-  async numerosDeSerie() {
-    const linhas = await this.banco.consultas
-      .select({ serie: impressoras.numeroSerie })
-      .from(impressoras)
-      .all()
-    return linhas.map((l) => l.serie)
+  buscarPorSerie(numeroSerie: string): Promise<Impressora | undefined> {
+    return this.selecionar().where(eq(impressoras.numeroSerie, numeroSerie)).get()
   }
 
+  /** As que ainda não têm número de série contam como disponíveis. */
   async contarPorStatus() {
-    const linhas = await this.banco.consultas
-      .select({ status: impressoras.status, total: count() })
-      .from(impressoras)
-      .groupBy(impressoras.status)
-      .all()
+    const db = this.banco.consultas
+    const [linhas, [total]] = await db.batch([
+      db.select({ status: impressoras.status, total: count() }).from(impressoras).groupBy(impressoras.status),
+      db.select({ adquiridas: sum(modelos.adquiridas).mapWith(Number) }).from(modelos),
+    ])
     const contagem: ContagemPorStatus = { disponivel: 0, locada: 0, manutencao: 0, baixada: 0 }
     for (const { status, total } of linhas) contagem[status] = total
-    return contagem
+    const { locada, manutencao, baixada } = contagem
+    return { ...contagem, disponivel: (total?.adquiridas ?? 0) - locada - manutencao - baixada }
   }
 
-  async inserir(lista: Impressora[], auditoria: RegistroAuditoria) {
-    await this.banco.gravar([inserirImpressoras(lista)], auditoria, SERIE_REPETIDA)
+  async inserir(impressora: Impressora, auditoria: RegistroAuditoria) {
+    await this.banco.gravar([inserirImpressora(this.banco, impressora)], auditoria, SERIE_REPETIDA)
   }
 
   async alterar(impressora: Impressora, auditoria: RegistroAuditoria) {
-    const { id, ...campos } = impressora
     const atualizar = this.banco.consultas
       .update(impressoras)
-      .set({ ...campos, busca: buscaDe(impressora), atualizadoEm: agora() })
-      .where(eq(impressoras.id, id))
+      .set({ ...paraLinha(impressora), atualizadoEm: agora() })
+      .where(eq(impressoras.id, impressora.id))
     await this.banco.gravar([atualizar], auditoria, SERIE_REPETIDA)
+  }
+
+  private selecionar() {
+    return this.banco.consultas
+      .select(colunas)
+      .from(impressoras)
+      .innerJoin(modelos, eq(modelos.id, impressoras.modeloId))
   }
 }
 
-/** Um único parâmetro JSON: o D1 limita parâmetros e consultas por requisição. */
-function inserirImpressoras(lista: Impressora[]): SQL {
-  const linhas = JSON.stringify(lista.map((i) => ({ ...i, colorida: Number(i.colorida), busca: buscaDe(i) })))
-  return sql`
-    INSERT INTO impressoras (id, numero_serie, patrimonio, marca, modelo, colorida, status,
-      contador_pb, contador_cor, data_compra, valor_compra_centavos, observacoes, busca)
-    SELECT value->>'id', value->>'numeroSerie', value->>'patrimonio', value->>'marca', value->>'modelo',
-      value->>'colorida', value->>'status', value->>'contadorPb', value->>'contadorCor', value->>'dataCompra',
-      value->>'valorCompraCentavos', value->>'observacoes', value->>'busca'
-    FROM json_each(${linhas})`
+export const inserirImpressora = (banco: Banco, impressora: Impressora) =>
+  banco.consultas.insert(impressoras).values(paraLinha(impressora))
+
+/** Marca, modelo e cor são do modelo. */
+function paraLinha({ marca: _marca, modelo: _modelo, colorida: _cor, ...campos }: Impressora) {
+  return { ...campos, busca: textoDeBusca(campos.numeroSerie, campos.patrimonio) }
 }

@@ -11,6 +11,7 @@ import {
   ImpressorasEmMemoria,
   LeiturasEmMemoria,
   ManutencoesEmMemoria,
+  ModelosEmMemoria,
   UsuariosEmMemoria,
   usuarioCom,
 } from '../aplicacao/dubles'
@@ -22,11 +23,13 @@ import { CasosDeUsoEstoque } from '../aplicacao/estoque'
 import { CasosDeUsoImpressoras } from '../aplicacao/impressoras'
 import { CasosDeUsoLeituras } from '../aplicacao/leituras'
 import { CasosDeUsoManutencoes } from '../aplicacao/manutencoes'
+import { CasosDeUsoModelos } from '../aplicacao/modelos'
 import { CasosDeUsoPainel } from '../aplicacao/painel'
 import { CasosDeUsoUsuarios } from '../aplicacao/usuarios'
 import { criarApp } from './app'
 
 let clientes: ClientesEmMemoria
+let modelos: ModelosEmMemoria
 let impressoras: ImpressorasEmMemoria
 let produtos: EstoqueEmMemoria
 let manutencoes: ManutencoesEmMemoria
@@ -34,6 +37,7 @@ let app: ReturnType<typeof criarApp>
 beforeEach(() => {
   clientes = new ClientesEmMemoria()
   impressoras = new ImpressorasEmMemoria()
+  modelos = new ModelosEmMemoria(impressoras)
   const usuarios = new UsuariosEmMemoria([usuarioCom('admin'), usuarioCom('tecnico')])
   const contratos = new ContratosEmMemoria()
   const leituras = new LeiturasEmMemoria()
@@ -45,9 +49,10 @@ beforeEach(() => {
   const estoque = new CasosDeUsoEstoque(produtos, impressoras, idsEmSequencia(), hoje)
   app = criarApp({
     clientes: new CasosDeUsoClientes(clientes, contratos, idsEmSequencia()),
-    impressoras: new CasosDeUsoImpressoras(impressoras, contratos, idsEmSequencia()),
+    modelos: new CasosDeUsoModelos(modelos, impressoras, idsEmSequencia()),
+    impressoras: new CasosDeUsoImpressoras(impressoras, modelos, contratos, idsEmSequencia()),
     usuarios: new CasosDeUsoUsuarios(usuarios, idsEmSequencia()),
-    contratos: new CasosDeUsoContratos(contratos, clientes, impressoras, leituras, idsEmSequencia()),
+    contratos: new CasosDeUsoContratos(contratos, clientes, impressoras, modelos, leituras, idsEmSequencia()),
     leituras: new CasosDeUsoLeituras(leituras, contratos, idsEmSequencia(), hoje),
     cobrancas: new CasosDeUsoCobrancas(cobrancas, idsEmSequencia(), hoje),
     contas: new CasosDeUsoContas(contas, idsEmSequencia(), hoje),
@@ -100,9 +105,12 @@ test('interpreta os filtros da listagem', async () => {
     { pular: 0 },
     { pular: 50 },
   ])
-  await app.request('/api/impressoras?status=locada')
-  await app.request('/api/impressoras?status=inventado')
-  expect(impressoras.filtros).toMatchObject([{ status: 'locada' }, { status: undefined }])
+  await app.request('/api/modelos/m1/impressoras?livre=1')
+  await app.request('/api/modelos/m1/impressoras')
+  expect(impressoras.filtros).toMatchObject([
+    { modeloId: 'm1', livre: true },
+    { modeloId: 'm1', livre: false },
+  ])
 })
 test('falha inesperada não vaza detalhes', async () => {
   const registro = vi.spyOn(console, 'error').mockImplementation(() => {})

@@ -24,6 +24,7 @@ import type {
   ResumoManutencao,
   StatusManutencao,
 } from '../../shared/dominio/manutencao'
+import type { Modelo, ModeloCadastrado } from '../../shared/dominio/modelo'
 import type { Usuario } from '../../shared/dominio/usuario'
 
 // Interfaces que a aplicação exige do mundo externo. A camada de infra as implementa.
@@ -55,6 +56,7 @@ export type RegistroAuditoria = {
     | 'despesa-fixa'
     | 'conta'
     | 'produto'
+    | 'modelo'
     | 'manutencao'
   entidadeId: string | null
   dados: unknown
@@ -74,12 +76,23 @@ export interface RepositorioClientes {
   alterar(cliente: Cliente, auditoria: RegistroAuditoria): Promise<void>
 }
 
+export interface RepositorioModelos {
+  listar(filtro: Recorte): Promise<Listagem<Modelo>>
+  buscar(id: string): Promise<Modelo | undefined>
+  nomes(): Promise<Pick<Modelo, 'marca' | 'modelo'>[]>
+  inserir(modelos: ModeloCadastrado[], auditoria: RegistroAuditoria): Promise<void>
+  alterar(modelo: ModeloCadastrado, auditoria: RegistroAuditoria): Promise<void>
+}
+
+/** `livre`: pode ser instalada em um contrato. */
+export type FiltroImpressoras = { modeloId?: string; livre?: boolean }
+
 export interface RepositorioImpressoras {
-  listar(filtro: Recorte & { status?: StatusImpressora; livre?: boolean }): Promise<Listagem<Impressora>>
+  listar(filtro: Recorte & FiltroImpressoras): Promise<Listagem<Impressora>>
   buscar(id: string): Promise<Impressora | undefined>
-  numerosDeSerie(): Promise<string[]>
+  buscarPorSerie(numeroSerie: string): Promise<Impressora | undefined>
   contarPorStatus(): Promise<ContagemPorStatus>
-  inserir(impressoras: Impressora[], auditoria: RegistroAuditoria): Promise<void>
+  inserir(impressora: Impressora, auditoria: RegistroAuditoria): Promise<void>
   alterar(impressora: Impressora, auditoria: RegistroAuditoria): Promise<void>
 }
 
@@ -108,6 +121,8 @@ export interface RepositorioContratos {
     instalacao: Instalacao,
     statusImpressora: StatusImpressora,
     auditoria: RegistroAuditoria,
+    /** Máquina que ganhou número de série agora, gravada junto. */
+    nova?: Impressora,
   ): Promise<void>
 }
 

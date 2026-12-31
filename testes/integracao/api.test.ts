@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { chamar, db, token } from './preparo'
 
 const cliente = (x = {}) => ({ tipo: 'PJ', nome: 'Padaria São José', documento: '11.222.333/0001-81', ...x })
-const impressora = (x = {}) => ({ numeroSerie: 'abc1', marca: 'Brother', modelo: 'L5652', ...x })
+const modelo = (x = {}) => ({ marca: 'Brother', modelo: 'L5652', quantidade: 5, ...x })
 
 test('autenticação falha fechada', async () => {
   expect((await chamar('GET', '/eu', undefined, { jwt: '' })).status).toBe(401)
@@ -39,7 +39,7 @@ test('perfis e proteção do próprio administrador', async () => {
   expect((await chamar('POST', '/clientes', cliente(), { email })).status).toBe(403)
   expect((await chamar('POST', '/clientes/importacao', { linhas: [cliente()] }, { email })).status).toBe(403)
   expect((await chamar('GET', '/usuarios', undefined, { email })).status).toBe(403)
-  expect((await chamar('POST', '/impressoras', impressora(), { email })).status).toBe(201)
+  expect((await chamar('POST', '/modelos', modelo(), { email })).status).toBe(201)
   expect((await chamar('PUT', `/usuarios/${eu.id}`, { ...eu, papel: 'tecnico' })).status).toBe(400)
   await chamar('PUT', `/usuarios/${criado.corpo.id}`, { ...tec, ativo: false })
   expect((await chamar('GET', '/eu', undefined, { email })).status).toBe(403)
@@ -89,21 +89,34 @@ test('clientes: ciclo completo com contatos e endereços', async () => {
   ).toBe(3)
 })
 
-test('impressoras: série única, filtro e painel', async () => {
-  const a = await chamar('POST', '/impressoras', impressora({ colorida: true, valorCompraCentavos: 190050 }))
-  expect(a.corpo).toMatchObject({
-    numeroSerie: 'ABC1',
-    colorida: true,
-    status: 'disponivel',
-    valorCompraCentavos: 190050,
-  })
-  expect((await chamar('POST', '/impressoras', impressora({ numeroSerie: ' ABC1 ' }))).status).toBe(409)
-  await chamar('PUT', `/impressoras/${a.corpo.id}`, { ...a.corpo, status: 'manutencao' })
-  expect((await chamar('GET', '/impressoras?status=manutencao')).corpo.total).toBe(1)
-  expect((await chamar('GET', '/impressoras?status=locada')).corpo.total).toBe(0)
+test('impressoras: modelo com quantidade, número de série único, baixa e painel', async () => {
+  const { corpo } = await chamar('POST', '/modelos', modelo())
+  const semMaquinas = { disponivel: 0, locada: 0, manutencao: 0, baixada: 0 }
+  expect(corpo).toMatchObject({ quantidade: 5, colorida: false, contagem: semMaquinas })
+  expect((await chamar('POST', '/modelos', modelo({ marca: 'BROTHER' }))).status).toBe(409)
+
+  const identificar = (numeroSerie: string, parte = {}) =>
+    chamar('POST', '/impressoras', { modeloId: corpo.id, numeroSerie, ...parte })
+  const a = (await identificar('abc1', { valorCompraCentavos: 190050 })).corpo
+  expect(a).toMatchObject({ numeroSerie: 'ABC1', marca: 'Brother', valorCompraCentavos: 190050 })
+  expect((await identificar(' ABC1 ')).status).toBe(409)
+  await identificar('ABC2', { status: 'manutencao' })
+  expect((await chamar('PUT', `/modelos/${corpo.id}`, modelo({ quantidade: 1 }))).corpo.campo).toBe(
+    'quantidade',
+  )
+  // Baixar uma máquina diminui a quantidade, e editar a quantidade não a traz de volta.
+  await chamar('PUT', `/impressoras/${a.id}`, { ...a, status: 'baixada' })
+  expect((await chamar('GET', `/modelos/${corpo.id}`)).corpo.quantidade).toBe(4)
+  const editado = await chamar('PUT', `/modelos/${corpo.id}`, modelo({ quantidade: 6 }))
+  expect(editado.corpo).toMatchObject({ quantidade: 6, contagem: { baixada: 1, manutencao: 1 } })
+
+  expect((await chamar('GET', '/modelos?q=brother+abc2')).corpo.total).toBe(1)
+  expect((await chamar('GET', '/modelos?q=xyz')).corpo.total).toBe(0)
+  expect((await chamar('GET', `/modelos/${corpo.id}/impressoras`)).corpo.total).toBe(2)
+  expect((await chamar('GET', `/modelos/${corpo.id}/impressoras?livre=1`)).corpo.total).toBe(0)
   expect((await chamar('GET', '/painel')).corpo).toEqual({
     clientesAtivos: 0,
-    impressoras: { disponivel: 0, locada: 0, manutencao: 1, baixada: 0 },
+    impressoras: { disponivel: 5, locada: 0, manutencao: 1, baixada: 1 },
     manutencoesAbertas: 0,
     produtosAcabando: 0,
     financeiro: { aReceberCentavos: 0, atrasadoCentavos: 0, recebidoCentavos: 0 },
@@ -123,20 +136,17 @@ test('importação: ignora repetidos, aguenta o lote máximo e não grava lote i
   })
   expect(r.corpo).toEqual({ inseridos: 1, repetidos: ['Mesmo CNPJ', 'padaria sao josé', 'NOVA'] })
 
-  const linhas = Array.from({ length: 2000 }, (_, i) => impressora({ numeroSerie: `S${i}` }))
-  expect((await chamar('POST', '/impressoras/importacao', { linhas })).corpo.inseridos).toBe(2000)
-  expect((await chamar('POST', '/impressoras/importacao', { linhas })).corpo.inseridos).toBe(0)
-  const p = (await chamar('GET', '/impressoras?pagina=2')).corpo
+  const importar = (linhas: object[]) => chamar('POST', '/modelos/importacao', { linhas })
+  const linhas = Array.from({ length: 2000 }, (_, i) => modelo({ modelo: `M${i}` }))
+  expect((await importar(linhas)).corpo.inseridos).toBe(2000)
+  expect((await importar(linhas)).corpo.inseridos).toBe(0)
+  const p = (await chamar('GET', '/modelos?pagina=2')).corpo
   expect([p.total, p.itens.length]).toEqual([2000, 50])
+  await importar([modelo({ modelo: 'soma' }), modelo({ modelo: 'SOMA', quantidade: 1 })])
+  expect((await chamar('GET', '/modelos?q=soma')).corpo.itens[0].quantidade).toBe(6)
 
-  expect(
-    (
-      await chamar('POST', '/impressoras/importacao', {
-        linhas: [impressora({ numeroSerie: 'OK' }), impressora({ marca: '' })],
-      })
-    ).status,
-  ).toBe(400)
-  expect((await chamar('GET', '/impressoras?q=ok')).corpo.total).toBe(0)
+  expect((await importar([modelo({ modelo: 'OK' }), modelo({ marca: '' })])).status).toBe(400)
+  expect((await chamar('GET', '/modelos?q=ok')).corpo.total).toBe(0)
 })
 
 test('recusa envio que não seja JSON', async () => {

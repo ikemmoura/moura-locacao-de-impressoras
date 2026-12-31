@@ -1,7 +1,7 @@
 import { normalizar } from '../../../../shared/dominio/texto'
 import { textoDaCelula, type Celula } from './celula'
 
-export type TipoImportacao = 'clientes' | 'impressoras'
+export type TipoImportacao = 'clientes' | 'modelos'
 type Campo = { chave: string; nome: string; obrigatorio?: boolean; apelidos: string[] }
 
 export const CAMPOS: Record<TipoImportacao, Campo[]> = {
@@ -30,48 +30,11 @@ export const CAMPOS: Record<TipoImportacao, Campo[]> = {
     { chave: 'cep', nome: 'CEP', apelidos: ['cep'] },
     { chave: 'observacoes', nome: 'Observações', apelidos: ['observacoes', 'observacao', 'obs'] },
   ],
-  impressoras: [
-    {
-      chave: 'numeroSerie',
-      nome: 'Número de série',
-      obrigatorio: true,
-      apelidos: [
-        'numero de serie',
-        'n de serie',
-        'nº de serie',
-        'no de serie',
-        'numero serie',
-        'serie',
-        'serial',
-        'n/s',
-        'ns',
-      ],
-    },
+  modelos: [
     { chave: 'marca', nome: 'Marca', obrigatorio: true, apelidos: ['marca', 'fabricante'] },
     { chave: 'modelo', nome: 'Modelo', obrigatorio: true, apelidos: ['modelo', 'impressora', 'equipamento'] },
-    { chave: 'patrimonio', nome: 'Patrimônio', apelidos: ['patrimonio', 'codigo', 'etiqueta'] },
+    { chave: 'quantidade', nome: 'Quantidade', apelidos: ['quantidade', 'qtd', 'qtde', 'quant'] },
     { chave: 'colorida', nome: 'Colorida (sim/não)', apelidos: ['colorida', 'color', 'cor', 'tipo'] },
-    { chave: 'status', nome: 'Status', apelidos: ['status', 'situacao'] },
-    {
-      chave: 'contadorPb',
-      nome: 'Contador P&B',
-      apelidos: ['contador p&b', 'contador pb', 'contador', 'contador mono', 'paginas'],
-    },
-    {
-      chave: 'contadorCor',
-      nome: 'Contador colorido',
-      apelidos: ['contador cor', 'contador colorido', 'contador color'],
-    },
-    {
-      chave: 'dataCompra',
-      nome: 'Data da compra',
-      apelidos: ['data da compra', 'data de compra', 'data compra', 'compra'],
-    },
-    {
-      chave: 'valorCompra',
-      nome: 'Valor da compra',
-      apelidos: ['valor da compra', 'valor de compra', 'valor', 'preco', 'custo'],
-    },
     { chave: 'observacoes', nome: 'Observações', apelidos: ['observacoes', 'observacao', 'obs'] },
   ],
 }

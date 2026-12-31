@@ -111,6 +111,7 @@ erDiagram
   CLIENTES ||--o{ CLIENTE_ENDERECOS : "instala em"
   CLIENTES ||--o{ CONTRATOS : assina
   CONTRATOS ||--o{ CONTRATO_IMPRESSORAS : inclui
+  MODELOS ||--o{ IMPRESSORAS : "tem máquinas"
   IMPRESSORAS ||--o{ CONTRATO_IMPRESSORAS : "é locada em"
   CLIENTE_ENDERECOS |o--o{ CONTRATO_IMPRESSORAS : abriga
   CONTRATO_IMPRESSORAS ||--o{ LEITURAS : recebe
@@ -173,6 +174,10 @@ erDiagram
     text status
     int custo_servico_centavos
   }
+  MODELOS {
+    text chave UK
+    int adquiridas
+  }
   IMPRESSORAS {
     text numero_serie UK
     text status
@@ -180,6 +185,8 @@ erDiagram
 ```
 
 O próprio banco impede o que mais daria prejuízo: a mesma impressora em dois contratos, o mesmo mês cobrado duas vezes (cobrança ou despesa fixa), estoque negativo e dois chamados abertos para a mesma impressora.
+
+**Modelo e máquina:** o cadastro é do modelo, com a quantidade. Uma linha em `impressoras` é uma máquina com número de série e nasce na primeira instalação em um contrato, ou em "Informar número de série", na página do modelo. Só ela pode ter leituras, chamados e toner. As máquinas sem número contam como disponíveis. Um número novo é recusado quando toda a quantidade já tem número. Um número conhecido reaproveita a máquina, com o histórico. A regra está em `shared/dominio/modelo.ts`.
 
 ## 6. Do contrato ao recebimento
 

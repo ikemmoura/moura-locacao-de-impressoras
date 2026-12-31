@@ -9,7 +9,8 @@ import type {
 import { ErroAplicacao } from '../../aplicacao/erros'
 import type { Recorte, RegistroAuditoria, RepositorioManutencoes } from '../../aplicacao/portas'
 import { agora, type Banco } from './banco'
-import { palavrasDaBusca } from './busca'
+import { filtroDeBusca } from './busca'
+import { BUSCA_DA_IMPRESSORA } from './repositorio-impressoras'
 import {
   clienteEnderecos,
   clientes,
@@ -17,6 +18,7 @@ import {
   contratos,
   impressoras,
   manutencoes,
+  modelos,
   movimentosEstoque,
   produtos,
 } from './tabelas'
@@ -26,11 +28,17 @@ const JA_ABERTO = new ErroAplicacao('conflito', 'Esta impressora já tem um cham
 /** Uma devolução soma o oposto da saída, então o que voltou ao estoque não custa. */
 const CUSTO_DAS_SAIDAS = sql`coalesce(sum(-m.quantidade * m.custo_centavos), 0)`
 
+/** Encontra também pelo cliente. */
+const TEXTO_DE_BUSCA = sql`${BUSCA_DA_IMPRESSORA} || ' ' || coalesce(${clientes.busca}, '')`
+
 export class RepositorioManutencoesD1 implements RepositorioManutencoes {
   constructor(private readonly banco: Banco) {}
 
   async listar(filtro: Recorte & { status?: StatusManutencao }) {
-    const onde = and(filtro.status && eq(manutencoes.status, filtro.status), filtroDeBusca(filtro.busca))
+    const onde = and(
+      filtro.status && eq(manutencoes.status, filtro.status),
+      filtroDeBusca(TEXTO_DE_BUSCA, filtro.busca),
+    )
     const [linhas, totais] = await this.banco.consultas.batch([
       this.selecionar()
         .where(onde)
@@ -41,6 +49,7 @@ export class RepositorioManutencoesD1 implements RepositorioManutencoes {
         .select({ total: count() })
         .from(manutencoes)
         .innerJoin(impressoras, eq(impressoras.id, manutencoes.impressoraId))
+        .innerJoin(modelos, eq(modelos.id, impressoras.modeloId))
         .leftJoin(contratoImpressoras, eq(contratoImpressoras.id, manutencoes.instalacaoId))
         .leftJoin(contratos, eq(contratos.id, contratoImpressoras.contratoId))
         .leftJoin(clientes, eq(clientes.id, contratos.clienteId))
@@ -143,7 +152,7 @@ export class RepositorioManutencoesD1 implements RepositorioManutencoes {
     return this.banco.consultas
       .select({
         ...getTableColumns(manutencoes),
-        impressora: sql<string>`${impressoras.marca} || ' ' || ${impressoras.modelo}`.as('impressora'),
+        impressora: sql<string>`${modelos.marca} || ' ' || ${modelos.modelo}`.as('impressora'),
         numeroSerie: sql<string>`${impressoras.numeroSerie}`.as('serie'),
         statusImpressora: sql<StatusImpressora>`${impressoras.status}`.as('status_impressora'),
         clienteNome: sql<string | null>`${clientes.nome}`.as('cliente_nome'),
@@ -154,21 +163,12 @@ export class RepositorioManutencoesD1 implements RepositorioManutencoes {
       })
       .from(manutencoes)
       .innerJoin(impressoras, eq(impressoras.id, manutencoes.impressoraId))
+      .innerJoin(modelos, eq(modelos.id, impressoras.modeloId))
       .leftJoin(contratoImpressoras, eq(contratoImpressoras.id, manutencoes.instalacaoId))
       .leftJoin(clienteEnderecos, eq(clienteEnderecos.id, contratoImpressoras.enderecoId))
       .leftJoin(contratos, eq(contratos.id, contratoImpressoras.contratoId))
       .leftJoin(clientes, eq(clientes.id, contratos.clienteId))
   }
-}
-
-/** Cada palavra pode estar na impressora ou no cliente. */
-function filtroDeBusca(digitado?: string) {
-  return and(
-    ...palavrasDaBusca(digitado).map(
-      (palavra) =>
-        sql`(instr(${impressoras.busca}, ${palavra}) > 0 OR instr(${clientes.busca}, ${palavra}) > 0)`,
-    ),
-  )
 }
 
 type Linha = typeof manutencoes.$inferSelect

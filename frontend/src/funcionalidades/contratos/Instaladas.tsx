@@ -17,7 +17,12 @@ export function Instaladas({ contrato, agir }: { contrato: ContratoDetalhado; ag
   return (
     <section className="rounded-lg border border-linha bg-white p-5">
       <h2 className="text-lg font-semibold">Impressoras instaladas</h2>
-      {!grupos.length && <p className="mt-2 text-suave">Nenhuma impressora instalada.</p>}
+      {!grupos.length && (
+        <p className="mt-2 text-suave">
+          Nenhuma ainda. O valor do contrato é a soma das impressoras: clique em Instalar impressora para
+          informar o modelo, o número de série e o valor.
+        </p>
+      )}
       {grupos.map((grupo) => (
         <div key={grupo.setor ?? ''} className="mt-4 first-of-type:mt-2">
           {grupos.some((g) => g.setor) && <CabecalhoDoSetor grupo={grupo} porPaginas={porPaginas} />}

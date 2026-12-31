@@ -24,6 +24,7 @@ import { PaginaEstoque } from '../funcionalidades/estoque/PaginaEstoque'
 import { PaginaProduto } from '../funcionalidades/estoque/PaginaProduto'
 import { PaginaImportacao } from '../funcionalidades/importacao/PaginaImportacao'
 import { PaginaImpressoras } from '../funcionalidades/impressoras/PaginaImpressoras'
+import { PaginaModelo } from '../funcionalidades/impressoras/PaginaModelo'
 import { PaginaLeituras } from '../funcionalidades/leituras/PaginaLeituras'
 import { PaginaManutencao } from '../funcionalidades/manutencao/PaginaManutencao'
 import { PaginaManutencoes } from '../funcionalidades/manutencao/PaginaManutencoes'
@@ -65,6 +66,7 @@ export const PAGINAS: PaginaDoSistema[] = [
 
 /** Telas abertas a partir de outra, sem item próprio no menu. */
 export const PAGINAS_INTERNAS: Pick<PaginaDoSistema, 'rota' | 'Pagina' | 'area'>[] = [
+  { rota: '/impressoras/:id', Pagina: PaginaModelo },
   { rota: '/contratos/:id', Pagina: PaginaContrato, area: 'contratos' },
   { rota: '/manutencoes/:id', Pagina: PaginaManutencao, area: 'manutencoes' },
   { rota: '/estoque/:id', Pagina: PaginaProduto, area: 'estoque' },

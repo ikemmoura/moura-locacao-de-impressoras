@@ -12,6 +12,8 @@ export const textoOpcional = (max = 200) =>
 export const textoObrigatorio = (mensagem: string, max = 200) =>
   z.string({ error: mensagem }).trim().min(1, mensagem).max(max, `Use até ${max} caracteres`)
 
+export const numeroSerie = textoObrigatorio('Informe o número de série', 60).transform((v) => v.toUpperCase())
+
 export const emailOpcional = textoOpcional().refine(
   (v) => !v || z.email().safeParse(v).success,
   'E-mail inválido',

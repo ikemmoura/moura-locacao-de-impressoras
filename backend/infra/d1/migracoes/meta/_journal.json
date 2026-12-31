@@ -43,6 +43,13 @@
       "when": 1798675930150,
       "tag": "0005_fase4",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798679662551,
+      "tag": "0006_modelos",
+      "breakpoints": true
     }
   ]
 }

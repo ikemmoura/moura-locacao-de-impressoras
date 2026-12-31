@@ -27,8 +27,8 @@ export class RepositorioLeiturasD1 implements RepositorioLeituras {
   async doMes(competencia: string): Promise<LeituraDoMes[]> {
     const fimDoMes = primeiroDia(somarMeses(competencia, 1))
     const linhas = await this.banco.consultas.all<LinhaDoMes>(sql`
-      SELECT ci.id AS instalacaoId, cl.nome AS clienteNome, i.marca || ' ' || i.modelo AS impressora,
-        i.numero_serie AS numeroSerie, e.descricao AS local, ci.setor, i.colorida,
+      SELECT ci.id AS instalacaoId, cl.nome AS clienteNome, m.marca || ' ' || m.modelo AS impressora,
+        i.numero_serie AS numeroSerie, e.descricao AS local, ci.setor, m.colorida,
         coalesce(ant.contador_pb, ci.contador_inicial_pb) AS anteriorPb,
         coalesce(ant.contador_cor, ci.contador_inicial_cor) AS anteriorCor,
         atu.contador_pb AS atualPb, atu.contador_cor AS atualCor,
@@ -38,6 +38,7 @@ export class RepositorioLeiturasD1 implements RepositorioLeituras {
       JOIN contratos c ON c.id = ci.contrato_id AND c.modalidade = 'paginas'
       JOIN clientes cl ON cl.id = c.cliente_id
       JOIN impressoras i ON i.id = ci.impressora_id
+      JOIN modelos m ON m.id = i.modelo_id
       LEFT JOIN cliente_enderecos e ON e.id = ci.endereco_id
       LEFT JOIN leituras atu ON atu.instalacao_id = ci.id AND atu.competencia = ${competencia}
       LEFT JOIN leituras ant ON ant.instalacao_id = ci.id AND ant.competencia =

@@ -11,17 +11,19 @@ export const NOME_STATUS: Record<StatusImpressora, string> = {
 export type DadosImpressora = {
   numeroSerie: string
   patrimonio: string | null
-  marca: string
-  modelo: string
-  colorida: boolean
   status: StatusImpressora
-  contadorPb: number
-  contadorCor: number
   dataCompra: string | null
   valorCompraCentavos: number | null
   observacoes: string | null
 }
-export type Impressora = DadosImpressora & { id: string }
+/** Uma máquina com número de série. Marca, modelo e cor vêm do modelo. */
+export type Impressora = DadosImpressora & {
+  id: string
+  modeloId: string
+  marca: string
+  modelo: string
+  colorida: boolean
+}
 
 export type ContagemPorStatus = Record<StatusImpressora, number>
 

@@ -13,8 +13,9 @@ async function criar(rota: string, corpo: unknown) {
 const produto = (parte: object = {}) => criar('/estoque', { nome: 'Rolo fusor', categoria: 'peca', ...parte })
 const comprar = (id: string, quantidade: number, custoCentavos: number, data = HOJE) =>
   criar(`/estoque/${id}/compras`, { quantidade, custoCentavos, data })
-const impressora = (numeroSerie = 'S1') =>
-  criar('/impressoras', { numeroSerie, marca: 'HP', modelo: 'M402', colorida: false })
+const modelo = () => criar('/modelos', { marca: 'HP', modelo: 'M402', quantidade: 2 })
+const impressora = async (numeroSerie = 'S1') =>
+  criar('/impressoras', { numeroSerie, modeloId: (await modelo()).id })
 const abrir = (impressoraId: string) =>
   chamar('POST', '/manutencoes', { impressoraId, problema: 'Atolando', abertaEm: HOJE })
 const conclusao = {
@@ -104,9 +105,10 @@ test('chamado de impressora instalada mostra cliente e setor, mesmo depois da re
     diaVencimento: 10,
     vigenciaAte: null,
   })
-  const { id: impressoraId } = await impressora()
+  const { modeloId, numeroSerie, id: impressoraId } = await impressora()
   const { instalacoes } = await criar(`/contratos/${contrato.id}/instalacoes`, {
-    impressoraId,
+    modeloId,
+    numeroSerie,
     enderecoId: null,
     setor: 'Caixa',
     instaladaEm: primeiroDia(MES),

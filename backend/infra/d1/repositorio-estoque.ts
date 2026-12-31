@@ -1,7 +1,6 @@
 import { and, count, desc, eq, gt, lte, sql, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/sqlite-core'
 import type { Movimento, Produto } from '../../../shared/dominio/estoque'
-import { descreverImpressora } from '../../../shared/dominio/impressora'
 import { ErroAplicacao } from '../../aplicacao/erros'
 import type {
   FiltroProdutos,
@@ -12,7 +11,7 @@ import type {
 } from '../../aplicacao/portas'
 import type { Banco } from './banco'
 import { filtroDeBusca, textoDeBusca } from './busca'
-import { impressoras, manutencoes, movimentosEstoque, produtos } from './tabelas'
+import { impressoras, manutencoes, modelos, movimentosEstoque, produtos } from './tabelas'
 
 const NOME_REPETIDO = new ErroAplicacao('conflito', 'Já existe um produto com este nome', 'nome')
 const JA_DEVOLVIDA = new ErroAplicacao('conflito', 'Esta saída já foi devolvida')
@@ -86,16 +85,14 @@ export class RepositorioEstoqueD1 implements RepositorioEstoque {
       db
         .select({
           movimento: movimentosEstoque,
-          impressora: {
-            marca: impressoras.marca,
-            modelo: impressoras.modelo,
-            numeroSerie: impressoras.numeroSerie,
-          },
+          impressora: sql<string | null>`${modelos.marca} || ' ' || ${modelos.modelo}
+            || ', série ' || ${impressoras.numeroSerie}`.as('impressora'),
           manutencaoNumero: manutencoes.numero,
           devolucaoId: sql<string | null>`${devolucao.id}`.as('devolucao_id'),
         })
         .from(movimentosEstoque)
         .leftJoin(impressoras, eq(impressoras.id, movimentosEstoque.impressoraId))
+        .leftJoin(modelos, eq(modelos.id, impressoras.modeloId))
         .leftJoin(manutencoes, eq(manutencoes.id, movimentosEstoque.manutencaoId))
         .leftJoin(devolucao, eq(devolucao.devolucaoDe, movimentosEstoque.id))
         .where(onde)
@@ -106,7 +103,7 @@ export class RepositorioEstoqueD1 implements RepositorioEstoque {
     ])
     const itens = linhas.map(({ movimento, impressora, manutencaoNumero, devolucaoId }) => ({
       ...paraMovimento(movimento),
-      impressora: impressora && descreverImpressora(impressora),
+      impressora,
       manutencaoNumero,
       devolvido: devolucaoId !== null,
     }))

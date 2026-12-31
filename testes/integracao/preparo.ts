@@ -39,6 +39,7 @@ beforeEach(async () => {
     'cliente_enderecos',
     'clientes',
     'impressoras',
+    'modelos',
     'usuarios',
   ])
     await db.prepare(`DELETE FROM ${t}`).run()
