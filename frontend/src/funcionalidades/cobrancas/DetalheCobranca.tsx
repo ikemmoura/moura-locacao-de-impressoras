@@ -8,6 +8,7 @@ import { formatarReais } from '../../../../shared/dominio/dinheiro'
 import { api } from '../../compartilhado/api'
 import { CamposDePagamento, usePagamento } from '../../compartilhado/CamposDePagamento'
 import { Aviso, Botao, Campo, EtiquetaSituacao, JanelaFormulario } from '../../compartilhado/ui'
+import { ItensDaCobranca } from './ItensDaCobranca'
 
 export function DetalheCobranca({ id, fechar }: { id: string; fechar: () => void }) {
   const { data, error } = useQuery({
@@ -91,14 +92,7 @@ function Resumo({ cobranca: c }: { cobranca: CobrancaDetalhada }) {
           Contrato {c.contratoNumero}
         </Link>
       </div>
-      <ul className="mt-4 divide-y divide-linha border-y border-linha">
-        {c.itens.map((item, i) => (
-          <li key={i} className="flex justify-between gap-4 py-2">
-            <span>{item.descricao}</span>
-            <span className="whitespace-nowrap tabular-nums">{formatarReais(item.valorCentavos)}</span>
-          </li>
-        ))}
-      </ul>
+      <ItensDaCobranca itens={c.itens} />
       <p className="flex justify-between py-2 text-lg font-semibold">
         <span>Total</span>
         <span className="tabular-nums">{formatarReais(c.totalCentavos)}</span>

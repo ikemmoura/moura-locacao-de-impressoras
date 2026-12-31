@@ -24,7 +24,8 @@ export const NOME_SITUACAO: Record<Situacao, string> = {
   cancelada: 'Cancelada',
 }
 
-export type ItemCobranca = { descricao: string; valorCentavos: number }
+/** O setor só existe em itens de uma impressora: na cobrança por páginas, a franquia é do contrato todo. */
+export type ItemCobranca = { descricao: string; valorCentavos: number; setor?: string | null }
 /** Guarda os valores calculados: mudanças futuras no contrato não alteram o que já foi cobrado. */
 export type Cobranca = {
   id: string
@@ -74,6 +75,7 @@ function cobrarFixo(i: InstalacaoACobrar, competencia: string): ItemCobranca {
   return {
     descricao: `${i.impressora}, série ${i.numeroSerie}${sufixoProporcional(dias, total)}`,
     valorCentavos: Math.round((i.valorMensalCentavos * dias) / total),
+    setor: i.setor,
   }
 }
 

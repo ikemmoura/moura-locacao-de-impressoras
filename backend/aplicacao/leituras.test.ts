@@ -14,6 +14,7 @@ beforeEach(() => {
     contratoId: 'c1',
     impressoraId: 'p1',
     enderecoId: null,
+    setor: null,
     valorMensalCentavos: 0,
     instaladaEm: '2026-03-10',
     contadorInicial: { pb: 100, cor: 10 },

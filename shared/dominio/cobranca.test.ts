@@ -13,6 +13,7 @@ const instalacao = (parte: Partial<InstalacaoACobrar> = {}): InstalacaoACobrar =
   contratoId: 'c1',
   impressoraId: 'p1',
   enderecoId: null,
+  setor: 'Educação',
   valorMensalCentavos: 30_000,
   instaladaEm: '2026-01-10',
   contadorInicial: { pb: 0, cor: 0 },
@@ -70,7 +71,7 @@ describe('valor fixo', () => {
     expect(
       calcularCobranca(contrato({ instalacoes: [instalacao({ instaladaEm: '2026-04-16' })] }), '2026-04'),
     ).toEqual({
-      itens: [{ descricao: 'HP M428, série S1 (15 de 30 dias)', valorCentavos: 15_000 }],
+      itens: [{ descricao: 'HP M428, série S1 (15 de 30 dias)', valorCentavos: 15_000, setor: 'Educação' }],
     })
   })
   test('troca no mesmo dia soma exatamente um mês', () => {

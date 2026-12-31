@@ -1,0 +1,1 @@
+ALTER TABLE `contrato_impressoras` ADD `setor` text;

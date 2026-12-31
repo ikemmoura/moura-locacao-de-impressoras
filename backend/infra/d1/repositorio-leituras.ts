@@ -28,7 +28,7 @@ export class RepositorioLeiturasD1 implements RepositorioLeituras {
     const fimDoMes = primeiroDia(somarMeses(competencia, 1))
     const linhas = await this.banco.consultas.all<LinhaDoMes>(sql`
       SELECT ci.id AS instalacaoId, cl.nome AS clienteNome, i.marca || ' ' || i.modelo AS impressora,
-        i.numero_serie AS numeroSerie, e.descricao AS local, i.colorida,
+        i.numero_serie AS numeroSerie, e.descricao AS local, ci.setor, i.colorida,
         coalesce(ant.contador_pb, ci.contador_inicial_pb) AS anteriorPb,
         coalesce(ant.contador_cor, ci.contador_inicial_cor) AS anteriorCor,
         atu.contador_pb AS atualPb, atu.contador_cor AS atualCor,
@@ -44,7 +44,7 @@ export class RepositorioLeiturasD1 implements RepositorioLeituras {
         (SELECT max(competencia) FROM leituras WHERE instalacao_id = ci.id AND competencia < ${competencia})
       WHERE ci.instalada_em < ${fimDoMes} AND (ci.retirada_em IS NULL OR ci.retirada_em > ${fimDoMes})
         AND c.primeira_competencia <= ${competencia}
-      ORDER BY cl.nome COLLATE NOCASE, e.descricao, i.numero_serie`)
+      ORDER BY cl.nome COLLATE NOCASE, e.descricao, ci.setor COLLATE NOCASE, i.numero_serie`)
     return linhas.map(({ anteriorPb, anteriorCor, atualPb, atualCor, colorida, cobrada, ...linha }) => ({
       ...linha,
       colorida: Boolean(colorida),

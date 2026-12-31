@@ -41,10 +41,15 @@ export const esquemaContrato = z
       erro('primeiraCompetencia', 'A cobrança não pode começar antes do contrato')
   }) satisfies z.ZodType<DadosContrato>
 
-export const esquemaInstalacao = z.object({
-  impressoraId: z.uuid('Escolha a impressora'),
+const condicoesInstalacao = {
   enderecoId: z.uuid().nullable(),
+  setor: textoOpcional(80),
   valorMensalCentavos: inteiro('Valor mensal'),
+}
+export const esquemaCondicoesInstalacao = z.object(condicoesInstalacao)
+export const esquemaInstalacao = z.object({
+  ...condicoesInstalacao,
+  impressoraId: z.uuid('Escolha a impressora'),
   instaladaEm: dataObrigatoria('Informe a data da instalação'),
   contadorInicial: contadores,
 })
@@ -55,7 +60,6 @@ export const esquemaRetirada = z.object({
   destino: z.enum(['disponivel', 'manutencao']),
 })
 
-export const esquemaValorInstalacao = z.object({ valorMensalCentavos: inteiro('Valor mensal') })
 export const esquemaEncerramento = z.object({
   encerradoEm: dataObrigatoria('Informe a data do encerramento'),
 })
@@ -64,6 +68,7 @@ export const esquemaReajuste = z.object({
   percentual: inteiro('Percentual', 10_000).min(1, 'Informe o percentual'),
 })
 
+export type CondicoesInstalacao = z.output<typeof esquemaCondicoesInstalacao>
 export type DadosInstalacao = z.output<typeof esquemaInstalacao>
 export type DadosRetirada = z.output<typeof esquemaRetirada>
 export type DadosReajuste = z.output<typeof esquemaReajuste>

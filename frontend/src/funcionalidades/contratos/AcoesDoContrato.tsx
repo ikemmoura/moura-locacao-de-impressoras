@@ -1,6 +1,5 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
-import type { Cliente } from '../../../../shared/dominio/cliente'
 import type { ContratoDetalhado, InstalacaoDetalhada } from '../../../../shared/dominio/contrato'
 import { hojeNoBrasil } from '../../../../shared/dominio/data'
 import { centavosParaTexto, lerCentavos } from '../../../../shared/dominio/dinheiro'
@@ -8,6 +7,7 @@ import type { Impressora } from '../../../../shared/dominio/impressora'
 import { api, ErroApi } from '../../compartilhado/api'
 import { lerCampo, lerContador } from '../../compartilhado/numeros'
 import { Campo, EscolhaComBusca, JanelaFormulario, Selecao } from '../../compartilhado/ui'
+import { CamposDeLugar, lerLugar } from './CamposDeLugar'
 
 type Props = { contrato: ContratoDetalhado; fechar: () => void }
 type PropsInstalacao = Props & { instalacao: InstalacaoDetalhada }
@@ -37,14 +37,10 @@ const ERRO_VALOR = 'Valor inválido. Exemplo: 300,00'
 
 export function InstalarImpressora({ contrato, fechar }: Props) {
   const [impressora, setImpressora] = useState<Impressora>()
-  const [enderecoId, setEndereco] = useState('')
+  const [lugar, setLugar] = useState({ enderecoId: '', setor: '' })
   const [instaladaEm, setData] = useState(hojeNoBrasil())
   const [valor, setValor] = useState('')
   const [contador, setContador] = useState({ pb: '', cor: '' })
-  const { data: cliente } = useQuery({
-    queryKey: ['clientes', contrato.clienteId],
-    queryFn: () => api<Cliente>(`/clientes/${contrato.clienteId}`),
-  })
   const fixo = contrato.modalidade === 'fixo'
 
   function escolher(nova: Impressora | undefined) {
@@ -55,7 +51,7 @@ export function InstalarImpressora({ contrato, fechar }: Props) {
     if (!impressora) throw new ErroApi('Escolha a impressora', 400, 'impressoraId')
     return api(`/contratos/${contrato.id}/instalacoes`, 'POST', {
       impressoraId: impressora.id,
-      enderecoId: enderecoId || null,
+      ...lerLugar(lugar),
       instaladaEm,
       valorMensalCentavos: fixo ? lerCampo(valor, lerCentavos, 'valorMensalCentavos', ERRO_VALOR) : 0,
       contadorInicial: lerContadores(contador, impressora.colorida, 'contadorInicial'),
@@ -73,16 +69,7 @@ export function InstalarImpressora({ contrato, fechar }: Props) {
           escolher={escolher}
         />
       </div>
-      <Selecao
-        rotulo="Local"
-        nome="enderecoId"
-        valor={enderecoId}
-        opcoes={[
-          ['', 'Não informado'],
-          ...(cliente?.enderecos ?? []).map((e) => [e.id, e.descricao] as const),
-        ]}
-        mudar={setEndereco}
-      />
+      <CamposDeLugar contrato={contrato} valor={lugar} mudar={setLugar} />
       <Campo rotulo="Instalada em" nome="instaladaEm" type="date" value={instaladaEm} mudar={setData} />
       {fixo && (
         <Campo
@@ -153,22 +140,31 @@ export function RetirarImpressora({ contrato, instalacao, fechar }: PropsInstala
   )
 }
 
-export function AlterarValor({ contrato, instalacao, fechar }: PropsInstalacao) {
+export function AlterarInstalacao({ contrato, instalacao, fechar }: PropsInstalacao) {
+  const [lugar, setLugar] = useState({
+    enderecoId: instalacao.enderecoId ?? '',
+    setor: instalacao.setor ?? '',
+  })
   const [valor, setValor] = useState(centavosParaTexto(instalacao.valorMensalCentavos))
+  const fixo = contrato.modalidade === 'fixo'
   const enviar = async () =>
     api(`/contratos/${contrato.id}/instalacoes/${instalacao.id}`, 'PUT', {
-      valorMensalCentavos: lerCampo(valor, lerCentavos, 'valorMensalCentavos', ERRO_VALOR),
+      ...lerLugar(lugar),
+      valorMensalCentavos: fixo ? lerCampo(valor, lerCentavos, 'valorMensalCentavos', ERRO_VALOR) : 0,
     })
   return (
-    <JanelaDeAcao titulo={`Valor de ${instalacao.impressora}`} botao="Salvar" fechar={fechar} enviar={enviar}>
-      <Campo
-        rotulo="Valor mensal (R$)"
-        nome="valorMensalCentavos"
-        inputMode="decimal"
-        dica="Vale para as próximas cobranças"
-        value={valor}
-        mudar={setValor}
-      />
+    <JanelaDeAcao titulo={`Alterar ${instalacao.impressora}`} botao="Salvar" fechar={fechar} enviar={enviar}>
+      <CamposDeLugar contrato={contrato} valor={lugar} mudar={setLugar} />
+      {fixo && (
+        <Campo
+          rotulo="Valor mensal (R$)"
+          nome="valorMensalCentavos"
+          inputMode="decimal"
+          dica="Vale para as próximas cobranças"
+          value={valor}
+          mudar={setValor}
+        />
+      )}
     </JanelaDeAcao>
   )
 }

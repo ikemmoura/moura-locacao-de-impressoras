@@ -15,6 +15,7 @@ export type LeituraDoMes = {
   impressora: string
   numeroSerie: string
   local: string | null
+  setor: string | null
   colorida: boolean
   anterior: Contadores
   atual: Contadores | null

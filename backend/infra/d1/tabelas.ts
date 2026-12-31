@@ -149,6 +149,7 @@ export const contratoImpressoras = sqliteTable(
     retiradaEm: text('retirada_em'),
     contadorFinalPb: integer('contador_final_pb'),
     contadorFinalCor: integer('contador_final_cor'),
+    setor: text('setor'),
   },
   (t) => [
     index('contrato_impressoras_contrato').on(t.contratoId),

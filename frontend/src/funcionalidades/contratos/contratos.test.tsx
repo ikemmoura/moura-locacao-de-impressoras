@@ -36,6 +36,7 @@ const instalada = {
   contratoId: 'c1',
   impressoraId: 'p1',
   enderecoId: null,
+  setor: null,
   valorMensalCentavos: 30_000,
   instaladaEm: '2026-01-10',
   contadorInicial: { pb: 0, cor: 0 },
@@ -127,12 +128,14 @@ test('instala impressora partindo do contador dela', async () => {
   await clicar('Instalar impressora')
   await clicar(/Epson L15150/)
   await userEvent.selectOptions(screen.getByLabelText('Local'), 'matriz')
+  await userEvent.type(screen.getByLabelText('Setor'), 'Educação')
   await userEvent.type(screen.getByLabelText('Valor mensal (R$)'), '250,00')
   await clicar('Instalar')
   await janelaFechou()
   expect(chamadas.find((c) => c.metodo === 'POST')!.corpo).toMatchObject({
     impressoraId: 'p2',
     enderecoId: 'matriz',
+    setor: 'Educação',
     valorMensalCentavos: 25_000,
     contadorInicial: { pb: 900, cor: 40 },
   })
@@ -154,18 +157,23 @@ test('retira exigindo o contador final', async () => {
     contadorFinal: { pb: 1200, cor: 0 },
   })
 })
-test('muda o valor mensal de uma impressora', async () => {
+test('muda o valor mensal e o setor de uma impressora', async () => {
   const chamadas = abrirContrato(
     { ...base, instalacoes: [instalada] },
     { 'PUT /contratos/c1/instalacoes/i1': base },
   )
-  await clicar('Mudar valor')
+  await clicar('Alterar')
+  await userEvent.type(screen.getByLabelText('Setor'), 'Saúde')
   const valor = screen.getByLabelText('Valor mensal (R$)')
   await userEvent.clear(valor)
   await userEvent.type(valor, '320,50')
   await clicar('Salvar')
   await janelaFechou()
-  expect(chamadas.find((c) => c.metodo === 'PUT')!.corpo).toEqual({ valorMensalCentavos: 32_050 })
+  expect(chamadas.find((c) => c.metodo === 'PUT')!.corpo).toEqual({
+    enderecoId: null,
+    setor: 'Saúde',
+    valorMensalCentavos: 32_050,
+  })
 })
 test('reajuste só aparece depois de um ano, e envia o percentual', async () => {
   const chamadas = abrirContrato(
@@ -190,4 +198,22 @@ test('contrato encerrado é só leitura', async () => {
   expect(await screen.findByText('Encerrado em')).toBeTruthy()
   expect(screen.getByText(/contador final: 1.200 P&B/)).toBeTruthy()
   expect(screen.queryByRole('button')).toBeNull()
+})
+test('separa as impressoras por setor, com o total de cada um, e sugere os setores usados', async () => {
+  const em = (id: string, setor: string | null) => ({ ...instalada, id, setor })
+  abrirContrato({
+    ...base,
+    instalacoes: [em('i1', 'Segurança'), em('i2', null), em('i3', 'Educação'), em('i4', 'educacao')],
+  })
+  const titulos = await screen.findAllByRole('heading', { level: 3 })
+  expect(titulos.map((t) => t.textContent)).toEqual(['Educação', 'Segurança', 'Sem setor'])
+  expect(titulos[0]!.nextSibling!.textContent).toMatch(/^2 impressoras, R\$.600,00$/)
+  await clicar('Instalar impressora')
+  const sugestoes = document.querySelectorAll('datalist option')
+  expect([...sugestoes].map((o) => o.getAttribute('value'))).toEqual(['Educação', 'Segurança'])
+})
+test('contrato sem setores mostra a lista simples', async () => {
+  abrirContrato({ ...base, instalacoes: [instalada] })
+  expect(await screen.findByText('HP M428')).toBeTruthy()
+  expect(screen.queryByText('Sem setor')).toBeNull()
 })

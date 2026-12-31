@@ -1,4 +1,9 @@
-import type { DadosInstalacao, DadosReajuste, DadosRetirada } from '../../shared/contratos/contrato'
+import type {
+  CondicoesInstalacao,
+  DadosInstalacao,
+  DadosReajuste,
+  DadosRetirada,
+} from '../../shared/contratos/contrato'
 import type { Pagina } from '../../shared/contratos/respostas'
 import {
   cobrancasAfetadasPeloFim,
@@ -93,7 +98,7 @@ export class CasosDeUsoContratos {
       ...dados,
       id: this.novoId(),
       contratoId: id,
-      valorMensalCentavos: contrato.modalidade === 'fixo' ? dados.valorMensalCentavos : 0,
+      valorMensalCentavos: valorMensal(contrato, dados),
       retiradaEm: null,
       contadorFinal: null,
     }
@@ -101,11 +106,12 @@ export class CasosDeUsoContratos {
     return this.buscar(ator, id)
   }
 
-  async alterarValor(ator: Usuario, id: string, instalacaoId: string, valorMensalCentavos: number) {
+  /** Muda o lugar ou o valor de uma impressora instalada. O que já foi cobrado não muda. */
+  async alterarInstalacao(ator: Usuario, id: string, instalacaoId: string, condicoes: CondicoesInstalacao) {
     const contrato = await this.buscarAtivo(ator, id)
-    if (contrato.modalidade !== 'fixo') throw invalido('Este contrato não tem valor por impressora')
     const antes = instalada(contrato, instalacaoId)
-    const depois = { ...antes, valorMensalCentavos }
+    if (condicoes.enderecoId !== antes.enderecoId) await this.conferirLocal(contrato, condicoes.enderecoId)
+    const depois = { ...antes, ...condicoes, valorMensalCentavos: valorMensal(contrato, condicoes) }
     await this.contratos.gravarInstalacao(depois, 'locada', auditoria(ator, 'alterar', id, { antes, depois }))
     return this.buscar(ator, id)
   }
@@ -219,6 +225,10 @@ function semDetalhes({
 }: ContratoDetalhado): Contrato {
   return contrato
 }
+
+/** Em contrato por páginas, a impressora não tem valor próprio. */
+const valorMensal = (contrato: Contrato, { valorMensalCentavos }: CondicoesInstalacao) =>
+  contrato.modalidade === 'fixo' ? valorMensalCentavos : 0
 
 function instalada(contrato: ContratoDetalhado, instalacaoId: string): Instalacao {
   const achada = contrato.instalacoes.find((i) => i.id === instalacaoId && !i.retiradaEm)

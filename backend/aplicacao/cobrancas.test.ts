@@ -26,6 +26,7 @@ const contrato = (id: string, comImpressora = true): ContratoACobrar => ({
           contratoId: id,
           impressoraId: 'p',
           enderecoId: null,
+          setor: null,
           valorMensalCentavos: 30_000,
           instaladaEm: '2026-01-01',
           contadorInicial: { pb: 0, cor: 0 },

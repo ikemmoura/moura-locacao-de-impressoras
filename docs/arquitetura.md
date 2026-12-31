@@ -127,6 +127,7 @@ erDiagram
     int preco_pb
   }
   CONTRATO_IMPRESSORAS {
+    text setor
     int valor_mensal_centavos
     text instalada_em
     text retirada_em
@@ -192,6 +193,8 @@ As regras, em `shared/dominio/cobranca.ts` e `contrato.ts`:
 - **Ordem:** um contrato por páginas só cobra um mês depois de cobrar o anterior.
 - **Cobrança gerada não muda:** ela guarda os valores do dia em que foi gerada. O que alteraria um mês já cobrado é recusado até a cobrança ser cancelada.
 - **Reajuste:** liberado um ano depois do início ou do último reajuste, e só vale para cobranças futuras.
+
+**Setores:** um cliente pode ter várias impressoras no mesmo contrato, cada uma em um setor, como Educação ou Segurança em uma prefeitura. O setor fica na instalação, não na impressora, e pode mudar sem retirá-la. No contrato fixo, a cobrança traz o subtotal de cada setor. No contrato por páginas, a franquia é do contrato todo, então o valor não é dividido. A regra está em `shared/dominio/setor.ts`.
 
 ## 7. Despesas e avisos
 

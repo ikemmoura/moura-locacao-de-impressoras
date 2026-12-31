@@ -12,6 +12,7 @@ const leitura = {
   impressora: 'HP M428',
   numeroSerie: 'S1',
   local: 'Matriz',
+  setor: 'Educação',
   colorida: false,
   cobrada: false,
   anterior: { pb: 1000, cor: 7 },
@@ -22,6 +23,7 @@ test('técnico registra a leitura; em impressora P&B o contador colorido não mu
   const chamadas = simularApi({ 'GET /leituras': [leitura], 'PUT /leituras': {} })
   renderizar(<PaginaLeituras />, { papel: 'tecnico' })
   expect(await screen.findByText('Faltam 1 de 1 leituras.')).toBeTruthy()
+  expect(screen.getByText('HP M428, série S1, Matriz, setor Educação')).toBeTruthy()
   expect(screen.queryByLabelText('Contador colorido')).toBeNull()
   await userEvent.type(screen.getByLabelText('Contador P&B'), '1.500')
   await userEvent.click(screen.getByRole('button', { name: 'Salvar' }))

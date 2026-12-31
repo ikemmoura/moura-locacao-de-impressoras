@@ -84,3 +84,9 @@ test('cancelada mostra o motivo e não tem ações', async () => {
   expect(screen.getByText(/Valor errado/)).toBeTruthy()
   expect(screen.queryByRole('button', { name: /recebimento|Cancelar/ })).toBeNull()
 })
+test('mostra o subtotal de cada setor', async () => {
+  const item = (setor: string, valorCentavos: number) => ({ descricao: 'HP', setor, valorCentavos })
+  await abrir({ ...cobranca, itens: [item('Saúde', 10_000), item('Educação', 15_000), item('Saúde', 5000)] })
+  const titulos = screen.getAllByRole('heading', { level: 3 }).map((t) => t.textContent!.replace(/\s/g, ' '))
+  expect(titulos.slice(0, 2)).toEqual(['EducaçãoR$ 150,00', 'SaúdeR$ 150,00'])
+})

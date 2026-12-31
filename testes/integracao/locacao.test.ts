@@ -170,8 +170,32 @@ test('o banco protege ligações: local e cliente em uso, impressora em dois con
     db
       .prepare(
         `INSERT INTO contrato_impressoras SELECT 'x', contrato_id, impressora_id, endereco_id, valor_mensal_centavos,
-        instalada_em, contador_inicial_pb, contador_inicial_cor, NULL, NULL, NULL FROM contrato_impressoras`,
+        instalada_em, contador_inicial_pb, contador_inicial_cor, NULL, NULL, NULL, NULL FROM contrato_impressoras`,
       )
       .run(),
   ).rejects.toThrow('UNIQUE')
+})
+
+test('setores: do contrato à cobrança e às leituras', async () => {
+  const cliente = await novoCliente('Prefeitura')
+  const contrato = await novoContrato(cliente.id)
+  await instalar(contrato, await novaImpressora('S1'), { setor: ' Segurança ' })
+  const { instalacoes } = await instalar(contrato, await novaImpressora('S2'), { setor: 'Saúde' })
+  const saude = instalacoes.find((i: any) => i.setor === 'Saúde')
+  const alterada = await chamar('PUT', `/contratos/${contrato.id}/instalacoes/${saude.id}`, {
+    enderecoId: cliente.enderecos[0].id,
+    setor: 'Educação',
+    valorMensalCentavos: 20_000,
+  })
+  expect(alterada.corpo.instalacoes.map((i: any) => i.setor).toSorted()).toEqual(['Educação', 'Segurança'])
+  await gerar(RETRASADO)
+  const [{ id }] = (await chamar('GET', '/cobrancas')).corpo.itens
+  const { itens } = (await chamar('GET', `/cobrancas/${id}`)).corpo
+  expect(itens.map((i: any) => [i.setor, i.valorCentavos]).toSorted()).toEqual([
+    ['Educação', 20_000],
+    ['Segurança', 30_000],
+  ])
+  const porPaginas = await novoContrato(cliente.id, { modalidade: 'paginas', paginas })
+  await instalar(porPaginas, await novaImpressora('S3'), { setor: 'Obras' })
+  expect((await chamar('GET', `/leituras?competencia=${MES}`)).corpo).toMatchObject([{ setor: 'Obras' }])
 })

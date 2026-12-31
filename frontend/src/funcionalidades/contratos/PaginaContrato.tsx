@@ -11,20 +11,22 @@ import {
 import { formatarData, hojeNoBrasil } from '../../../../shared/dominio/data'
 import { formatarPrecoPorPagina, formatarReais } from '../../../../shared/dominio/dinheiro'
 import { descreverContador } from '../../../../shared/dominio/leitura'
+import { descreverLugar } from '../../../../shared/dominio/setor'
 import { api } from '../../compartilhado/api'
 import { Aviso, Botao, Titulo } from '../../compartilhado/ui'
 import {
-  AlterarValor,
+  AlterarInstalacao,
   EncerrarContrato,
   InstalarImpressora,
   ReajustarContrato,
   RetirarImpressora,
 } from './AcoesDoContrato'
 import { FormularioContrato } from './FormularioContrato'
+import { Instaladas } from './Instaladas'
 
 type Acao =
   | { tipo: 'editar' | 'instalar' | 'reajustar' | 'encerrar' }
-  | { tipo: 'retirar' | 'valor'; instalacao: InstalacaoDetalhada }
+  | { tipo: 'retirar' | 'alterar'; instalacao: InstalacaoDetalhada }
 
 export function PaginaContrato() {
   const { id } = useParams()
@@ -37,7 +39,7 @@ export function PaginaContrato() {
   if (!contrato) return <p className="text-suave">Carregando…</p>
 
   const ativo = !contrato.encerradoEm
-  const instaladas = contrato.instalacoes.filter((i) => !i.retiradaEm)
+  const temInstalada = contrato.instalacoes.some((i) => !i.retiradaEm)
   const retiradas = contrato.instalacoes.filter((i) => i.retiradaEm)
   return (
     <>
@@ -57,7 +59,7 @@ export function PaginaContrato() {
                   Reajustar
                 </Botao>
               )}
-              {!instaladas.length && (
+              {!temInstalada && (
                 <Botao variante="secundario" onClick={() => setAcao({ tipo: 'encerrar' })}>
                   Encerrar
                 </Botao>
@@ -74,20 +76,7 @@ export function PaginaContrato() {
       </Titulo>
       <div className="grid gap-5">
         <Termos contrato={contrato} />
-        <section className="rounded-lg border border-linha bg-white p-5">
-          <h2 className="text-lg font-semibold">Impressoras instaladas</h2>
-          {!instaladas.length && <p className="mt-2 text-suave">Nenhuma impressora instalada.</p>}
-          <ul className="divide-y divide-linha">
-            {instaladas.map((i) => (
-              <LinhaInstalada
-                key={i.id}
-                instalacao={i}
-                fixo={contrato.modalidade === 'fixo'}
-                agir={setAcao}
-              />
-            ))}
-          </ul>
-        </section>
+        <Instaladas contrato={contrato} agir={setAcao} />
         {retiradas.length > 0 && <Retiradas instalacoes={retiradas} />}
       </div>
       {acao && <JanelaDaAcao acao={acao} contrato={contrato} fechar={() => setAcao(undefined)} />}
@@ -107,8 +96,8 @@ function JanelaDaAcao({ acao, ...p }: { acao: Acao; contrato: ContratoDetalhado;
       return <EncerrarContrato {...p} />
     case 'retirar':
       return <RetirarImpressora {...p} instalacao={acao.instalacao} />
-    case 'valor':
-      return <AlterarValor {...p} instalacao={acao.instalacao} />
+    case 'alterar':
+      return <AlterarInstalacao {...p} instalacao={acao.instalacao} />
   }
 }
 
@@ -155,39 +144,6 @@ function Termo({ nome, children }: { nome: string; children: ReactNode }) {
   )
 }
 
-function LinhaInstalada({
-  instalacao: i,
-  fixo,
-  agir,
-}: {
-  instalacao: InstalacaoDetalhada
-  fixo: boolean
-  agir: (a: Acao) => void
-}) {
-  return (
-    <li className="flex flex-wrap items-center gap-x-6 gap-y-2 py-3">
-      <div className="min-w-56 flex-1">
-        <p className="font-semibold">{i.impressora}</p>
-        <p className="text-sm text-suave">
-          Série {i.numeroSerie}
-          {i.local && `, em ${i.local}`}, desde {formatarData(i.instaladaEm)}
-        </p>
-      </div>
-      {fixo && <span className="font-semibold tabular-nums">{formatarReais(i.valorMensalCentavos)}</span>}
-      <div className="-mx-2 flex">
-        {fixo && (
-          <Botao variante="discreto" className="!px-2" onClick={() => agir({ tipo: 'valor', instalacao: i })}>
-            Mudar valor
-          </Botao>
-        )}
-        <Botao variante="discreto" className="!px-2" onClick={() => agir({ tipo: 'retirar', instalacao: i })}>
-          Retirar
-        </Botao>
-      </div>
-    </li>
-  )
-}
-
 function Retiradas({ instalacoes }: { instalacoes: InstalacaoDetalhada[] }) {
   return (
     <details className="rounded-lg border border-linha bg-white p-5">
@@ -195,7 +151,7 @@ function Retiradas({ instalacoes }: { instalacoes: InstalacaoDetalhada[] }) {
       <ul className="mt-2 divide-y divide-linha">
         {instalacoes.map((i) => (
           <li key={i.id} className="py-3">
-            {i.impressora}, série {i.numeroSerie}
+            {[`${i.impressora}, série ${i.numeroSerie}`, descreverLugar(i)].filter(Boolean).join(', ')}
             <span className="block text-sm text-suave">
               De {formatarData(i.instaladaEm)} a {formatarData(i.retiradaEm)}, contador final:{' '}
               {descreverContador(i.contadorFinal!)}

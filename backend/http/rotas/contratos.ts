@@ -1,12 +1,12 @@
 import { Hono } from 'hono'
 import {
+  esquemaCondicoesInstalacao,
   esquemaContrato,
   esquemaEncerramento,
   esquemaInstalacao,
   esquemaReajuste,
   esquemaRetirada,
   esquemaTermosContrato,
-  esquemaValorInstalacao,
 } from '../../../shared/contratos/contrato'
 import type { CasosDeUsoContratos } from '../../aplicacao/contratos'
 import { lerCorpo, lerPagina } from '../entrada'
@@ -37,9 +37,9 @@ export function rotasContratos(contratos: CasosDeUsoContratos) {
       return c.json(await contratos.instalar(c.get('usuario'), c.req.param('id'), dados), 201)
     })
     .put('/:id/instalacoes/:instalacao', async (c) => {
-      const { valorMensalCentavos } = await lerCorpo(c.req, esquemaValorInstalacao)
+      const condicoes = await lerCorpo(c.req, esquemaCondicoesInstalacao)
       const { id, instalacao } = c.req.param()
-      return c.json(await contratos.alterarValor(c.get('usuario'), id, instalacao, valorMensalCentavos))
+      return c.json(await contratos.alterarInstalacao(c.get('usuario'), id, instalacao, condicoes))
     })
     .post('/:id/instalacoes/:instalacao/retirada', async (c) => {
       const dados = await lerCorpo(c.req, esquemaRetirada)

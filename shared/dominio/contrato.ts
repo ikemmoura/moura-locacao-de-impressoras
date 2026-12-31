@@ -47,6 +47,8 @@ export type Instalacao = {
   contratoId: string
   impressoraId: string
   enderecoId: string | null
+  /** Departamento do cliente, como "Educação". */
+  setor: string | null
   /** Usado só na modalidade "fixo". */
   valorMensalCentavos: number
   instaladaEm: string

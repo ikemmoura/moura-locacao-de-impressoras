@@ -3,6 +3,7 @@ import { Check } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import type { LeituraDoMes } from '../../../../shared/dominio/leitura'
 import { lerInteiro } from '../../../../shared/dominio/numero'
+import { descreverLugar } from '../../../../shared/dominio/setor'
 import { api } from '../../compartilhado/api'
 import { lerCampo } from '../../compartilhado/numeros'
 import { Botao, Campo } from '../../compartilhado/ui'
@@ -14,6 +15,7 @@ export function CartaoDeLeitura({ leitura: l, competencia }: { leitura: LeituraD
   const [cor, setCor] = useState(String(l.atual?.cor ?? ''))
   const [erro, setErro] = useState('')
   const [salvando, setSalvando] = useState(false)
+  const lugar = descreverLugar(l)
   const cache = useQueryClient()
   const mudou = pb !== String(l.atual?.pb ?? '') || cor !== String(l.atual?.cor ?? '')
 
@@ -42,7 +44,7 @@ export function CartaoDeLeitura({ leitura: l, competencia }: { leitura: LeituraD
           <p className="font-semibold">{l.clienteNome}</p>
           <p className="text-sm text-suave">
             {l.impressora}, série {l.numeroSerie}
-            {l.local && `, em ${l.local}`}
+            {lugar && `, ${lugar}`}
           </p>
         </div>
         <Campo

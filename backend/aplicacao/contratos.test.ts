@@ -28,6 +28,7 @@ const fixo: DadosContrato = {
 const instalacao = (parte: Partial<DadosInstalacao> = {}): DadosInstalacao => ({
   impressoraId: 'p1',
   enderecoId: 'matriz',
+  setor: null,
   valorMensalCentavos: 30_000,
   instaladaEm: '2026-01-10',
   contadorInicial: { pb: 100, cor: 0 },
@@ -179,10 +180,22 @@ describe('reajustar', () => {
   })
 })
 
-test('altera o valor de uma impressora só em contrato fixo', async () => {
+test('muda o setor, o local e o valor de uma impressora', async () => {
   const { id, instalada } = await comImpressora()
-  const depois = await contratos.alterarValor(ator, id, instalada, 25_000)
-  expect(depois.instalacoes[0]!.valorMensalCentavos).toBe(25_000)
+  const novas = { enderecoId: null, setor: 'Educação', valorMensalCentavos: 25_000 }
+  const depois = await contratos.alterarInstalacao(ator, id, instalada, novas)
+  expect(depois.instalacoes[0]).toMatchObject(novas)
+  expect(repositorio.auditorias.at(-1)).toMatchObject({ dados: { antes: { setor: null }, depois: novas } })
+  const deOutro = { ...novas, enderecoId: 'de-outro' }
+  await expect(contratos.alterarInstalacao(ator, id, instalada, deOutro)).rejects.toMatchObject({
+    campo: 'enderecoId',
+  })
+})
+test('por páginas, a impressora muda de setor, mas não tem valor próprio', async () => {
+  const { id, instalada } = await comImpressora({ ...fixo, modalidade: 'paginas', paginas })
+  const novas = { enderecoId: 'matriz', setor: 'Saúde', valorMensalCentavos: 25_000 }
+  const depois = await contratos.alterarInstalacao(ator, id, instalada, novas)
+  expect(depois.instalacoes[0]).toMatchObject({ setor: 'Saúde', valorMensalCentavos: 0 })
 })
 test('encerra só sem impressoras, e depois nada mais muda', async () => {
   const { id, instalada } = await comImpressora()
