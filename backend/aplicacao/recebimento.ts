@@ -5,52 +5,68 @@ import {
   type ItemCobranca,
   type NovaCobranca,
 } from '../../shared/dominio/cobranca'
+import { formatarReais } from '../../shared/dominio/dinheiro'
+import { nomeDaParcela, parcelar, type Parcela } from '../../shared/dominio/parcela'
 import type { Usuario } from '../../shared/dominio/usuario'
 import { ErroAplicacao } from './erros'
 import { impedirPagamentoFuturo } from './pagamento'
 import { exigirPermissao } from './permissao'
-import type { AlteracaoDeCobranca } from './portas'
+import type { AlteracaoDeCobranca, GeradorDeId } from './portas'
 
 type Pedido = {
-  id: string
+  novoId: GeradorDeId
   origem: { ordemId: string } | { vendaId: string }
   itens: ItemCobranca[]
   recebimento: EntradaRecebimento
+  parcelas?: number
   hoje: string
 }
 
-/** A cobrança de uma ordem de serviço ou venda, já paga ou a receber. Sem valor, não há cobrança. */
-export function montarCobranca(ator: Usuario, pedido: Pedido): NovaCobranca | undefined {
-  const { id, origem, itens, recebimento, hoje } = pedido
+/** As cobranças de uma ordem de serviço ou venda: uma já paga, ou uma por parcela a receber. */
+export function montarCobrancas(ator: Usuario, pedido: Pedido): NovaCobranca[] {
+  const { novoId, origem, itens, recebimento, parcelas = 1, hoje } = pedido
   const { pagamento, vencimento } = recebimento
-  const totalCentavos = somar(itens)
-  if (!totalCentavos) return undefined
+  const total = somar(itens)
+  if (!total) return []
   if (pagamento) {
     exigirPermissao(ator, 'cobrancas')
     impedirPagamentoFuturo(pagamento, hoje)
+    if (parcelas > 1) throw new ErroAplicacao('invalido', 'O que já foi pago não tem parcelas', 'parcelas')
   }
+  if (total < parcelas) throw new ErroAplicacao('invalido', 'O valor não dá para tantas parcelas', 'parcelas')
   const venceEm = pagamento?.data ?? vencimento
   if (!venceEm) throw new ErroAplicacao('invalido', 'Informe o vencimento', 'vencimento')
-  return {
-    id,
+  return parcelar(total, parcelas, venceEm).map(({ valorCentavos, ...parcela }) => ({
+    id: novoId(),
     contratoId: null,
     ordemId: null,
     vendaId: null,
     ...origem,
     competencia: null,
-    vencimento: venceEm,
-    totalCentavos,
+    ...parcela,
+    totalCentavos: valorCentavos,
     status: pagamento ? 'paga' : 'aberta',
     pagamento,
     motivoCancelamento: null,
-    itens,
+    itens: parcelas > 1 ? [descreverParcela(parcela, valorCentavos, total)] : itens,
     instalacaoIds: [],
+  }))
+}
+
+function descreverParcela(
+  parcela: Pick<Parcela, 'parcela' | 'parcelas'>,
+  valorCentavos: number,
+  total: number,
+): ItemCobranca {
+  const nome = nomeDaParcela(parcela)
+  return {
+    descricao: `${nome[0]!.toUpperCase()}${nome.slice(1)}, de um total de ${formatarReais(total)}`,
+    valorCentavos,
   }
 }
 
-export function cancelarCobranca(
-  cobranca: CobrancaDoDocumento | null,
+export const cancelarCobrancas = (
+  cobrancas: CobrancaDoDocumento[],
   motivoCancelamento: string,
-): AlteracaoDeCobranca | undefined {
-  return cobranca ? { id: cobranca.id, status: 'cancelada', pagamento: null, motivoCancelamento } : undefined
-}
+): AlteracaoDeCobranca[] =>
+  cobrancas.map(({ id }) => ({ id, status: 'cancelada', pagamento: null, motivoCancelamento }))

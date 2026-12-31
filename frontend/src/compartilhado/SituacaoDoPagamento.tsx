@@ -12,9 +12,15 @@ export function SituacaoDoPagamento({ cobranca: { pagamento, vencimento }, clien
       {pagamento
         ? `Recebido em ${formatarData(pagamento.data)}, por ${NOME_FORMA[pagamento.forma]}.`
         : `A receber, vence em ${formatarData(vencimento)}.`}{' '}
-      <Link to={`/cobrancas/todas?q=${encodeURIComponent(clienteNome)}`} className="text-marca underline">
-        Ver em Cobranças
-      </Link>
+      <VerEmCobrancas clienteNome={clienteNome} />
     </p>
+  )
+}
+
+export function VerEmCobrancas({ clienteNome }: { clienteNome: string }) {
+  return (
+    <Link to={`/cobrancas/todas?q=${encodeURIComponent(clienteNome)}`} className="text-marca underline">
+      Ver em Cobranças
+    </Link>
   )
 }

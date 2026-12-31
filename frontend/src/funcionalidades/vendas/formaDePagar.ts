@@ -6,11 +6,13 @@ export type FormaDePagar = FormaPagamento | 'depois'
 
 export const FORMAS_DE_PAGAR: [FormaDePagar, string][] = [
   ...FORMAS_PAGAMENTO.map((f): [FormaDePagar, string] => [f, `Pago agora: ${NOME_FORMA[f]}`]),
-  ['depois', 'Vai pagar depois'],
+  ['depois', 'Vai pagar depois ou parcelado'],
 ]
 
+export type Prazo = { vencimento: string; parcelas: number }
+
 /** Na hora, recebe-se o total hoje. */
-export function lerRecebimento(forma: FormaDePagar, vencimento: string, totalCentavos: number) {
-  if (forma === 'depois') return { vencimento }
+export function lerRecebimento(forma: FormaDePagar, prazo: Prazo, totalCentavos: number) {
+  if (forma === 'depois') return prazo
   return { pagamento: { data: hojeNoBrasil(), valorCentavos: totalCentavos, forma } }
 }

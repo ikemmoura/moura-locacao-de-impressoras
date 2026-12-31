@@ -24,8 +24,10 @@ export function diaNaCompetencia(competencia: string, dia: number): string {
   return `${competencia}-${String(Math.min(dia, diasDoMes(competencia))).padStart(2, '0')}`
 }
 
-export const umAnoDepois = (data: string) =>
-  diaNaCompetencia(somarMeses(competenciaDe(data), 12), Number(data.slice(8)))
+/** O mesmo dia, meses depois. */
+export const mesesDepois = (data: string, meses: number) =>
+  diaNaCompetencia(somarMeses(competenciaDe(data), meses), Number(data.slice(8)))
+export const umAnoDepois = (data: string) => mesesDepois(data, 12)
 
 /** Data de hoje no Brasil: o servidor trabalha em UTC, que já virou o dia às 21h. */
 export function hojeNoBrasil(agora = new Date()): string {

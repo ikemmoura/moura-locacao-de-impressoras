@@ -56,8 +56,8 @@ export class RepositorioOrdensD1 implements RepositorioOrdens {
     if (!linha) return undefined
     const { busca: _busca, criadoEm: _criado, ...ordem } = linha
     const referencia = { clienteId: ordem.clienteId, cobrancaDe: cobrancas.ordemId, id }
-    const { cliente, cobranca } = await buscarVinculos(this.banco, referencia)
-    return { ...ordem, cliente: cliente!, cobranca }
+    const { cliente, cobrancas: validas } = await buscarVinculos(this.banco, referencia)
+    return { ...ordem, cliente: cliente!, cobranca: validas[0] ?? null }
   }
 
   async contarEmAndamento() {

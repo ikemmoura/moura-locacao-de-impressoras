@@ -222,10 +222,20 @@ test('atrasada só depois do vencimento, e só se estiver aberta', () => {
 })
 
 test('a cobrança diz de onde veio', () => {
-  const nenhuma = { competencia: null, contratoNumero: null, ordemNumero: null, vendaNumero: null }
+  const nenhuma = {
+    competencia: null,
+    contratoNumero: null,
+    ordemNumero: null,
+    vendaNumero: null,
+    parcela: 1,
+    parcelas: 1,
+  }
   expect(descreverOrigem({ ...nenhuma, competencia: '2026-04', contratoNumero: 7 })).toBe(
     '04/2026, contrato 7',
   )
   expect(descreverOrigem({ ...nenhuma, ordemNumero: 12 })).toBe('Ordem de serviço 12')
   expect(descreverOrigem({ ...nenhuma, vendaNumero: 5 })).toBe('Venda 5')
+  expect(descreverOrigem({ ...nenhuma, vendaNumero: 5, parcela: 2, parcelas: 3 })).toBe(
+    'Venda 5, parcela 2 de 3',
+  )
 })

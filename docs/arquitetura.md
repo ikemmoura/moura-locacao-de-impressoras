@@ -146,6 +146,8 @@ erDiagram
   COBRANCAS {
     text competencia
     text vencimento
+    int parcela
+    int parcelas
     text status
     json itens
   }
@@ -260,14 +262,15 @@ flowchart LR
   grava --> estoque["Produtos saem<br/>do estoque"]
   grava --> quando{"Pago agora?"}
   quando -->|sim| paga["Cobrança paga"]
-  quando -->|não, com cliente| receber["Cobrança a receber"]
-  paga & receber -->|cancelar a venda| volta["Produtos voltam e<br/>a cobrança é cancelada"]
+  quando -->|não, com cliente| receber["Cobrança a receber,<br/>uma por parcela"]
+  paga & receber -->|cancelar a venda| volta["Produtos voltam e<br/>as cobranças são canceladas"]
 ```
 
 As regras, em `shared/dominio/venda.ts` e `backend/aplicacao/vendas.ts`:
 
 - **Registrada de uma vez:** a venda não é editada. Para corrigir, cancela-se e registra-se outra.
 - **Cliente opcional:** sem ele, é venda de balcão. Para pagar depois, o cliente é obrigatório.
+- **Parcelas:** até 12, mensais. Cada uma é uma cobrança com vencimento próprio, recebida em separado. Os centavos que sobram da divisão vão na primeira (`shared/dominio/parcela.ts`).
 - **Preço:** vem do preço de venda do produto e pode ser mudado na hora. A venda guarda o nome e o preço do dia.
 - **Cancelar vale também para a venda paga.** O valor sai do recebido, e o pagamento apagado fica na auditoria.
 - **Comprovante:** usa a mesma folha impressa da ordem de serviço. Não é nota fiscal.

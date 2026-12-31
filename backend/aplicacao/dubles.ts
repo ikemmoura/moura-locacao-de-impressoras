@@ -296,12 +296,12 @@ export class EstoqueEmMemoria implements RepositorioEstoque {
 async function aplicarEfeitos(
   estoque: EstoqueEmMemoria,
   cobrancas: CobrancasEmMemoria,
-  { movimentos = [], novaCobranca, cobrancaCancelada }: Efeitos,
+  { movimentos = [], novasCobrancas = [], cobrancasCanceladas = [] }: Efeitos,
   auditoria: RegistroAuditoria,
 ) {
   estoque.aplicar(movimentos)
-  if (novaCobranca) await cobrancas.inserir([novaCobranca], auditoria)
-  if (cobrancaCancelada) await cobrancas.alterar(cobrancaCancelada, auditoria)
+  if (novasCobrancas.length) await cobrancas.inserir(novasCobrancas, auditoria)
+  for (const c of cobrancasCanceladas) await cobrancas.alterar(c, auditoria)
 }
 
 export class OrdensEmMemoria implements RepositorioOrdens {
@@ -348,8 +348,8 @@ export class VendasEmMemoria implements RepositorioVendas {
   }
   buscar = async (id: string) => {
     const venda = this.itens.find((v) => v.id === id)
-    const cobranca = this.cobrancas.itens.find((c) => c.vendaId === id && c.status !== 'cancelada') ?? null
-    return venda && { ...venda, cliente: null, cobranca }
+    const cobrancas = this.cobrancas.itens.filter((c) => c.vendaId === id && c.status !== 'cancelada')
+    return venda && { ...venda, cliente: null, cobrancas }
   }
   proximoNumero = async () => this.itens.length + 1
   inserir: RepositorioVendas['inserir'] = async (venda, efeitos, auditoria) => {

@@ -83,8 +83,18 @@ export function PaginaVendas() {
   )
 }
 
-function Situacao({ venda: { canceladaEm, cobranca } }: { venda: ResumoVenda }) {
+function Situacao({ venda: { canceladaEm, andamento } }: { venda: ResumoVenda }) {
   if (canceladaEm) return <EtiquetaSituacao valor="cancelada" nomes={NOME_SITUACAO} />
-  if (!cobranca) return <span className="text-suave">Sem cobrança</span>
-  return <EtiquetaSituacao valor={situacaoDe(cobranca, hojeNoBrasil())} nomes={NOME_SITUACAO} />
+  if (!andamento) return <span className="text-suave">Sem cobrança</span>
+  const { pagas, parcelas } = andamento
+  return (
+    <>
+      <EtiquetaSituacao valor={situacaoDe(andamento, hojeNoBrasil())} nomes={NOME_SITUACAO} />
+      {parcelas > 1 && (
+        <span className="block text-suave">
+          {pagas} de {parcelas} pagas
+        </span>
+      )}
+    </>
+  )
 }

@@ -8,15 +8,15 @@ import { alterarCobranca, inserirCobrancas, paraCobranca } from './repositorio-c
 import { aplicarMovimentos } from './repositorio-estoque'
 import { clienteEnderecos, clientes, cobrancas } from './tabelas'
 
-// O que é igual em ordens de serviço e vendas: cliente, cobrança, efeitos e controle de versão.
+// O que é igual em ordens de serviço e vendas: cliente, cobranças, efeitos e controle de versão.
 
 type Referencia = { clienteId: string | null; cobrancaDe: SQLiteColumn; id: string }
 
-/** O cliente, com endereços, e a cobrança que está valendo. */
+/** O cliente, com endereços, e as cobranças que estão valendo, por vencimento. */
 export async function buscarVinculos(
   banco: Banco,
   { clienteId, cobrancaDe, id }: Referencia,
-): Promise<{ cliente: ClienteDoDocumento | null; cobranca: CobrancaDoDocumento | null }> {
+): Promise<{ cliente: ClienteDoDocumento | null; cobrancas: CobrancaDoDocumento[] }> {
   const db = banco.consultas
   const [donos, enderecos, cobradas] = await db.batch([
     db
@@ -30,7 +30,8 @@ export async function buscarVinculos(
     db
       .select()
       .from(cobrancas)
-      .where(and(eq(cobrancaDe, id), ne(cobrancas.status, 'cancelada'))),
+      .where(and(eq(cobrancaDe, id), ne(cobrancas.status, 'cancelada')))
+      .orderBy(cobrancas.vencimento),
   ])
   const dono = donos[0]
   return {
@@ -42,18 +43,18 @@ export async function buscarVinculos(
           enderecos: enderecos.map(({ clienteId: _, ...e }) => e),
         }
       : null,
-    cobranca: cobradas[0] ? paraCobranca(cobradas[0]) : null,
+    cobrancas: cobradas.map(paraCobranca),
   }
 }
 
 export function gravarEfeitos(
   banco: Banco,
-  { movimentos = [], novaCobranca, cobrancaCancelada }: Efeitos,
+  { movimentos = [], novasCobrancas = [], cobrancasCanceladas = [] }: Efeitos,
 ): Gravacao[] {
   return [
     ...aplicarMovimentos(movimentos),
-    ...(novaCobranca ? [inserirCobrancas([novaCobranca])] : []),
-    ...(cobrancaCancelada ? alterarCobranca(banco, cobrancaCancelada) : []),
+    ...(novasCobrancas.length ? [inserirCobrancas(novasCobrancas)] : []),
+    ...cobrancasCanceladas.flatMap((c) => alterarCobranca(banco, c)),
   ]
 }
 

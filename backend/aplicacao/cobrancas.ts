@@ -93,6 +93,8 @@ export class CasosDeUsoCobrancas {
           vendaId: null,
           competencia,
           vencimento: vencimentoDe(competencia, contrato.diaVencimento),
+          parcela: 1,
+          parcelas: 1,
           totalCentavos: somar(itens),
           status: 'aberta',
           pagamento: null,

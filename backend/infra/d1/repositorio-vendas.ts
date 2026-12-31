@@ -1,5 +1,6 @@
-import { and, count, desc, eq, ne, sql } from 'drizzle-orm'
+import { and, count, desc, eq, inArray, ne, sql } from 'drizzle-orm'
 import {
+  andamentoDoPagamento,
   descreverItens,
   totalDaVenda,
   VENDA_NO_BALCAO,
@@ -34,11 +35,9 @@ export class RepositorioVendasD1 implements RepositorioVendas {
         .select({
           venda: vendas,
           clienteNome: sql<string>`coalesce(${clientes.nome}, ${VENDA_NO_BALCAO})`.as('cliente_nome'),
-          cobranca: { status: cobrancas.status, vencimento: cobrancas.vencimento },
         })
         .from(vendas)
         .leftJoin(clientes, eq(clientes.id, vendas.clienteId))
-        .leftJoin(cobrancas, and(eq(cobrancas.vendaId, vendas.id), ne(cobrancas.status, 'cancelada')))
         .where(onde)
         .orderBy(desc(vendas.numero))
         .limit(limite)
@@ -49,10 +48,13 @@ export class RepositorioVendasD1 implements RepositorioVendas {
         .leftJoin(clientes, eq(clientes.id, vendas.clienteId))
         .where(onde),
     ])
-    const itens = linhas.map(({ venda, ...resto }) => {
+    const cobrancasDe = await this.cobrancasDasVendas(linhas.map((l) => l.venda.id))
+    const itens = linhas.map(({ venda, clienteNome }) => {
       const { id, numero, data, canceladaEm } = venda
       const descricao = descreverItens(venda.itens)
-      return { id, numero, data, canceladaEm, descricao, totalCentavos: totalDaVenda(venda), ...resto }
+      const andamento = andamentoDoPagamento(cobrancasDe.get(id) ?? [])
+      const totalCentavos = totalDaVenda(venda)
+      return { id, numero, data, canceladaEm, clienteNome, descricao, totalCentavos, andamento }
     })
     return { itens, total: totais[0]!.total }
   }
@@ -63,6 +65,15 @@ export class RepositorioVendasD1 implements RepositorioVendas {
     const { busca: _busca, criadoEm: _criado, ...venda } = linha
     const referencia = { clienteId: venda.clienteId, cobrancaDe: cobrancas.vendaId, id }
     return { ...venda, ...(await buscarVinculos(this.banco, referencia)) }
+  }
+
+  private async cobrancasDasVendas(ids: string[]) {
+    const linhas = await this.banco.consultas
+      .select({ vendaId: cobrancas.vendaId, status: cobrancas.status, vencimento: cobrancas.vencimento })
+      .from(cobrancas)
+      .where(and(inArray(cobrancas.vendaId, ids), ne(cobrancas.status, 'cancelada')))
+      .orderBy(cobrancas.vencimento)
+    return Map.groupBy(linhas, (c) => c.vendaId)
   }
 
   async proximoNumero() {

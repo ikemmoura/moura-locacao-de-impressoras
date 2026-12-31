@@ -18,7 +18,7 @@ import type {
   RepositorioClientes,
   RepositorioVendas,
 } from './portas'
-import { cancelarCobranca, montarCobranca } from './recebimento'
+import { cancelarCobrancas, montarCobrancas } from './recebimento'
 
 const LISTA = 'itens'
 const origemDe = (numero: number) => `Venda ${numero}`
@@ -47,7 +47,7 @@ export class CasosDeUsoVendas {
     return venda
   }
 
-  /** De uma vez: a venda, a saída do estoque e a cobrança, paga ou a receber. */
+  /** De uma vez: a venda, a saída do estoque e as cobranças, já pagas ou a receber. */
   async registrar(ator: Usuario, dados: EntradaVenda): Promise<VendaDetalhada> {
     exigirPermissao(ator, 'vendas')
     await this.conferirCliente(dados)
@@ -70,11 +70,12 @@ export class CasosDeUsoVendas {
         origem: origemDe(venda.numero),
         lista: LISTA,
       }),
-      novaCobranca: montarCobranca(ator, {
-        id: this.novoId(),
+      novasCobrancas: montarCobrancas(ator, {
+        novoId: this.novoId,
         origem: { vendaId: venda.id },
         itens: itensDaCobrancaDaVenda(venda),
         recebimento: dados,
+        parcelas: dados.parcelas,
         hoje: this.hoje(),
       }),
     }
@@ -84,7 +85,7 @@ export class CasosDeUsoVendas {
 
   /** Os produtos voltam para o estoque, e o valor sai das cobranças, mesmo se já foi recebido. */
   async cancelar(ator: Usuario, id: string): Promise<VendaDetalhada> {
-    const { cliente: _cliente, cobranca, ...venda } = await this.buscar(ator, id)
+    const { cliente: _cliente, cobrancas, ...venda } = await this.buscar(ator, id)
     if (venda.canceladaEm) throw new ErroAplicacao('conflito', 'Esta venda já foi cancelada')
     const efeitos = {
       movimentos: await this.itens.mover({
@@ -93,11 +94,11 @@ export class CasosDeUsoVendas {
         origem: origemDe(venda.numero),
         lista: LISTA,
       }),
-      cobrancaCancelada: cancelarCobranca(cobranca, 'Venda cancelada'),
+      cobrancasCanceladas: cancelarCobrancas(cobrancas, 'Venda cancelada'),
     }
     const cancelada = { ...venda, canceladaEm: this.hoje() }
-    // O pagamento apagado da cobrança fica guardado na auditoria.
-    await this.vendas.alterar(cancelada, efeitos, auditoria(ator, 'cancelar', id, { venda, cobranca }))
+    // Os pagamentos apagados das cobranças ficam guardados na auditoria.
+    await this.vendas.alterar(cancelada, efeitos, auditoria(ator, 'cancelar', id, { venda, cobrancas }))
     return this.buscar(ator, id)
   }
 

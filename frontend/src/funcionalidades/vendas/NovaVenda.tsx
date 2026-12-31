@@ -15,7 +15,8 @@ import {
 import { ItensDoEstoque } from '../../compartilhado/ItensDoEstoque'
 import { lerLista, nomearItem } from '../../compartilhado/listaDigitada'
 import { Campo, EscolhaComBusca, JanelaFormulario, Selecao } from '../../compartilhado/ui'
-import { FORMAS_DE_PAGAR, lerRecebimento, type FormaDePagar } from './formaDePagar'
+import { CamposDoPrazo } from './CamposDoPrazo'
+import { FORMAS_DE_PAGAR, lerRecebimento, type FormaDePagar, type Prazo } from './formaDePagar'
 
 type Props = { fechar: () => void; aoCriar: (venda: VendaDetalhada) => void }
 
@@ -25,7 +26,7 @@ export function NovaVenda({ fechar, aoCriar }: Props) {
   const [desconto, setDesconto] = useState('')
   const [cliente, setCliente] = useState<ResumoCliente>()
   const [forma, setForma] = useState<FormaDePagar>('pix')
-  const [vencimento, setVencimento] = useState(hojeNoBrasil())
+  const [prazo, setPrazo] = useState<Prazo>({ vencimento: hojeNoBrasil(), parcelas: 1 })
   const total = totalDigitado(itens) - (lerCentavos(desconto) ?? 0)
 
   function lerVenda() {
@@ -36,7 +37,7 @@ export function NovaVenda({ fechar, aoCriar }: Props) {
       clienteId: cliente?.id,
       itens: lidos,
       descontoCentavos,
-      ...(total > 0 ? lerRecebimento(forma, vencimento, total) : {}),
+      ...(total > 0 ? lerRecebimento(forma, prazo, total) : {}),
     }
   }
   async function salvar() {
@@ -71,16 +72,7 @@ export function NovaVenda({ fechar, aoCriar }: Props) {
           escolher={setCliente}
           seNaoAchar="Cadastre o cliente em Clientes."
         />
-        {forma === 'depois' && (
-          <Campo
-            rotulo="Vencimento"
-            nome="vencimento"
-            type="date"
-            dica="O valor fica a receber em Cobranças"
-            value={vencimento}
-            mudar={setVencimento}
-          />
-        )}
+        {forma === 'depois' && <CamposDoPrazo prazo={prazo} mudar={setPrazo} totalCentavos={total} />}
       </div>
       <p className="mt-5 flex justify-between text-lg font-semibold">
         <span>Total</span>

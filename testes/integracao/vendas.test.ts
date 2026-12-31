@@ -23,14 +23,19 @@ test('balcão: baixa o estoque, entra no recebido e aparece nas buscas', async (
   const produto = await toner()
   expect(produto.precoCentavos).toBe(5000)
   const venda = await criar('/vendas', vender(produto.id))
-  expect(venda).toMatchObject({ numero: 1, cliente: null, cobranca: { status: 'paga' } })
+  expect(venda).toMatchObject({ numero: 1, cliente: null, cobrancas: [{ status: 'paga' }] })
   expect(await saldo()).toBe(2)
   const [saida] = await obter(`/estoque/${produto.id}/movimentos`)
   expect(saida).toMatchObject({ quantidade: -1, origem: 'Venda 1' })
   expect((await obter('/painel')).financeiro.recebidoCentavos).toBe(5000)
   for (const q of ['balcão', 'toner', '1'])
     expect((await obter(`/vendas?q=${encodeURIComponent(q)}`)).itens).toMatchObject([
-      { clienteNome: 'Balcão', descricao: '1x Toner 26A', totalCentavos: 5000, cobranca: { status: 'paga' } },
+      {
+        clienteNome: 'Balcão',
+        descricao: '1x Toner 26A',
+        totalCentavos: 5000,
+        andamento: { status: 'paga' },
+      },
     ])
   expect((await obter('/vendas?q=outro')).total).toBe(0)
   expect((await obter('/cobrancas?q=balcao')).itens).toMatchObject([
@@ -54,7 +59,30 @@ test('a prazo fica a receber do cliente; cancelar desfaz tudo', async () => {
   expect(await saldo()).toBe(3)
   expect((await db.prepare('SELECT sum(quantidade) n FROM movimentos_estoque').first()).n).toBe(3)
   expect((await obter('/painel')).financeiro.aReceberCentavos).toBe(0)
-  expect((await obter('/vendas')).itens).toMatchObject([{ canceladaEm: HOJE, cobranca: null }])
+  expect((await obter('/vendas')).itens).toMatchObject([{ canceladaEm: HOJE, andamento: null }])
+})
+
+test('parcelada: recebe uma parcela por vez', async () => {
+  const produto = await toner()
+  const cliente = await criar('/clientes', { tipo: 'PJ', nome: 'Sol', contatos: [], enderecos: [] })
+  const aPrazo = { pagamento: null, vencimento: HOJE, parcelas: 3, clienteId: cliente.id }
+  const { id, cobrancas } = await criar('/vendas', vender(produto.id, aPrazo))
+  expect(cobrancas.map((c: any) => [c.parcela, c.totalCentavos])).toEqual([
+    [1, 1668],
+    [2, 1666],
+    [3, 1666],
+  ])
+  await chamar('POST', `/cobrancas/${cobrancas[0].id}/pagamento`, pix(1668))
+  expect((await obter('/vendas')).itens).toMatchObject([
+    { totalCentavos: 5000, andamento: { status: 'aberta', pagas: 1, parcelas: 3 } },
+  ])
+  expect((await obter('/painel')).financeiro).toMatchObject({
+    recebidoCentavos: 1668,
+    aReceberCentavos: 3332,
+  })
+  expect((await obter('/cobrancas?q=sol')).itens[0]).toMatchObject({ parcela: 3, parcelas: 3 })
+  await criar(`/vendas/${id}/cancelamento`, {})
+  expect((await obter('/painel')).financeiro).toMatchObject({ recebidoCentavos: 0, aReceberCentavos: 0 })
 })
 
 test('duas vendas ao mesmo tempo nunca vendem o mesmo produto', async () => {

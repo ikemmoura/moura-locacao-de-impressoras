@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router'
 import { expect, test, vi } from 'vitest'
@@ -11,6 +11,15 @@ const HOJE = hojeNoBrasil()
 const toner = { id: 't1', nome: 'Toner 26A', avisarEm: 0, saldo: 3, precoCentavos: 5000 }
 const semPreco = { ...toner, id: 't2', nome: 'Mouse', precoCentavos: null }
 const pagamento = { data: '2026-05-10', valorCentavos: 9000, forma: 'pix' }
+const parcela = {
+  id: 'b1',
+  parcela: 1,
+  parcelas: 1,
+  status: 'aberta',
+  vencimento: '2026-05-10',
+  totalCentavos: 4500,
+  pagamento: null,
+}
 const venda = {
   id: 'v1',
   numero: 5,
@@ -21,7 +30,14 @@ const venda = {
   data: '2026-05-10',
   canceladaEm: null,
   versao: 1,
-  cobranca: { id: 'b1', status: 'paga', vencimento: '2026-05-10', pagamento },
+  cobrancas: [{ ...parcela, status: 'paga', totalCentavos: 9000, pagamento }],
+}
+const parcelada = {
+  ...venda,
+  cobrancas: [
+    { ...parcela, parcelas: 2, status: 'paga', pagamento: { ...pagamento, valorCentavos: 4500 } },
+    { ...parcela, id: 'b2', parcela: 2, parcelas: 2, vencimento: '2999-06-10' },
+  ],
 }
 
 function abrir(rota: string, respostas: object) {
@@ -83,8 +99,37 @@ test('para pagar depois, vai com o cliente e o vencimento', async () => {
   await clicar('Escola Sol')
   await clicar('Registrar venda')
   await waitFor(() => expect(enviado(chamadas)).toBeTruthy())
-  expect(enviado(chamadas)!.corpo).toMatchObject({ clienteId: 'c1', vencimento: HOJE })
+  expect(enviado(chamadas)!.corpo).toMatchObject({ clienteId: 'c1', vencimento: HOJE, parcelas: 1 })
   expect(enviado(chamadas)!.corpo).not.toHaveProperty('pagamento')
+})
+test('parcelado: mostra cada parcela antes de registrar', async () => {
+  const chamadas = await abrirNova()
+  await escolherProduto('Toner 26A')
+  await userEvent.selectOptions(janela().getByLabelText('Pagamento'), 'depois')
+  await userEvent.selectOptions(janela().getByLabelText('Parcelas'), '3')
+  const primeiro = janela().getByLabelText('Primeiro vencimento')
+  fireEvent.change(primeiro, { target: { value: '2027-01-31' } })
+  const parcelas = within(janela().getByRole('list', { name: 'Parcelas da venda' })).getAllByRole('listitem')
+  expect(parcelas.map((p) => p.textContent!.replace(/\s/g, ' '))).toEqual([
+    '1ª em 31/01/2027R$ 16,68',
+    '2ª em 28/02/2027R$ 16,66',
+    '3ª em 31/03/2027R$ 16,66',
+  ])
+  fireEvent.change(primeiro, { target: { value: '' } })
+  expect(janela().queryByRole('list', { name: 'Parcelas da venda' })).toBeNull()
+  fireEvent.change(primeiro, { target: { value: '2027-01-31' } })
+  await clicar('Registrar venda')
+  await waitFor(() => expect(enviado(chamadas)).toBeTruthy())
+  expect(enviado(chamadas)!.corpo).toMatchObject({ vencimento: '2027-01-31', parcelas: 3 })
+})
+test('a venda parcelada lista as parcelas na tela e no papel', async () => {
+  abrir('/vendas/v1', { 'GET /vendas/v1': parcelada })
+  expect(await screen.findByRole('heading', { name: 'Parcelas' })).toBeTruthy()
+  expect(screen.getAllByText('Paga em 10/05/2026')).toHaveLength(2)
+  expect(screen.getAllByText('A receber, vence em 10/06/2999')).toHaveLength(2)
+  expect(screen.getByRole('link', { name: 'Ver em Cobranças' })).toBeTruthy()
+  await clicar('Cancelar venda')
+  expect(janela().getByText(/já pagou R\$\s45,00/)).toBeTruthy()
 })
 test('não deixa esquecer o preço; zero é brinde, sem pagamento', async () => {
   const chamadas = await abrirNova()
@@ -103,17 +148,18 @@ test('não deixa esquecer o preço; zero é brinde, sem pagamento', async () => 
 
 test('a lista mostra se foi paga, está a receber ou foi cancelada', async () => {
   const resumo = { ...venda, clienteNome: 'Balcão', descricao: '2x Toner 26A', totalCentavos: 9000 }
-  const aberta = { status: 'aberta', vencimento: '2999-01-01' }
+  const andamento = { status: 'paga', vencimento: '2026-05-10', pagas: 1, parcelas: 1 }
+  const aberta = { status: 'aberta', vencimento: '2999-01-01', pagas: 1, parcelas: 3 }
   abrir('/vendas', {
     'GET /vendas': pagina([
-      resumo,
-      { ...resumo, id: 'v2', cobranca: aberta },
-      { ...resumo, id: 'v3', cobranca: null, canceladaEm: HOJE },
-      { ...resumo, id: 'v4', cobranca: null },
+      { ...resumo, andamento },
+      { ...resumo, id: 'v2', andamento: aberta },
+      { ...resumo, id: 'v3', andamento: null, canceladaEm: HOJE },
+      { ...resumo, id: 'v4', andamento: null },
     ]),
   })
   expect(await screen.findAllByText('Venda 5, 2x Toner 26A')).toHaveLength(4)
-  for (const situacao of ['Paga', 'A receber', 'Cancelada', 'Sem cobrança'])
+  for (const situacao of ['Paga', 'A receber', 'Cancelada', 'Sem cobrança', '1 de 3 pagas'])
     expect(screen.getByText(situacao)).toBeTruthy()
 })
 
@@ -123,12 +169,12 @@ test('cancelar lembra de devolver o que foi pago', async () => {
     'POST /vendas/v1/cancelamento': venda,
   })
   await clicar('Cancelar venda')
-  expect(janela().getByText(/devolva R\$\s90,00 ao cliente/)).toBeTruthy()
+  expect(janela().getByText(/já pagou R\$\s90,00/)).toBeTruthy()
   await userEvent.click(janela().getByRole('button', { name: 'Cancelar venda' }))
   await waitFor(() => expect(enviado(chamadas)?.rota).toBe('/vendas/v1/cancelamento'))
 })
 test('venda cancelada não tem mais ações, só impressão', async () => {
-  abrir('/vendas/v1', { 'GET /vendas/v1': { ...venda, canceladaEm: HOJE, cobranca: null } })
+  abrir('/vendas/v1', { 'GET /vendas/v1': { ...venda, canceladaEm: HOJE, cobrancas: [] } })
   expect(await screen.findByRole('button', { name: 'Imprimir' })).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Cancelar venda' })).toBeNull()
   expect(screen.getByText('Venda cancelada')).toBeTruthy()

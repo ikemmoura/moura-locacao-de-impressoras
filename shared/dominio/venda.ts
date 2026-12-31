@@ -22,12 +22,19 @@ export type ResumoVenda = Pick<Venda, 'id' | 'numero' | 'data' | 'canceladaEm'> 
   clienteNome: string
   descricao: string
   totalCentavos: number
-  cobranca: Pick<CobrancaDoDocumento, 'status' | 'vencimento'> | null
+  /** `null` se foi cancelada ou se não havia valor a cobrar. */
+  andamento: AndamentoDoPagamento | null
 }
 export type VendaDetalhada = Venda & {
   cliente: ClienteDoDocumento | null
-  /** A que está valendo; `null` se foi cancelada ou se não havia valor a cobrar. */
-  cobranca: CobrancaDoDocumento | null
+  /** As que estão valendo, uma por parcela. Nenhuma se foi cancelada ou se não havia valor a cobrar. */
+  cobrancas: CobrancaDoDocumento[]
+}
+
+/** A próxima a receber, ou a última se todas foram pagas. */
+export type AndamentoDoPagamento = Pick<CobrancaDoDocumento, 'status' | 'vencimento'> & {
+  pagas: number
+  parcelas: number
 }
 
 type Valores = Pick<Venda, 'itens' | 'descontoCentavos'>
@@ -44,4 +51,15 @@ export function itensDaCobrancaDaVenda({ itens, descontoCentavos }: Valores): It
 export function descreverItens([primeiro, ...outros]: Item[]): string {
   if (!primeiro) return ''
   return `${primeiro.quantidade}x ${primeiro.descricao}${outros.length ? ` e mais ${outros.length}` : ''}`
+}
+
+/** `cobrancas` em ordem de vencimento. */
+export function andamentoDoPagamento(
+  cobrancas: Pick<CobrancaDoDocumento, 'status' | 'vencimento'>[],
+): AndamentoDoPagamento | null {
+  const mostrada = cobrancas.find((c) => c.status === 'aberta') ?? cobrancas.at(-1)
+  if (!mostrada) return null
+  const { status, vencimento } = mostrada
+  const pagas = cobrancas.filter((c) => c.status === 'paga').length
+  return { status, vencimento, pagas, parcelas: cobrancas.length }
 }

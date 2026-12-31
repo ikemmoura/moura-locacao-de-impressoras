@@ -6,6 +6,7 @@ import {
 } from './contrato'
 import { diaNaCompetencia, formatarCompetencia, somarMeses } from './data'
 import { valorDasPaginas } from './dinheiro'
+import { nomeDaParcela } from './parcela'
 import type { Pagamento, Situacao, StatusPagamento } from './pagamento'
 
 export const NOME_SITUACAO: Record<Situacao, string> = {
@@ -25,6 +26,9 @@ export type Cobranca = {
   vendaId: string | null
   competencia: string | null
   vencimento: string
+  /** Só a venda pode ter mais de uma. */
+  parcela: number
+  parcelas: number
   totalCentavos: number
   status: StatusPagamento
   pagamento: Pagamento | null
@@ -41,15 +45,21 @@ export type ResumoCobranca = Omit<Cobranca, 'itens'> & {
 }
 export type CobrancaDetalhada = ResumoCobranca & { itens: ItemCobranca[] }
 /** O que uma ordem de serviço ou venda mostra da sua cobrança. */
-export type CobrancaDoDocumento = Pick<Cobranca, 'id' | 'status' | 'vencimento' | 'pagamento'>
+export type CobrancaDoDocumento = Pick<
+  Cobranca,
+  'id' | 'status' | 'vencimento' | 'pagamento' | 'totalCentavos' | 'parcela' | 'parcelas'
+>
 export type TotaisCobranca = Record<'aReceberCentavos' | 'atrasadoCentavos' | 'recebidoCentavos', number>
 
-type Origem = Pick<ResumoCobranca, 'competencia' | 'contratoNumero' | 'ordemNumero' | 'vendaNumero'>
+type Origem = Pick<
+  ResumoCobranca,
+  'competencia' | 'contratoNumero' | 'ordemNumero' | 'vendaNumero' | 'parcela' | 'parcelas'
+>
 
-/** "04/2026, contrato 7", "Ordem de serviço 12" ou "Venda 5". */
+/** "04/2026, contrato 7", "Ordem de serviço 12" ou "Venda 5, parcela 2 de 3". */
 export function descreverOrigem(c: Origem) {
   if (c.ordemNumero !== null) return `Ordem de serviço ${c.ordemNumero}`
-  if (c.vendaNumero !== null) return `Venda ${c.vendaNumero}`
+  if (c.vendaNumero !== null) return `Venda ${c.vendaNumero}${c.parcelas > 1 ? `, ${nomeDaParcela(c)}` : ''}`
   return `${formatarCompetencia(c.competencia!)}, contrato ${c.contratoNumero}`
 }
 

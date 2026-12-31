@@ -232,6 +232,8 @@ export const cobrancas = sqliteTable(
     vendaId: text('venda_id').references(() => vendas.id),
     competencia: text(),
     vencimento: text().notNull(),
+    parcela: integer().notNull().default(1),
+    parcelas: integer().notNull().default(1),
     totalCentavos: integer('total_centavos').notNull(),
     status: text({ enum: STATUS_PAGAMENTO }).notNull(),
     /** Itens como foram calculados. Nunca são consultados separadamente. */
@@ -249,7 +251,7 @@ export const cobrancas = sqliteTable(
       .on(t.ordemId)
       .where(sql`status <> 'cancelada'`),
     uniqueIndex('cobrancas_venda')
-      .on(t.vendaId)
+      .on(t.vendaId, t.parcela)
       .where(sql`status <> 'cancelada'`),
   ],
 )

@@ -4,14 +4,14 @@ import { api } from '../../compartilhado/api'
 import { JanelaDeAcao } from '../../compartilhado/JanelaDeAcao'
 
 export function CancelarVenda({ venda, fechar }: { venda: VendaDetalhada; fechar: () => void }) {
-  const pago = venda.cobranca?.pagamento
+  const recebido = venda.cobrancas.reduce((total, c) => total + (c.pagamento?.valorCentavos ?? 0), 0)
   const enviar = () => api(`/vendas/${venda.id}/cancelamento`, 'POST', {})
   return (
     <JanelaDeAcao titulo="Cancelar venda" botao="Cancelar venda" fechar={fechar} enviar={enviar}>
       <p>Os produtos voltam para o estoque, e o valor sai das cobranças. Não dá para desfazer.</p>
-      {pago && (
+      {recebido > 0 && (
         <p className="mt-3 font-semibold">
-          Esta venda já foi paga: devolva {formatarReais(pago.valorCentavos)} ao cliente.
+          O cliente já pagou {formatarReais(recebido)} por esta venda: devolva o valor.
         </p>
       )}
     </JanelaDeAcao>

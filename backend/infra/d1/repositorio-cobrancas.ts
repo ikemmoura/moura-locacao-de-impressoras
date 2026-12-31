@@ -214,10 +214,10 @@ export function alterarCobranca(banco: Banco, { id, ...cobranca }: AlteracaoDeCo
 
 export function inserirCobrancas(novas: NovaCobranca[]): SQL {
   return sql`
-    INSERT INTO cobrancas (id, contrato_id, ordem_id, venda_id, competencia, vencimento, total_centavos, status, itens,
+    INSERT INTO cobrancas (id, contrato_id, ordem_id, venda_id, competencia, vencimento, parcela, parcelas, total_centavos, status, itens,
       pago_em, valor_pago_centavos, forma_pagamento)
     SELECT value->>'id', value->>'contratoId', value->>'ordemId', value->>'vendaId', value->>'competencia', value->>'vencimento',
-      value->>'totalCentavos', value->>'status', value->'itens',
+      value->>'parcela', value->>'parcelas', value->>'totalCentavos', value->>'status', value->'itens',
       value->>'$.pagamento.data', value->>'$.pagamento.valorCentavos', value->>'$.pagamento.forma'
     FROM json_each(${JSON.stringify(novas)})`
 }

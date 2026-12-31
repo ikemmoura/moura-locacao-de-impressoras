@@ -203,8 +203,8 @@ export type FiltroOrdem = (typeof FILTROS_ORDEM)[number]
 /** O que muda junto com uma ordem de serviço ou venda, na mesma gravação. */
 export type Efeitos = {
   movimentos?: Movimento[]
-  novaCobranca?: NovaCobranca
-  cobrancaCancelada?: AlteracaoDeCobranca
+  novasCobrancas?: NovaCobranca[]
+  cobrancasCanceladas?: AlteracaoDeCobranca[]
 }
 
 export interface RepositorioOrdens {

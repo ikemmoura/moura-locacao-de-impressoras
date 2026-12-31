@@ -14,7 +14,7 @@ import { ErroAplicacao } from './erros'
 import type { ItensDoEstoque } from './itens'
 import { montarPagina, recorteDaPagina } from './paginacao'
 import { exigirPermissao } from './permissao'
-import { cancelarCobranca, montarCobranca } from './recebimento'
+import { cancelarCobrancas, montarCobrancas } from './recebimento'
 import type {
   Efeitos,
   FiltroOrdem,
@@ -83,15 +83,15 @@ export class CasosDeUsoOrdens {
   /** Fecha a ordem e, se há valor, cria a cobrança, já paga ou a receber. */
   async entregar(ator: Usuario, id: string, entrega: EntradaRecebimento): Promise<OrdemDetalhada> {
     const antes = await this.buscarEmAndamento(ator, id)
-    const novaCobranca = montarCobranca(ator, {
-      id: this.novoId(),
+    const novasCobrancas = montarCobrancas(ator, {
+      novoId: this.novoId,
       origem: { ordemId: id },
       itens: itensDaCobranca(antes),
       recebimento: entrega,
       hoje: this.hoje(),
     })
     const mudanca = { status: 'entregue' as const, entregueEm: this.hoje() }
-    return this.gravar(ator, 'entregar', antes, mudanca, { novaCobranca })
+    return this.gravar(ator, 'entregar', antes, mudanca, { novasCobrancas })
   }
 
   /** Volta a ordem entregue para "pronta" e desfaz a cobrança que ainda não foi recebida. */
@@ -101,8 +101,10 @@ export class CasosDeUsoOrdens {
     if (antes.status !== 'entregue') throw conflito('Só é possível reabrir uma ordem entregue')
     if (antes.cobranca?.status === 'paga')
       throw conflito('O valor já foi recebido. Desfaça o recebimento em Cobranças antes de reabrir.')
-    const cobrancaCancelada = cancelarCobranca(antes.cobranca, 'Ordem de serviço reaberta')
-    const efeitos = { cobrancaCancelada }
+    const { cobranca } = antes
+    const efeitos = {
+      cobrancasCanceladas: cancelarCobrancas(cobranca ? [cobranca] : [], 'Ordem de serviço reaberta'),
+    }
     return this.gravar(ator, 'reabrir', antes, { status: 'pronta', entregueEm: null }, efeitos)
   }
 

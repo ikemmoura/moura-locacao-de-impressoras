@@ -14,6 +14,8 @@ const cobranca = {
   ordemNumero: null,
   vendaId: null,
   vendaNumero: null,
+  parcela: 1,
+  parcelas: 1,
   clienteNome: 'Escola Sol',
   competencia: '2020-04',
   vencimento: '2020-05-10',
