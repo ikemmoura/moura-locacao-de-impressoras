@@ -4,7 +4,7 @@ import type { Modelo } from '../../../../shared/dominio/modelo'
 import { lerInteiro } from '../../../../shared/dominio/numero'
 import { api } from '../../compartilhado/api'
 import { lerCampo } from '../../compartilhado/numeros'
-import { Campo, JanelaFormulario, Marcador, Texto } from '../../compartilhado/ui'
+import { Campo, JanelaFormulario, Texto } from '../../compartilhado/ui'
 
 export function FormularioModelo({ modelo, fechar }: { modelo?: Modelo; fechar: () => void }) {
   const cache = useQueryClient()
@@ -13,9 +13,8 @@ export function FormularioModelo({ modelo, fechar }: { modelo?: Modelo; fechar: 
     modelo: modelo?.modelo ?? '',
     quantidade: String(modelo?.quantidade ?? ''),
     observacoes: modelo?.observacoes ?? '',
-    colorida: modelo?.colorida ?? false,
   })
-  const campo = (nome: 'marca' | 'modelo' | 'quantidade' | 'observacoes') => ({
+  const campo = (nome: keyof typeof digitado) => ({
     nome,
     value: digitado[nome],
     mudar: (v: string) => setDigitado({ ...digitado, [nome]: v }),
@@ -40,17 +39,11 @@ export function FormularioModelo({ modelo, fechar }: { modelo?: Modelo; fechar: 
         <Campo rotulo="Modelo" placeholder="M402" {...campo('modelo')} />
         <Campo
           rotulo="Quantidade"
+          largura="sm:col-span-2"
           inputMode="numeric"
           dica="Todas que você tem, inclusive as que estão nos clientes"
           {...campo('quantidade')}
         />
-        <div className="sm:pt-6">
-          <Marcador
-            rotulo="Imprime colorido"
-            valor={digitado.colorida}
-            mudar={(colorida) => setDigitado({ ...digitado, colorida })}
-          />
-        </div>
         <Texto rotulo="Observações" largura="sm:col-span-2" {...campo('observacoes')} />
       </div>
       {!modelo && (

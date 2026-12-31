@@ -15,7 +15,7 @@ const novoCliente = (nome = 'Sol') =>
   criar('/clientes', { tipo: 'PJ', nome, enderecos: [{ descricao: 'Matriz', logradouro: 'Rua A' }] })
 /** "S1" é uma máquina do modelo HP M1, cadastrado só com a quantidade. */
 const novaImpressora = async (numeroSerie: string) => {
-  const modelo = { marca: 'HP', modelo: numeroSerie.replace('S', 'M'), colorida: true, quantidade: 1 }
+  const modelo = { marca: 'HP', modelo: numeroSerie.replace('S', 'M'), quantidade: 1 }
   return { modeloId: (await criar('/modelos', modelo)).id as string, numeroSerie }
 }
 const acharImpressora = async (serie: string) =>
@@ -32,7 +32,6 @@ const novoContrato = (clienteId: string, parte = {}) =>
 const instalar = (contrato: any, impressora: any, parte = {}) =>
   criar(`/contratos/${contrato.id}/instalacoes`, {
     ...impressora,
-    enderecoId: null,
     valorMensalCentavos: 30_000,
     paginas: null,
     instaladaEm: primeiroDia(RETRASADO),
@@ -49,10 +48,10 @@ test('contrato fixo: do cadastro ao recebimento', async () => {
   expect(contrato).toMatchObject({ numero: 1, clienteNome: 'Sol' })
   const doModelo = async () => (await chamar('GET', `/modelos/${hp.modeloId}`)).corpo
   expect(await doModelo()).toMatchObject({ quantidade: 1, contagem: { locada: 0 } })
-  const { instalacoes } = await instalar(contrato, hp, { enderecoId: cliente.enderecos[0].id })
-  expect(instalacoes[0]).toMatchObject({ impressora: 'HP M1', numeroSerie: 'S1', local: 'Matriz' })
+  const { instalacoes } = await instalar(contrato, hp)
+  expect(instalacoes[0]).toMatchObject({ impressora: 'HP M1', numeroSerie: 'S1' })
   expect(await doModelo()).toMatchObject({ quantidade: 1, contagem: { locada: 1 } })
-  expect(await acharImpressora('S1')).toMatchObject({ status: 'locada', modelo: 'M1', colorida: true })
+  expect(await acharImpressora('S1')).toMatchObject({ status: 'locada', modelo: 'M1' })
   expect((await chamar('GET', '/contratos?q=sol')).corpo.itens[0]).toMatchObject({
     impressorasInstaladas: 1,
     valorMensalCentavos: 30_000,
@@ -180,11 +179,10 @@ test('trocar impressora, reajustar e encerrar', async () => {
   ).toBe(409)
 })
 
-test('o banco protege ligações: local e cliente em uso, impressora em dois contratos', async () => {
+test('o banco protege ligações: cliente em uso, impressora em dois contratos', async () => {
   const [cliente, hp] = [await novoCliente(), await novaImpressora('S1')]
   const contrato = await novoContrato(cliente.id)
-  await instalar(contrato, hp, { enderecoId: cliente.enderecos[0].id })
-  expect((await chamar('PUT', `/clientes/${cliente.id}`, { ...cliente, enderecos: [] })).status).toBe(409)
+  await instalar(contrato, hp)
   expect((await chamar('PUT', `/clientes/${cliente.id}`, { ...cliente, ativo: false })).status).toBe(409)
   const maquina = await acharImpressora('S1')
   const baixar = chamar('PUT', `/impressoras/${maquina.id}`, { ...maquina, status: 'baixada' })
@@ -192,7 +190,7 @@ test('o banco protege ligações: local e cliente em uso, impressora em dois con
   await expect(
     db
       .prepare(
-        `INSERT INTO contrato_impressoras SELECT 'x', contrato_id, impressora_id, endereco_id, valor_mensal_centavos,
+        `INSERT INTO contrato_impressoras SELECT 'x', contrato_id, impressora_id, valor_mensal_centavos,
         instalada_em, contador_inicial, NULL, NULL, NULL, NULL, NULL FROM contrato_impressoras`,
       )
       .run(),
@@ -206,7 +204,6 @@ test('setores: do contrato à cobrança e às leituras', async () => {
   const { instalacoes } = await instalar(contrato, await novaImpressora('S2'), { setor: 'Saúde' })
   const saude = instalacoes.find((i: any) => i.setor === 'Saúde')
   const alterada = await chamar('PUT', `/contratos/${contrato.id}/instalacoes/${saude.id}`, {
-    enderecoId: cliente.enderecos[0].id,
     setor: 'Educação',
     valorMensalCentavos: 20_000,
     paginas: null,
@@ -265,7 +262,6 @@ test('valor fixo e por páginas no mesmo contrato, e a mudança de um para o out
   })
 
   const mudanca = {
-    enderecoId: null,
     setor: null,
     valorMensalCentavos: 10_000,
     paginas,

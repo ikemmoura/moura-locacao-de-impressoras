@@ -34,7 +34,6 @@ export const CAMPOS: Record<TipoImportacao, Campo[]> = {
     { chave: 'marca', nome: 'Marca', obrigatorio: true, apelidos: ['marca', 'fabricante'] },
     { chave: 'modelo', nome: 'Modelo', obrigatorio: true, apelidos: ['modelo', 'impressora', 'equipamento'] },
     { chave: 'quantidade', nome: 'Quantidade', apelidos: ['quantidade', 'qtd', 'qtde', 'quant'] },
-    { chave: 'colorida', nome: 'Colorida (sim/não)', apelidos: ['colorida', 'color', 'cor', 'tipo'] },
     { chave: 'observacoes', nome: 'Observações', apelidos: ['observacoes', 'observacao', 'obs'] },
   ],
 }

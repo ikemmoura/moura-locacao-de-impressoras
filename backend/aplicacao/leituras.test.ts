@@ -13,7 +13,6 @@ beforeEach(() => {
     id: 'i1',
     contratoId: 'c1',
     impressoraId: 'p1',
-    enderecoId: null,
     setor: null,
     paginas: { franquia: 0, preco: 100 },
     valorMensalCentavos: 0,

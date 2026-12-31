@@ -40,15 +40,7 @@ export function PaginaImpressoras() {
             itens={data.itens}
             abrir={(m) => navegar(`/impressoras/${m.id}`)}
             colunas={[
-              {
-                titulo: 'Modelo',
-                celula: (m) => (
-                  <>
-                    {nomeDoModelo(m)}
-                    <span className="block font-normal text-suave">{m.colorida ? 'Colorida' : 'P&B'}</span>
-                  </>
-                ),
-              },
+              { titulo: 'Modelo', celula: nomeDoModelo },
               { titulo: 'Total', direita: true, celula: (m) => m.quantidade },
               { titulo: 'Locadas', direita: true, soTelaGrande: true, celula: (m) => m.contagem.locada },
               {

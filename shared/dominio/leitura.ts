@@ -14,7 +14,6 @@ export type LeituraDoMes = {
   clienteNome: string
   impressora: string
   numeroSerie: string
-  local: string | null
   setor: string | null
   anterior: number
   atual: number | null

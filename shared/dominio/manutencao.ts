@@ -25,7 +25,6 @@ export type ResumoManutencao = Manutencao & {
   impressora: string
   numeroSerie: string
   clienteNome: string | null
-  local: string | null
   setor: string | null
   custoPecasCentavos: number
 }

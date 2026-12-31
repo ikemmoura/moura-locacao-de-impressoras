@@ -14,7 +14,7 @@ let instalada: boolean
 beforeEach(() => {
   instalada = false
   repositorio = new ImpressorasEmMemoria()
-  const hp = { id: 'm1', marca: 'HP', modelo: 'M402', colorida: true, quantidade: 1, observacoes: null }
+  const hp = { id: 'm1', marca: 'HP', modelo: 'M402', quantidade: 1, observacoes: null }
   impressoras = new CasosDeUsoImpressoras(
     repositorio,
     new ModelosEmMemoria(repositorio, [hp]),
@@ -29,7 +29,7 @@ test('listar repassa busca e página', async () => {
 })
 test('identifica uma máquina da quantidade e altera, com auditoria', async () => {
   const criada = await impressoras.identificar(tecnico, nova())
-  expect(criada).toMatchObject({ numeroSerie: 'S1', marca: 'HP', colorida: true })
+  expect(criada).toMatchObject({ numeroSerie: 'S1', marca: 'HP' })
   const alterada = await impressoras.alterar(tecnico, criada.id, dados({ status: 'manutencao' }))
   expect(await impressoras.buscar(criada.id)).toEqual(alterada)
   expect(alterada).toMatchObject({ status: 'manutencao', modeloId: 'm1' })

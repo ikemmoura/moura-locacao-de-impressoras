@@ -149,7 +149,7 @@ export class ContratosEmMemoria implements RepositorioContratos {
   private trocar(instalacao: Instalacao) {
     const contrato = this.itens.find((c) => c.id === instalacao.contratoId)!
     const outras = contrato.instalacoes.filter((i) => i.id !== instalacao.id)
-    contrato.instalacoes = [...outras, { ...instalacao, impressora: 'HP', numeroSerie: 'S1', local: null }]
+    contrato.instalacoes = [...outras, { ...instalacao, impressora: 'HP', numeroSerie: 'S1' }]
   }
 }
 
@@ -289,7 +289,6 @@ export class ManutencoesEmMemoria implements RepositorioManutencoes {
       impressora: 'HP',
       numeroSerie: 'S1',
       clienteNome: null,
-      local: null,
       setor: null,
       custoPecasCentavos,
       statusImpressora: (await this.impressoras.buscar(manutencao.impressoraId))!.status,

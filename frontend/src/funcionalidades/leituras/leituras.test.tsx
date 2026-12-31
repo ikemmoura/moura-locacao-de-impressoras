@@ -11,7 +11,6 @@ const leitura = {
   clienteNome: 'Escola Sol',
   impressora: 'HP M428',
   numeroSerie: 'S1',
-  local: 'Matriz',
   setor: 'Educação',
   cobrada: false,
   anterior: 1000,
@@ -22,7 +21,7 @@ test('técnico registra a leitura no contador da impressora', async () => {
   const chamadas = simularApi({ 'GET /leituras': [leitura], 'PUT /leituras': {} })
   renderizar(<PaginaLeituras />, { papel: 'tecnico' })
   expect(await screen.findByText('Faltam 1 de 1 leituras.')).toBeTruthy()
-  expect(screen.getByText('HP M428, série S1, Matriz, setor Educação')).toBeTruthy()
+  expect(screen.getByText('HP M428, série S1, setor Educação')).toBeTruthy()
   await userEvent.type(screen.getByLabelText('Contador'), '1.500')
   await userEvent.click(screen.getByRole('button', { name: 'Salvar' }))
   await expect

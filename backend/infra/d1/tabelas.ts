@@ -88,7 +88,6 @@ export const modelos = sqliteTable('modelos', {
   modelo: text().notNull(),
   /** Marca e modelo normalizados: impede repetir e serve para a busca. */
   chave: text().notNull().unique(),
-  colorida: integer({ mode: 'boolean' }).notNull(),
   /** Todas que já entraram, inclusive as baixadas. A quantidade atual desconta as baixadas. */
   adquiridas: integer().notNull(),
   observacoes: text(),
@@ -146,7 +145,6 @@ export const contratoImpressoras = sqliteTable(
     impressoraId: text('impressora_id')
       .notNull()
       .references(() => impressoras.id),
-    enderecoId: text('endereco_id').references(() => clienteEnderecos.id),
     valorMensalCentavos: integer('valor_mensal_centavos').notNull(),
     instaladaEm: text('instalada_em').notNull(),
     contadorInicial: integer('contador_inicial').notNull(),
@@ -159,8 +157,7 @@ export const contratoImpressoras = sqliteTable(
   },
   (t) => [
     index('contrato_impressoras_contrato').on(t.contratoId),
-    index('contrato_impressoras_endereco').on(t.enderecoId),
-    // Uma impressora só pode estar em um lugar por vez.
+    // Uma impressora só pode estar em um contrato por vez.
     uniqueIndex('contrato_impressoras_instalada')
       .on(t.impressoraId)
       .where(sql`retirada_em IS NULL`),

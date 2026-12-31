@@ -57,8 +57,7 @@ function Linha({ instalacao: i, agir }: Props & { instalacao: InstalacaoDetalhad
       <div className="min-w-56 flex-1">
         <p className="font-semibold">{i.impressora}</p>
         <p className="text-sm text-suave">
-          Série {i.numeroSerie}
-          {i.local && `, em ${i.local}`}, desde {formatarData(i.instaladaEm)}
+          Série {i.numeroSerie}, desde {formatarData(i.instaladaEm)}
         </p>
         {i.paginas && <p className="text-sm text-suave">{descreverFranquia(i.paginas)}</p>}
       </div>

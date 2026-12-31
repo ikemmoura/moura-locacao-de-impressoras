@@ -67,7 +67,7 @@ export function FormularioCliente({
       </div>
 
       <Secao
-        titulo="Locais de instalação"
+        titulo="Endereços"
         adicionar={
           pode
             ? () => enderecos.adicionar({ descricao: enderecos.itens.length ? '' : 'Matriz', logradouro: '' })
@@ -76,7 +76,7 @@ export function FormularioCliente({
       >
         {enderecos.itens.map((_, i) => (
           <Item key={i} remover={pode ? () => enderecos.remover(i) : undefined}>
-            <Campo rotulo="Nome do local" largura="sm:col-span-4" {...enderecos.campo(i, 'descricao')} />
+            <Campo rotulo="Nome do endereço" largura="sm:col-span-4" {...enderecos.campo(i, 'descricao')} />
             <Campo rotulo="CEP" inputMode="numeric" largura="sm:col-span-2" {...enderecos.campo(i, 'cep')} />
             <Campo rotulo="Rua" largura="sm:col-span-4" {...enderecos.campo(i, 'logradouro')} />
             <Campo rotulo="Número" largura="sm:col-span-2" {...enderecos.campo(i, 'numero')} />

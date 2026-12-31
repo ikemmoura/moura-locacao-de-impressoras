@@ -9,7 +9,7 @@ import {
 } from '../../../../shared/dominio/contrato'
 import { formatarData, hojeNoBrasil } from '../../../../shared/dominio/data'
 import { descreverContador } from '../../../../shared/dominio/leitura'
-import { descreverLugar } from '../../../../shared/dominio/setor'
+import { descreverSetor } from '../../../../shared/dominio/setor'
 import { api } from '../../compartilhado/api'
 import { Aviso, Botao, Termo, Titulo, Voltar } from '../../compartilhado/ui'
 import {
@@ -122,7 +122,7 @@ function Retiradas({ instalacoes }: { instalacoes: InstalacaoDetalhada[] }) {
       <ul className="mt-2 divide-y divide-linha">
         {instalacoes.map((i) => (
           <li key={i.id} className="py-3">
-            {[`${i.impressora}, série ${i.numeroSerie}`, descreverLugar(i)].filter(Boolean).join(', ')}
+            {[`${i.impressora}, série ${i.numeroSerie}`, descreverSetor(i)].filter(Boolean).join(', ')}
             <span className="block text-sm text-suave">
               De {formatarData(i.instaladaEm)} a {formatarData(i.retiradaEm)}, contador final:{' '}
               {descreverContador(i.contadorFinal!)}

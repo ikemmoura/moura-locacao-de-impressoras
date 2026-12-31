@@ -4,7 +4,7 @@ import { useParams } from 'react-router'
 import { formatarData } from '../../../../shared/dominio/data'
 import { formatarReais } from '../../../../shared/dominio/dinheiro'
 import { custoTotal, type ManutencaoDetalhada } from '../../../../shared/dominio/manutencao'
-import { descreverLugar } from '../../../../shared/dominio/setor'
+import { descreverSetor } from '../../../../shared/dominio/setor'
 import { api } from '../../compartilhado/api'
 import { Aviso, Botao, Status, Termo, Titulo, Voltar } from '../../compartilhado/ui'
 import { CancelarChamado, ConcluirChamado } from './EncerrarChamado'
@@ -73,7 +73,7 @@ function Resumo({ chamado: c }: { chamado: ManutencaoDetalhada }) {
         </Termo>
         <Termo nome="Onde estava">
           {c.clienteNome ?? 'Conosco'}
-          <span className="block font-normal text-suave">{descreverLugar(c)}</span>
+          <span className="block font-normal text-suave">{descreverSetor(c)}</span>
         </Termo>
         <Termo nome="Situação da impressora">
           <Status valor={c.statusImpressora} />

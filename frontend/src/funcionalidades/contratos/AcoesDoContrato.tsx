@@ -9,7 +9,7 @@ import { lerCampo, lerContador } from '../../compartilhado/numeros'
 import { Campo, EscolhaComBusca, JanelaFormulario, Selecao } from '../../compartilhado/ui'
 import { CampoDeSerie } from './CampoDeSerie'
 import { CamposDeCondicoes } from './CamposDeCondicoes'
-import { CamposDeLugar, lerLugar } from './CamposDeLugar'
+import { CampoDeSetor } from './CampoDeSetor'
 import { CONDICOES_EM_BRANCO, condicoesParaTexto, lerCondicoes } from './condicoes'
 
 type Props = { contrato: ContratoDetalhado; fechar: () => void }
@@ -49,7 +49,7 @@ function descreverModelo(m: Modelo) {
 export function InstalarImpressora({ contrato, fechar }: Props) {
   const [modelo, setModelo] = useState<Modelo>()
   const [numeroSerie, setNumeroSerie] = useState('')
-  const [lugar, setLugar] = useState({ enderecoId: '', setor: '' })
+  const [setor, setSetor] = useState('')
   const [instaladaEm, setData] = useState(hojeNoBrasil())
   const [condicoes, setCondicoes] = useState(CONDICOES_EM_BRANCO)
   const [contador, setContador] = useState('')
@@ -59,7 +59,7 @@ export function InstalarImpressora({ contrato, fechar }: Props) {
     return api(`/contratos/${contrato.id}/instalacoes`, 'POST', {
       modeloId: modelo.id,
       numeroSerie,
-      ...lerLugar(lugar),
+      setor,
       instaladaEm,
       ...lerCondicoes(condicoes),
       contadorInicial: lerContador(contador, 'contadorInicial'),
@@ -79,7 +79,7 @@ export function InstalarImpressora({ contrato, fechar }: Props) {
       </div>
       <CampoDeSerie modelo={modelo} valor={numeroSerie} mudar={setNumeroSerie} />
       <CamposDeCondicoes valores={condicoes} mudar={setCondicoes} />
-      <CamposDeLugar contrato={contrato} valor={lugar} mudar={setLugar} />
+      <CampoDeSetor contrato={contrato} valor={setor} mudar={setSetor} />
       <Campo rotulo="Instalada em" nome="instaladaEm" type="date" value={instaladaEm} mudar={setData} />
       <CampoDeContador
         rotulo="Contador inicial"
@@ -134,16 +134,13 @@ export function RetirarImpressora({ contrato, instalacao, fechar }: PropsInstala
 }
 
 export function AlterarInstalacao({ contrato, instalacao, fechar }: PropsInstalacao) {
-  const [lugar, setLugar] = useState({
-    enderecoId: instalacao.enderecoId ?? '',
-    setor: instalacao.setor ?? '',
-  })
+  const [setor, setSetor] = useState(instalacao.setor ?? '')
   const [condicoes, setCondicoes] = useState(() => condicoesParaTexto(instalacao))
   const [contador, setContador] = useState('')
   const passaParaPaginas = !instalacao.paginas && condicoes.tipo === 'paginas'
   const enviar = async () =>
     api(`/contratos/${contrato.id}/instalacoes/${instalacao.id}`, 'PUT', {
-      ...lerLugar(lugar),
+      setor,
       ...lerCondicoes(condicoes),
       contadorAtual: passaParaPaginas
         ? lerObrigatorio(contador, 'contadorAtual', 'Informe o contador atual')
@@ -151,7 +148,7 @@ export function AlterarInstalacao({ contrato, instalacao, fechar }: PropsInstala
     })
   return (
     <JanelaDeAcao titulo={`Alterar ${instalacao.impressora}`} botao="Salvar" fechar={fechar} enviar={enviar}>
-      <CamposDeLugar contrato={contrato} valor={lugar} mudar={setLugar} />
+      <CampoDeSetor contrato={contrato} valor={setor} mudar={setSetor} />
       <CamposDeCondicoes valores={condicoes} mudar={setCondicoes} />
       {passaParaPaginas && (
         <CampoDeContador

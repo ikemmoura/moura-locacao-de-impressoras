@@ -41,7 +41,7 @@ test('gera o mês atual e lista as impressoras que faltam', async () => {
     clienteNome: 'Lua',
     motivo: 'Falta a leitura do mês',
     faltaLeitura: true,
-    impressoras: [{ impressora: 'HP M402', numeroSerie: 'S9', setor: 'Saúde', local: null }],
+    impressoras: [{ impressora: 'HP M402', numeroSerie: 'S9', setor: 'Saúde' }],
   }
   const chamadas = simularApi({
     'GET /cobrancas': pagina([]),

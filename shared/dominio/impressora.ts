@@ -16,13 +16,12 @@ export type DadosImpressora = {
   valorCompraCentavos: number | null
   observacoes: string | null
 }
-/** Uma máquina com número de série. Marca, modelo e cor vêm do modelo. */
+/** Uma máquina com número de série. Marca e modelo vêm do modelo. */
 export type Impressora = DadosImpressora & {
   id: string
   modeloId: string
   marca: string
   modelo: string
-  colorida: boolean
 }
 
 export type ContagemPorStatus = Record<StatusImpressora, number>

@@ -46,7 +46,7 @@ export type InstalacaoACobrar = InstalacaoDetalhada & {
 }
 export type ContratoACobrar = Contrato & { clienteNome: string; instalacoes: InstalacaoACobrar[] }
 
-export type ImpressoraPendente = Pick<InstalacaoDetalhada, 'impressora' | 'numeroSerie' | 'setor' | 'local'>
+export type ImpressoraPendente = Pick<InstalacaoDetalhada, 'impressora' | 'numeroSerie' | 'setor'>
 /** `impressoras` fica vazia quando o motivo é do contrato todo. */
 export type Pendencia = { motivo: string; faltaLeitura: boolean; impressoras: ImpressoraPendente[] }
 export type ResultadoCalculo = {
@@ -118,8 +118,8 @@ function oQueFalta(contrato: ContratoACobrar, posto: Posto, competencia: string)
 }
 
 const identificar = (posto: Posto): ImpressoraPendente => {
-  const { impressora, numeroSerie, setor, local } = posto.at(-1)!
-  return { impressora, numeroSerie, setor, local }
+  const { impressora, numeroSerie, setor } = posto.at(-1)!
+  return { impressora, numeroSerie, setor }
 }
 
 /** O valor do mês inteiro e, por páginas, o que passou da franquia. Vale a impressora que ficou. */

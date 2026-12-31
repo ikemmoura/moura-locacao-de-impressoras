@@ -21,14 +21,13 @@ const chamado = {
   impressora: 'HP M402',
   numeroSerie: 'S1',
   clienteNome: null,
-  local: null,
   setor: null,
   custoPecasCentavos: 8000,
   statusImpressora: 'manutencao',
   pecas: [{ movimentoId: 'm1', produto: 'Rolo', quantidade: 2, custoCentavos: 4000 }],
   custoDaImpressoraCentavos: 30_000,
 }
-const noCliente = { clienteNome: 'Padaria Sol', local: 'Matriz', setor: 'Caixa', statusImpressora: 'locada' }
+const noCliente = { clienteNome: 'Padaria Sol', setor: 'Caixa', statusImpressora: 'locada' }
 
 const clicar = async (nome: string | RegExp) =>
   userEvent.click(await screen.findByRole('button', { name: nome }))
@@ -109,7 +108,7 @@ test('conclui dizendo para onde vai a impressora que estava parada', async () =>
 })
 test('com a impressora no cliente, não pergunta o destino', async () => {
   abrirChamado(noCliente)
-  expect(await screen.findByText('Matriz, setor Caixa')).toBeTruthy()
+  expect(await screen.findByText('setor Caixa')).toBeTruthy()
   await clicar('Concluir')
   expect(screen.queryByLabelText('A impressora fica')).toBeNull()
 })

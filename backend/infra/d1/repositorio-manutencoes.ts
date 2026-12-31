@@ -12,7 +12,6 @@ import { agora, type Banco } from './banco'
 import { filtroDeBusca } from './busca'
 import { BUSCA_DA_IMPRESSORA } from './repositorio-impressoras'
 import {
-  clienteEnderecos,
   clientes,
   contratoImpressoras,
   contratos,
@@ -156,7 +155,6 @@ export class RepositorioManutencoesD1 implements RepositorioManutencoes {
         numeroSerie: sql<string>`${impressoras.numeroSerie}`.as('serie'),
         statusImpressora: sql<StatusImpressora>`${impressoras.status}`.as('status_impressora'),
         clienteNome: sql<string | null>`${clientes.nome}`.as('cliente_nome'),
-        local: sql<string | null>`${clienteEnderecos.descricao}`.as('local'),
         setor: sql<string | null>`${contratoImpressoras.setor}`.as('setor_atual'),
         custoPecasCentavos: sql<number>`(SELECT ${CUSTO_DAS_SAIDAS} FROM movimentos_estoque m
           WHERE m.manutencao_id = ${manutencoes.id})`.as('custo_pecas'),
@@ -165,7 +163,6 @@ export class RepositorioManutencoesD1 implements RepositorioManutencoes {
       .innerJoin(impressoras, eq(impressoras.id, manutencoes.impressoraId))
       .innerJoin(modelos, eq(modelos.id, impressoras.modeloId))
       .leftJoin(contratoImpressoras, eq(contratoImpressoras.id, manutencoes.instalacaoId))
-      .leftJoin(clienteEnderecos, eq(clienteEnderecos.id, contratoImpressoras.enderecoId))
       .leftJoin(contratos, eq(contratos.id, contratoImpressoras.contratoId))
       .leftJoin(clientes, eq(clientes.id, contratos.clienteId))
   }
@@ -186,23 +183,16 @@ function paraManutencao(linha: Linha): Manutencao {
 type LinhaDetalhada = Linha &
   Pick<
     ManutencaoDetalhada,
-    | 'impressora'
-    | 'numeroSerie'
-    | 'clienteNome'
-    | 'local'
-    | 'setor'
-    | 'custoPecasCentavos'
-    | 'statusImpressora'
+    'impressora' | 'numeroSerie' | 'clienteNome' | 'setor' | 'custoPecasCentavos' | 'statusImpressora'
   >
 
 function paraResumo({ statusImpressora: _, ...linha }: LinhaDetalhada): ResumoManutencao {
-  const { impressora, numeroSerie, clienteNome, local, setor, custoPecasCentavos, ...propria } = linha
+  const { impressora, numeroSerie, clienteNome, setor, custoPecasCentavos, ...propria } = linha
   return {
     ...paraManutencao(propria),
     impressora,
     numeroSerie,
     clienteNome,
-    local,
     setor,
     custoPecasCentavos,
   }

@@ -27,7 +27,6 @@ const instalada = {
   id: 'i1',
   contratoId: 'c1',
   impressoraId: 'p1',
-  enderecoId: null,
   setor: null,
   paginas: null,
   valorMensalCentavos: 30_000,
@@ -37,14 +36,12 @@ const instalada = {
   contadorFinal: null,
   impressora: 'HP M428',
   numeroSerie: 'S1',
-  local: 'Matriz',
 }
-const sol = { id: 'sol', nome: 'Escola Sol', enderecos: [{ id: 'matriz', descricao: 'Matriz' }] }
+const sol = { id: 'sol', nome: 'Escola Sol' }
 const epson = {
   id: 'm2',
   marca: 'Epson',
   modelo: 'L15150',
-  colorida: true,
   quantidade: 5,
   contagem: { disponivel: 1, locada: 2, manutencao: 0, baixada: 0 },
 }
@@ -54,7 +51,7 @@ const rotasDeModelo = {
 }
 
 const abrirContrato = (contrato: object, rotas = {}) => {
-  const chamadas = simularApi({ 'GET /contratos/c1': contrato, 'GET /clientes/sol': sol, ...rotas })
+  const chamadas = simularApi({ 'GET /contratos/c1': contrato, ...rotas })
   renderizar(
     <Routes>
       <Route path="/contratos/:id" element={<PaginaContrato />} />
@@ -145,7 +142,6 @@ test('instala escolhendo o modelo e digitando o número de série', async () => 
   await waitFor(() => expect(document.querySelector('option[value="S2"]')).toBeTruthy())
   await userEvent.type(screen.getByLabelText('Número de série'), 'S9')
   await userEvent.type(screen.getByLabelText('Contador inicial'), '900')
-  await userEvent.selectOptions(screen.getByLabelText('Local'), 'matriz')
   await userEvent.type(screen.getByLabelText('Setor'), 'Educação')
   await userEvent.type(screen.getByLabelText('Valor mensal (R$)'), '250,00')
   await clicar('Instalar')
@@ -153,7 +149,6 @@ test('instala escolhendo o modelo e digitando o número de série', async () => 
   expect(chamadas.find((c) => c.metodo === 'POST')!.corpo).toMatchObject({
     modeloId: 'm2',
     numeroSerie: 'S9',
-    enderecoId: 'matriz',
     setor: 'Educação',
     valorMensalCentavos: 25_000,
     contadorInicial: 900,
@@ -189,7 +184,6 @@ test('muda o valor mensal e o setor de uma impressora', async () => {
   await clicar('Salvar')
   await janelaFechou()
   expect(chamadas.find((c) => c.metodo === 'PUT')!.corpo).toEqual({
-    enderecoId: null,
     setor: 'Saúde',
     valorMensalCentavos: 32_050,
     paginas: null,

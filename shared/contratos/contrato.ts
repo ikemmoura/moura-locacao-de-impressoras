@@ -43,7 +43,6 @@ export const esquemaContrato = z
   }) satisfies z.ZodType<DadosContrato>
 
 const condicoesInstalacao = {
-  enderecoId: z.uuid().nullable(),
   setor: textoOpcional(80),
   valorMensalCentavos: inteiro('Valor mensal'),
   paginas: condicoesPaginas.nullable(),

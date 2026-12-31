@@ -35,8 +35,8 @@ export class CasosDeUsoImpressoras {
     { modeloId, ...dados }: DadosImpressora & { modeloId: string },
   ): Promise<Impressora> {
     exigirPermissao(ator, 'impressoras')
-    const { marca, modelo, colorida } = await exigirMaquinaSemSerie(this.modelos, modeloId)
-    const impressora = { ...dados, id: this.novoId(), modeloId, marca, modelo, colorida }
+    const { marca, modelo } = await exigirMaquinaSemSerie(this.modelos, modeloId)
+    const impressora = { ...dados, id: this.novoId(), modeloId, marca, modelo }
     await this.impressoras.inserir(impressora, {
       usuarioId: ator.id,
       acao: 'criar',

@@ -95,7 +95,6 @@ export class CasosDeUsoContratos {
     const contrato = await this.buscarAtivo(ator, id)
     if (dados.instaladaEm < contrato.inicio)
       throw invalido(`O contrato começa em ${formatarData(contrato.inicio)}`, 'instaladaEm')
-    await this.conferirLocal(contrato, dados.enderecoId)
     const { impressoraId, nova } = await this.escolherMaquina(modeloId, numeroSerie)
 
     const instalacao: Instalacao = {
@@ -111,7 +110,7 @@ export class CasosDeUsoContratos {
     return this.buscar(ator, id)
   }
 
-  /** Muda o lugar ou o valor de uma impressora instalada. O que já foi cobrado não muda. */
+  /** Muda o setor, o tipo de cobrança ou o valor de uma impressora instalada. O que já foi cobrado não muda. */
   async alterarInstalacao(
     ator: Usuario,
     id: string,
@@ -120,7 +119,6 @@ export class CasosDeUsoContratos {
   ) {
     const contrato = await this.buscarAtivo(ator, id)
     const antes = instalada(contrato, instalacaoId)
-    if (condicoes.enderecoId !== antes.enderecoId) await this.conferirLocal(contrato, condicoes.enderecoId)
     const depois = { ...antes, ...condicoes }
     if (!antes.paginas && condicoes.paginas)
       depois.contadorInicial = await this.contadorParaComecar(antes, contadorAtual)
@@ -199,13 +197,6 @@ export class CasosDeUsoContratos {
     return contrato
   }
 
-  private async conferirLocal(contrato: Contrato, enderecoId: string | null) {
-    if (!enderecoId) return
-    const cliente = await this.clientes.buscar(contrato.clienteId)
-    if (!cliente?.enderecos.some((e) => e.id === enderecoId))
-      throw invalido('Este local não é do cliente do contrato', 'enderecoId')
-  }
-
   /** Uma máquina que voltou é reconhecida pelo número de série; um número novo a tira da quantidade. */
   private async escolherMaquina(
     modeloId: string,
@@ -216,14 +207,13 @@ export class CasosDeUsoContratos {
       await this.conferirLivre(conhecida, modeloId)
       return { impressoraId: conhecida.id }
     }
-    const { marca, modelo, colorida } = await exigirMaquinaSemSerie(this.modelos, modeloId)
+    const { marca, modelo } = await exigirMaquinaSemSerie(this.modelos, modeloId)
     const id = this.novoId()
     const nova: Impressora = {
       id,
       modeloId,
       marca,
       modelo,
-      colorida,
       numeroSerie,
       patrimonio: null,
       status: 'locada',
@@ -291,7 +281,7 @@ function conferirContador(contador: number, ultimo: number, campo: string) {
 function instalada(contrato: ContratoDetalhado, instalacaoId: string): Instalacao {
   const achada = contrato.instalacoes.find((i) => i.id === instalacaoId && !i.retiradaEm)
   if (!achada) throw new ErroAplicacao('nao-encontrado', 'Esta impressora não está instalada no contrato')
-  const { impressora: _i, numeroSerie: _n, local: _l, ...instalacao } = achada
+  const { impressora: _i, numeroSerie: _n, ...instalacao } = achada
   return instalacao
 }
 

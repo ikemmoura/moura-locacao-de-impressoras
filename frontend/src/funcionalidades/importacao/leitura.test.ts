@@ -1,14 +1,13 @@
 import { expect, test } from 'vitest'
 import { abrirArquivo, decodificar, separadorDe } from './arquivo'
 import { sugerirMapa } from './campos'
-import { lerColorida, lerDocumento, type Celula } from './celula'
+import { lerDocumento, type Celula } from './celula'
 import { lerLinhas } from './linhas'
 
-test('células: documento e colorida', () => {
+test('células: documento', () => {
   expect(lerDocumento(7526557000100)).toBe('07526557000100') // CNPJ sem o zero à esquerda
   expect(lerDocumento('529.982.247-25')).toBe('52998224725')
   expect(lerDocumento('123')).toBe('123')
-  expect([lerColorida('P&B'), lerColorida('Sim'), lerColorida('talvez')]).toEqual([false, true, undefined])
 })
 test('sugere as colunas pelo título', () => {
   expect(sugerirMapa('clientes', ['Razão Social', 'Fone', 'Outra', 'CNPJ:'])).toEqual({
@@ -33,27 +32,22 @@ test('clientes: converte, numera como na planilha e aponta erros', () => {
   expect(maria).toMatchObject({ numero: 3, dado: { tipo: 'PF', enderecos: [] } })
   expect(ruim).toMatchObject({ numero: 5, erro: 'CNPJ inválido' })
 })
-test('modelos: quantidade em branco vale uma, e erros são apontados', () => {
+test('modelos: quantidade em branco vale uma, colunas a mais são ignoradas e erros são apontados', () => {
   const linhas: Celula[][] = [
     ['Marca', 'Modelo', 'Qtd.', 'Colorida'],
     ['Brother', 'L5652', '1.200', 'não'],
     ['HP', 428, 3, 'Sim'],
     ['HP', 'M428', null, null],
     ['HP', 'M428', 'muitas', null],
-    ['HP', 'M428', 1, 'talvez'],
     ['HP', '', 1, null],
   ]
   const lidas = lerLinhas('modelos', linhas, sugerirMapa('modelos', linhas[0]!))
   expect(lidas.slice(0, 3).map((l) => l.dado)).toMatchObject([
-    { marca: 'Brother', quantidade: 1200, colorida: false },
-    { modelo: '428', quantidade: 3, colorida: true },
-    { quantidade: 1, colorida: false },
+    { marca: 'Brother', quantidade: 1200 },
+    { modelo: '428', quantidade: 3 },
+    { quantidade: 1 },
   ])
-  expect(lidas.slice(3).map((l) => l.erro)).toEqual([
-    'Quantidade: valor inválido',
-    'Colorida deve ser sim ou não (veio "talvez")',
-    'Informe o modelo',
-  ])
+  expect(lidas.slice(3).map((l) => l.erro)).toEqual(['Quantidade: valor inválido', 'Informe o modelo'])
 })
 test('descobre o separador do CSV pelos títulos', () => {
   expect([

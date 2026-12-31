@@ -28,7 +28,6 @@ const colunas = {
   modeloId: impressoras.modeloId,
   marca: modelos.marca,
   modelo: modelos.modelo,
-  colorida: modelos.colorida,
   numeroSerie: impressoras.numeroSerie,
   patrimonio: impressoras.patrimonio,
   status: impressoras.status,
@@ -105,7 +104,7 @@ export class RepositorioImpressorasD1 implements RepositorioImpressoras {
 export const inserirImpressora = (banco: Banco, impressora: Impressora) =>
   banco.consultas.insert(impressoras).values(paraLinha(impressora))
 
-/** Marca, modelo e cor são do modelo. */
-function paraLinha({ marca: _marca, modelo: _modelo, colorida: _cor, ...campos }: Impressora) {
+/** Marca e modelo são do modelo. */
+function paraLinha({ marca: _marca, modelo: _modelo, ...campos }: Impressora) {
   return { ...campos, busca: textoDeBusca(campos.numeroSerie, campos.patrimonio) }
 }

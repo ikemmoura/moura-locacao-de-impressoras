@@ -15,7 +15,5 @@ export function agruparPorSetor<T extends ComSetor>(itens: T[]): GrupoDeSetor<T>
 export const setoresDe = (itens: ComSetor[]): string[] =>
   agruparPorSetor(itens).flatMap(({ setor }) => setor ?? [])
 
-/** Onde a impressora está: "Matriz, setor Educação". */
-export function descreverLugar({ local, setor }: ComSetor & { local: string | null }): string {
-  return [local, setor && `setor ${setor}`].filter(Boolean).join(', ')
-}
+/** "setor Educação", ou vazio para quem não tem. */
+export const descreverSetor = ({ setor }: ComSetor): string => (setor ? `setor ${setor}` : '')

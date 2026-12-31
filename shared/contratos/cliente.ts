@@ -15,7 +15,7 @@ const esquemaContato = z.object({
 
 const esquemaEndereco = z.object({
   id,
-  descricao: textoObrigatorio('Dê um nome ao local, como "Matriz"'),
+  descricao: textoObrigatorio('Dê um nome ao endereço, como "Matriz"'),
   cep: textoOpcional(10),
   logradouro: textoObrigatorio('Informe a rua'),
   numero: textoOpcional(20),

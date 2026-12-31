@@ -10,7 +10,6 @@ const hp = {
   id: 'm1',
   marca: 'HP',
   modelo: 'M402',
-  colorida: false,
   quantidade: 10,
   observacoes: null,
   contagem: { disponivel: 1, locada: 4, manutencao: 2, baixada: 0 },
@@ -20,7 +19,6 @@ const maquina = {
   modeloId: 'm1',
   marca: 'HP',
   modelo: 'M402',
-  colorida: false,
   numeroSerie: 'S1',
   patrimonio: null,
   status: 'disponivel',
@@ -69,7 +67,6 @@ test('cadastra o modelo com a quantidade, sem número de série', async () => {
     marca: 'HP',
     modelo: 'M402',
     quantidade: 10,
-    colorida: false,
     observacoes: '',
   })
 })

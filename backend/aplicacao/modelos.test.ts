@@ -6,7 +6,7 @@ import { CasosDeUsoModelos } from './modelos'
 
 const tecnico = usuarioCom('tecnico')
 const financeiro = usuarioCom('financeiro')
-const hp: DadosModelo = { marca: 'HP', modelo: 'M402', colorida: false, quantidade: 5, observacoes: null }
+const hp: DadosModelo = { marca: 'HP', modelo: 'M402', quantidade: 5, observacoes: null }
 
 let impressoras: ImpressorasEmMemoria
 let repositorio: ModelosEmMemoria

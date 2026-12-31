@@ -65,7 +65,6 @@ function Resumo({ modelo: m }: { modelo: Modelo }) {
         <Termo nome="Disponíveis">{disponiveis(m)}</Termo>
         <Termo nome="Locadas">{m.contagem.locada}</Termo>
         <Termo nome="Em manutenção">{m.contagem.manutencao}</Termo>
-        <Termo nome="Tipo">{m.colorida ? 'Colorida' : 'P&B'}</Termo>
         {m.contagem.baixada > 0 && <Termo nome="Baixadas, fora do total">{m.contagem.baixada}</Termo>}
       </dl>
       {m.observacoes && <p className="mt-4 whitespace-pre-wrap text-suave">{m.observacoes}</p>}

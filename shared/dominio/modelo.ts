@@ -4,7 +4,6 @@ import { normalizar } from './texto'
 export type DadosModelo = {
   marca: string
   modelo: string
-  colorida: boolean
   /** Quantas a empresa tem hoje, com ou sem número de série informado. Não inclui as baixadas. */
   quantidade: number
   observacoes: string | null

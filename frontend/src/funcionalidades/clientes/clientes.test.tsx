@@ -30,7 +30,7 @@ test('busca com atraso e envia o texto à API', async () => {
   await waitFor(() => expect(chamadas.at(-1)!.rota).toBe('/clientes?q=sol'))
   expect(await screen.findByText('Nenhum cliente encontrado com estes filtros.')).toBeTruthy()
 })
-test('cadastra com local e fecha a janela', async () => {
+test('cadastra com endereço e fecha a janela', async () => {
   const chamadas = simularApi({ 'GET /clientes': pagina([]), 'POST /clientes': { status: 201, corpo: sol } })
   renderizar(<PaginaClientes />)
   await userEvent.click(screen.getByRole('button', { name: 'Novo cliente' }))

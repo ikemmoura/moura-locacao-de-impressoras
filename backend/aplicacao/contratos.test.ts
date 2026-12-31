@@ -27,7 +27,6 @@ const termos: DadosContrato = {
 const instalacao = (parte: Partial<DadosInstalacao> = {}): DadosInstalacao => ({
   modeloId: 'm1',
   numeroSerie: 'S1',
-  enderecoId: 'matriz',
   setor: null,
   paginas: null,
   valorMensalCentavos: 30_000,
@@ -47,22 +46,17 @@ let modelos: ModelosEmMemoria
 let leituras: LeiturasEmMemoria
 let contratos: CasosDeUsoContratos
 beforeEach(() => {
-  const endereco = {
-    ...esquemaCliente.parse({ tipo: 'PJ', nome: 'x', enderecos: [{ descricao: 'M', logradouro: 'R' }] })
-      .enderecos[0]!,
-    id: 'matriz',
-  }
   const cliente = {
     ...esquemaCliente.parse({ tipo: 'PJ', nome: 'Sol' }),
     contatos: [],
-    enderecos: [endereco],
+    enderecos: [],
   }
   const doModelo = { modeloId: 'm1', marca: 'HP', modelo: 'M1' } as Impressora
   const impressoras = new ImpressorasEmMemoria([
     { ...doModelo, id: 'p1', numeroSerie: 'S1', status: 'disponivel' },
     { ...doModelo, id: 'quebrada', numeroSerie: 'S2', status: 'manutencao' },
   ])
-  const modelo = { id: 'm1', marca: 'HP', modelo: 'M1', colorida: false, observacoes: null }
+  const modelo = { id: 'm1', marca: 'HP', modelo: 'M1', observacoes: null }
   modelos = new ModelosEmMemoria(impressoras, [{ ...modelo, quantidade: 3 }])
   repositorio = new ContratosEmMemoria()
   leituras = new LeiturasEmMemoria(() => repositorio.itens.flatMap((c) => c.instalacoes))
@@ -108,14 +102,13 @@ describe('instalar', () => {
     expect(repositorio.statusGravados).toEqual(['locada'])
     expect(repositorio.auditorias.at(-1)).toMatchObject({ acao: 'instalar', entidadeId: id })
   })
-  test('recusa impressora ocupada ou em manutenção, local de outro cliente e data antes do contrato', async () => {
+  test('recusa impressora ocupada, em manutenção ou com data antes do contrato', async () => {
     const { id } = await comImpressora()
     const casos: [Partial<DadosInstalacao>, string][] = [
       [{}, 'numeroSerie'],
       [{ numeroSerie: 'S2' }, 'numeroSerie'],
       [{ modeloId: 'm2', numeroSerie: 'S1' }, 'numeroSerie'],
       [{ modeloId: 'm2', numeroSerie: 'S9' }, 'modeloId'],
-      [{ enderecoId: 'de-outro' }, 'enderecoId'],
       [{ instaladaEm: '2026-01-09' }, 'instaladaEm'],
     ]
     for (const [parte, campo] of casos)
@@ -203,21 +196,16 @@ describe('reajustar', () => {
   })
 })
 
-test('muda o setor, o local e o valor de uma impressora', async () => {
+test('muda o setor e o valor de uma impressora', async () => {
   const { id, instalada } = await comImpressora()
-  const novas = { enderecoId: null, setor: 'Educação', valorMensalCentavos: 25_000, paginas: null }
+  const novas = { setor: 'Educação', valorMensalCentavos: 25_000, paginas: null }
   const depois = await contratos.alterarInstalacao(ator, id, instalada, novas)
   expect(depois.instalacoes[0]).toMatchObject(novas)
   expect(repositorio.auditorias.at(-1)).toMatchObject({ dados: { antes: { setor: null }, depois: novas } })
-  const deOutro = { ...novas, enderecoId: 'de-outro' }
-  await expect(contratos.alterarInstalacao(ator, id, instalada, deOutro)).rejects.toMatchObject({
-    campo: 'enderecoId',
-  })
 })
 test('por páginas, cada impressora tem o seu mínimo e a sua franquia', async () => {
   const { id, instalada } = await comImpressora({ paginas })
   const novas = {
-    enderecoId: 'matriz',
     setor: 'Saúde',
     valorMensalCentavos: 25_000,
     paginas: { ...paginas, franquia: 500 },
@@ -229,7 +217,6 @@ test('de valor fixo para páginas, conta a partir do contador atual', async () =
   const { id, instalada } = await comImpressora()
   const mudar = (contadorAtual?: number) =>
     contratos.alterarInstalacao(ator, id, instalada, {
-      enderecoId: null,
       setor: null,
       valorMensalCentavos: 25_000,
       paginas,

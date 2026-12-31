@@ -1,6 +1,5 @@
 import { cnpjValido, cpfValido, limparDocumento } from '../../../../shared/dominio/documento'
 import { lerInteiro } from '../../../../shared/dominio/numero'
-import { normalizar } from '../../../../shared/dominio/texto'
 
 export type Celula = string | number | boolean | Date | null | undefined
 
@@ -26,14 +25,4 @@ export function lerDocumento(v: Celula): string {
 export function lerQuantidade(v: Celula): number {
   if (typeof v === 'number') return v
   return celulaVazia(v) ? 1 : (lerInteiro(textoDaCelula(v)) ?? NaN)
-}
-
-const PALAVRAS_PB = ['', 'nao', 'n', '0', 'false', 'mono', 'monocromatica', 'pb', 'p&b', 'preto e branco']
-const PALAVRAS_COR = ['sim', 's', '1', 'x', 'true', 'color', 'colorida', 'colorido']
-
-export function lerColorida(v: Celula): boolean | undefined {
-  const texto = normalizar(textoDaCelula(v))
-  if (PALAVRAS_PB.includes(texto)) return false
-  if (PALAVRAS_COR.includes(texto)) return true
-  return undefined
 }

@@ -69,12 +69,10 @@ function paraModelo({ adquiridas, contagem: json, chave: _, criadoEm: _c, ...cam
 
 /** Um único parâmetro JSON: o D1 limita parâmetros e consultas por requisição. */
 function inserirModelos(lista: ModeloCadastrado[]): SQL {
-  const linhas = JSON.stringify(
-    lista.map((m) => ({ ...m, colorida: Number(m.colorida), chave: chaveDoModelo(m) })),
-  )
+  const linhas = JSON.stringify(lista.map((m) => ({ ...m, chave: chaveDoModelo(m) })))
   return sql`
-    INSERT INTO modelos (id, marca, modelo, chave, colorida, adquiridas, observacoes)
-    SELECT value->>'id', value->>'marca', value->>'modelo', value->>'chave', value->>'colorida',
+    INSERT INTO modelos (id, marca, modelo, chave, adquiridas, observacoes)
+    SELECT value->>'id', value->>'marca', value->>'modelo', value->>'chave',
       value->>'quantidade', value->>'observacoes'
     FROM json_each(${linhas})`
 }

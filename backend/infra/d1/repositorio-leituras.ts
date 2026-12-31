@@ -21,7 +21,7 @@ export class RepositorioLeiturasD1 implements RepositorioLeituras {
     const fimDoMes = primeiroDia(somarMeses(competencia, 1))
     const linhas = await this.banco.consultas.all<LinhaDoMes>(sql`
       SELECT ci.id AS instalacaoId, cl.nome AS clienteNome, m.marca || ' ' || m.modelo AS impressora,
-        i.numero_serie AS numeroSerie, e.descricao AS local, ci.setor,
+        i.numero_serie AS numeroSerie, ci.setor,
         max(coalesce(ant.contador, 0), ci.contador_inicial) AS anterior, atu.contador AS atual,
         EXISTS (SELECT 1 FROM cobranca_impressoras co WHERE co.instalacao_id = ci.id
           AND co.competencia >= ${competencia}) AS cobrada
@@ -30,13 +30,12 @@ export class RepositorioLeiturasD1 implements RepositorioLeituras {
       JOIN clientes cl ON cl.id = c.cliente_id
       JOIN impressoras i ON i.id = ci.impressora_id
       JOIN modelos m ON m.id = i.modelo_id
-      LEFT JOIN cliente_enderecos e ON e.id = ci.endereco_id
       LEFT JOIN leituras atu ON atu.instalacao_id = ci.id AND atu.competencia = ${competencia}
       LEFT JOIN leituras ant ON ant.instalacao_id = ci.id AND ant.competencia =
         (SELECT max(competencia) FROM leituras WHERE instalacao_id = ci.id AND competencia < ${competencia})
       WHERE ci.franquia IS NOT NULL AND ci.instalada_em < ${fimDoMes} AND (ci.retirada_em IS NULL OR ci.retirada_em > ${fimDoMes})
         AND c.primeira_competencia <= ${competencia}
-      ORDER BY cl.nome COLLATE NOCASE, e.descricao, ci.setor COLLATE NOCASE, i.numero_serie`)
+      ORDER BY cl.nome COLLATE NOCASE, ci.setor COLLATE NOCASE, i.numero_serie`)
     return linhas.map((l) => ({ ...l, cobrada: Boolean(l.cobrada) }))
   }
 

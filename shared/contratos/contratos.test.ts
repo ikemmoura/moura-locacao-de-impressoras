@@ -40,7 +40,7 @@ test('impressora: padroniza a série e valida data e valor', () => {
 })
 test('modelo: quantidade é um número inteiro, não negativo', () => {
   const modelo = { marca: ' HP ', modelo: 'M1', quantidade: 0 }
-  expect(esquemaModelo.parse(modelo)).toMatchObject({ marca: 'HP', colorida: false, quantidade: 0 })
+  expect(esquemaModelo.parse(modelo)).toMatchObject({ marca: 'HP', quantidade: 0 })
   expect(erro(esquemaModelo, { ...modelo, quantidade: -1 })).toBe('Quantidade: não pode ser negativo')
   expect(erro(esquemaModelo, { ...modelo, quantidade: 1.5 })).toBeTruthy()
 })

@@ -43,10 +43,7 @@ export class Banco {
 
 const violou = (restricao: string, erro: unknown) =>
   erro instanceof Error && erro.message.includes(`${restricao} constraint`)
-const EM_USO = new ErroAplicacao(
-  'conflito',
-  'Um dos itens removidos está em uso, como um local com impressora em contrato, e não pode ser apagado',
-)
+const EM_USO = new ErroAplicacao('conflito', 'Um dos itens removidos está em uso e não pode ser apagado')
 
 /** A única regra CHECK do banco é a do saldo de estoque. */
 const SALDO_INSUFICIENTE = new ErroAplicacao(

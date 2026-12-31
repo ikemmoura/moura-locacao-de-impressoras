@@ -12,7 +12,6 @@ const instalacao = (parte: Partial<InstalacaoACobrar> = {}): InstalacaoACobrar =
   id: 'i1',
   contratoId: 'c1',
   impressoraId: 'p1',
-  enderecoId: null,
   setor: 'Educação',
   paginas: null,
   valorMensalCentavos: 30_000,
@@ -22,7 +21,6 @@ const instalacao = (parte: Partial<InstalacaoACobrar> = {}): InstalacaoACobrar =
   contadorFinal: null,
   impressora: 'HP M428',
   numeroSerie: 'S1',
-  local: null,
   leituraAnterior: 1000,
   leituraAtual: 4000,
   competenciasCobradas: ['2026-02', '2026-03'],
@@ -183,7 +181,7 @@ describe('por páginas, com franquia mínima', () => {
       {
         motivo: 'Falta a leitura do mês',
         faltaLeitura: true,
-        impressoras: [{ impressora: 'HP M428', numeroSerie: 'S2', setor: 'Saúde', local: null }],
+        impressoras: [{ impressora: 'HP M428', numeroSerie: 'S2', setor: 'Saúde' }],
       },
       { motivo: 'Gere antes a cobrança de 03/2026', faltaLeitura: false, impressoras: [expect.anything()] },
     ])

@@ -108,12 +108,11 @@ flowchart TB
 ```mermaid
 erDiagram
   CLIENTES ||--o{ CLIENTE_CONTATOS : tem
-  CLIENTES ||--o{ CLIENTE_ENDERECOS : "instala em"
+  CLIENTES ||--o{ CLIENTE_ENDERECOS : tem
   CLIENTES ||--o{ CONTRATOS : assina
   CONTRATOS ||--o{ CONTRATO_IMPRESSORAS : inclui
   MODELOS ||--o{ IMPRESSORAS : "tem máquinas"
   IMPRESSORAS ||--o{ CONTRATO_IMPRESSORAS : "é locada em"
-  CLIENTE_ENDERECOS |o--o{ CONTRATO_IMPRESSORAS : abriga
   CONTRATO_IMPRESSORAS ||--o{ LEITURAS : recebe
   CONTRATOS ||--o{ COBRANCAS : gera
   COBRANCAS ||--o{ COBRANCA_IMPRESSORAS : cobra
@@ -207,7 +206,7 @@ flowchart TB
 
 As regras, em `shared/dominio/cobranca.ts` e `contrato.ts`:
 
-- **Valor e franquia:** são de cada impressora. O que sobra na franquia de uma não vale para outra. Há um contador só: páginas coloridas e em preto e branco contam igual.
+- **Valor e franquia:** são de cada impressora. O que sobra na franquia de uma não vale para outra. Há um contador só por impressora.
 - **Tipo de cobrança:** também é de cada impressora, e o mesmo contrato pode ter valor fixo e por páginas. Só as de páginas têm leitura. Ao passar de valor fixo para páginas, informa-se o contador atual, e o que foi impresso antes não é cobrado.
 - **Mês inteiro:** a conta não usa dias. Quem ficou instalada em qualquer dia do mês paga o valor, o mínimo e a franquia inteiros. Quem sai no dia 1º não paga aquele mês.
 - **Troca no mês:** se outra impressora entra no mesmo setor, no dia da retirada ou depois, só a que ficou é cobrada. Por páginas, as impressas das duas se somam em uma franquia.

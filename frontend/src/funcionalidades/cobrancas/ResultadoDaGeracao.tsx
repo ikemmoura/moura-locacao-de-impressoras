@@ -53,5 +53,5 @@ function PendenciaDoContrato({ pendencia: p }: { pendencia: PendenciaDeContrato 
   )
 }
 
-const descrever = ({ impressora, numeroSerie, setor, local }: ImpressoraPendente) =>
-  [impressora, `série ${numeroSerie}`, setor, local].filter(Boolean).join(', ')
+const descrever = ({ impressora, numeroSerie, setor }: ImpressoraPendente) =>
+  [impressora, `série ${numeroSerie}`, setor].filter(Boolean).join(', ')

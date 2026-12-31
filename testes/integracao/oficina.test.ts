@@ -108,7 +108,6 @@ test('chamado de impressora instalada mostra cliente e setor, mesmo depois da re
   const { instalacoes } = await criar(`/contratos/${contrato.id}/instalacoes`, {
     modeloId,
     numeroSerie,
-    enderecoId: null,
     setor: 'Caixa',
     instaladaEm: primeiroDia(MES),
     contadorInicial: 0,

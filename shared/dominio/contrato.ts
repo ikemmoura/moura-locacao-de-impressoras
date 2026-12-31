@@ -28,7 +28,6 @@ export type Instalacao = {
   id: string
   contratoId: string
   impressoraId: string
-  enderecoId: string | null
   /** Departamento do cliente, como "Educação". */
   setor: string | null
   /** Cada impressora tem o seu: o valor fixo ou, por páginas, o mínimo. */
@@ -46,7 +45,6 @@ export type Instalacao = {
 export type InstalacaoDetalhada = Instalacao & {
   impressora: string
   numeroSerie: string
-  local: string | null
 }
 export type ContratoDetalhado = Contrato & { clienteNome: string; instalacoes: InstalacaoDetalhada[] }
 export type ResumoContrato = Contrato & {

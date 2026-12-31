@@ -12,7 +12,6 @@ import { agora, type Banco } from './banco'
 import { filtroDeBusca } from './busca'
 import { inserirImpressora } from './repositorio-impressoras'
 import {
-  clienteEnderecos,
   clientes,
   cobrancaImpressoras,
   contratoImpressoras,
@@ -190,12 +189,10 @@ export function selecionarInstalacoes(banco: Banco) {
       ...getTableColumns(contratoImpressoras),
       impressora: sql<string>`${modelos.marca} || ' ' || ${modelos.modelo}`.as('impressora'),
       numeroSerie: sql<string>`${impressoras.numeroSerie}`.as('serie'),
-      local: sql<string | null>`${clienteEnderecos.descricao}`.as('local'),
     })
     .from(contratoImpressoras)
     .innerJoin(impressoras, eq(impressoras.id, contratoImpressoras.impressoraId))
     .innerJoin(modelos, eq(modelos.id, impressoras.modeloId))
-    .leftJoin(clienteEnderecos, eq(clienteEnderecos.id, contratoImpressoras.enderecoId))
 }
 
 type LinhaContrato = typeof contratos.$inferSelect
@@ -210,10 +207,10 @@ export function paraInstalacao({ franquia, preco, ...campos }: LinhaInstalacao):
 }
 
 export function paraInstalacaoDetalhada(
-  linha: LinhaInstalacao & Pick<InstalacaoDetalhada, 'impressora' | 'numeroSerie' | 'local'>,
+  linha: LinhaInstalacao & Pick<InstalacaoDetalhada, 'impressora' | 'numeroSerie'>,
 ): InstalacaoDetalhada {
-  const { impressora, numeroSerie, local, ...instalacao } = linha
-  return { ...paraInstalacao(instalacao), impressora, numeroSerie, local }
+  const { impressora, numeroSerie, ...instalacao } = linha
+  return { ...paraInstalacao(instalacao), impressora, numeroSerie }
 }
 
 function paraLinhaDeInstalacao({ paginas, ...campos }: Instalacao): LinhaInstalacao {

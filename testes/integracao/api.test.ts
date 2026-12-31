@@ -92,7 +92,7 @@ test('clientes: ciclo completo com contatos e endereços', async () => {
 test('impressoras: modelo com quantidade, número de série único, baixa e painel', async () => {
   const { corpo } = await chamar('POST', '/modelos', modelo())
   const semMaquinas = { disponivel: 0, locada: 0, manutencao: 0, baixada: 0 }
-  expect(corpo).toMatchObject({ quantidade: 5, colorida: false, contagem: semMaquinas })
+  expect(corpo).toMatchObject({ quantidade: 5, contagem: semMaquinas })
   expect((await chamar('POST', '/modelos', modelo({ marca: 'BROTHER' }))).status).toBe(409)
 
   const identificar = (numeroSerie: string, parte = {}) =>
