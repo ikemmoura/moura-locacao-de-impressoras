@@ -4,7 +4,8 @@ import { type ItemCobranca } from '../../../shared/dominio/cobranca'
 import { FORMAS_PAGAMENTO, STATUS_PAGAMENTO } from '../../../shared/dominio/pagamento'
 import { CATEGORIAS_DESPESA } from '../../../shared/dominio/despesa'
 import { TIPOS_MOVIMENTO } from '../../../shared/dominio/estoque'
-import { STATUS_ORDEM, type Peca } from '../../../shared/dominio/ordem'
+import type { Item } from '../../../shared/dominio/item'
+import { STATUS_ORDEM } from '../../../shared/dominio/ordem'
 import { PAPEIS } from '../../../shared/dominio/usuario'
 
 const id = () => text().primaryKey()
@@ -184,7 +185,7 @@ export const ordens = sqliteTable(
     observacoes: text(),
     servico: text(),
     /** Com o nome e o preço do dia. Nunca são consultadas separadamente. */
-    pecas: text({ mode: 'json' }).$type<Peca[]>().notNull(),
+    pecas: text({ mode: 'json' }).$type<Item[]>().notNull(),
     maoDeObraCentavos: integer('mao_de_obra_centavos').notNull(),
     status: text({ enum: STATUS_ORDEM }).notNull(),
     abertaEm: text('aberta_em').notNull(),
@@ -201,13 +202,34 @@ export const ordens = sqliteTable(
   ],
 )
 
-/** De um contrato ou de uma ordem de serviço. */
+export const vendas = sqliteTable(
+  'vendas',
+  {
+    id: id(),
+    numero: integer().notNull().unique(),
+    /** Vazio na venda de balcão. */
+    clienteId: text('cliente_id').references(() => clientes.id),
+    /** Com o nome e o preço do dia. */
+    itens: text({ mode: 'json' }).$type<Item[]>().notNull(),
+    descontoCentavos: integer('desconto_centavos').notNull(),
+    data: text().notNull(),
+    canceladaEm: text('cancelada_em'),
+    versao: integer().notNull(),
+    /** Nomes dos produtos, normalizados. */
+    busca: text().notNull(),
+    criadoEm: criadoEm(),
+  },
+  (t) => [index('vendas_cliente').on(t.clienteId), check('vendas_versao', sql`versao > 0`)],
+)
+
+/** De um contrato, de uma ordem de serviço ou de uma venda. */
 export const cobrancas = sqliteTable(
   'cobrancas',
   {
     id: id(),
     contratoId: text('contrato_id').references(() => contratos.id),
     ordemId: text('ordem_id').references(() => ordens.id),
+    vendaId: text('venda_id').references(() => vendas.id),
     competencia: text(),
     vencimento: text().notNull(),
     totalCentavos: integer('total_centavos').notNull(),
@@ -225,6 +247,9 @@ export const cobrancas = sqliteTable(
     index('cobrancas_contrato').on(t.contratoId, t.competencia),
     uniqueIndex('cobrancas_ordem')
       .on(t.ordemId)
+      .where(sql`status <> 'cancelada'`),
+    uniqueIndex('cobrancas_venda')
+      .on(t.vendaId)
       .where(sql`status <> 'cancelada'`),
   ],
 )
@@ -299,6 +324,7 @@ export const produtos = sqliteTable(
     /** Nome normalizado: serve para a busca e impede cadastrar "Toner X" e "toner x". */
     chave: text().notNull().unique(),
     avisarEm: integer('avisar_em').notNull(),
+    precoCentavos: integer('preco_centavos'),
     saldo: integer().notNull(),
     criadoEm: criadoEm(),
   },

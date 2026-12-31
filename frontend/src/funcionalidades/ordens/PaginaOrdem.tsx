@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Printer } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { formatarData } from '../../../../shared/dominio/data'
 import { emAndamento, NOME_STATUS_ORDEM, type OrdemDetalhada } from '../../../../shared/dominio/ordem'
 import { api } from '../../compartilhado/api'
 import { usePode } from '../../compartilhado/sessao'
+import { SituacaoDoPagamento } from '../../compartilhado/SituacaoDoPagamento'
 import { Aviso, Botao, EtiquetaSituacao, Termo, Titulo, Voltar } from '../../compartilhado/ui'
 import { CancelarOrdem, EntregarOrdem, ReabrirOrdem } from './AcoesDaOrdem'
 import { EditarOrdem } from './EditarOrdem'
@@ -119,28 +120,7 @@ function Servico({ ordem }: { ordem: OrdemDetalhada }) {
         {ordem.servico ?? 'Ainda não preenchido.'}
       </p>
       <ValoresDaOrdem ordem={ordem} />
-      {ordem.cobranca && <SituacaoDoPagamento ordem={ordem} cobranca={ordem.cobranca} />}
+      {ordem.cobranca && <SituacaoDoPagamento cobranca={ordem.cobranca} clienteNome={ordem.cliente.nome} />}
     </section>
-  )
-}
-
-type PropsPagamento = { ordem: OrdemDetalhada; cobranca: NonNullable<OrdemDetalhada['cobranca']> }
-
-function SituacaoDoPagamento({ ordem, cobranca: { pagamento, vencimento } }: PropsPagamento) {
-  const podeReceber = usePode('cobrancas')
-  return (
-    <p className="mt-3">
-      {pagamento
-        ? `Recebido em ${formatarData(pagamento.data)}.`
-        : `A receber, vence em ${formatarData(vencimento)}.`}{' '}
-      {podeReceber && (
-        <Link
-          to={`/cobrancas/todas?q=${encodeURIComponent(ordem.cliente.nome)}`}
-          className="text-marca underline"
-        >
-          Ver em Cobranças
-        </Link>
-      )}
-    </p>
   )
 }

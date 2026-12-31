@@ -1,10 +1,6 @@
 import { Hono } from 'hono'
-import {
-  esquemaEntrega,
-  esquemaNovaOrdem,
-  esquemaOrdem,
-  esquemaSituacaoOrdem,
-} from '../../../shared/contratos/ordem'
+import { esquemaRecebimento } from '../../../shared/contratos/cobranca'
+import { esquemaNovaOrdem, esquemaOrdem, esquemaSituacaoOrdem } from '../../../shared/contratos/ordem'
 import type { CasosDeUsoOrdens } from '../../aplicacao/ordens'
 import { FILTROS_ORDEM } from '../../aplicacao/portas'
 import { lerCorpo, lerPagina } from '../entrada'
@@ -34,7 +30,7 @@ export function rotasOrdens(ordens: CasosDeUsoOrdens) {
       return c.json(await ordens.mudarSituacao(c.get('usuario'), c.req.param('id'), status))
     })
     .post('/:id/entrega', async (c) => {
-      const entrega = await lerCorpo(c.req, esquemaEntrega)
+      const entrega = await lerCorpo(c.req, esquemaRecebimento)
       return c.json(await ordens.entregar(c.get('usuario'), c.req.param('id'), entrega))
     })
     .post('/:id/reabertura', async (c) => c.json(await ordens.reabrir(c.get('usuario'), c.req.param('id'))))

@@ -1,5 +1,6 @@
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
+import { formatarReais } from '../../../../shared/dominio/dinheiro'
 import { estaAcabando, type Produto } from '../../../../shared/dominio/estoque'
 import { Aviso, Botao, CampoBusca, Filtro, Paginacao, Titulo, Vazio } from '../../compartilhado/ui'
 import { useLista } from '../../compartilhado/useLista'
@@ -21,7 +22,7 @@ export function PaginaEstoque() {
           </Botao>
         }
       >
-        Toner e peças
+        Produtos
       </Titulo>
       <div className="mb-4 flex flex-wrap gap-2">
         <CampoBusca rotulo="Buscar produto" valor={filtros.get('q') ?? ''} mudar={(v) => filtrar('q', v)} />
@@ -40,7 +41,7 @@ export function PaginaEstoque() {
         <Vazio>
           {filtros.size
             ? 'Nenhum produto encontrado.'
-            : 'Nenhum produto cadastrado. Cadastre toners, peças e papel com a quantidade que você tem.'}
+            : 'Nenhum produto cadastrado. Cadastre toners, peças e equipamentos com a quantidade que você tem.'}
         </Vazio>
       )}
       {data && data.itens.length > 0 && (
@@ -67,7 +68,12 @@ type PropsLinha = { produto: Produto; abrir: (tipo: 'editar' | TipoDeJanela) => 
 function Linha({ produto: p, abrir }: PropsLinha) {
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-      <span className="min-w-40 flex-1 font-semibold">{p.nome}</span>
+      <span className="min-w-40 flex-1 font-semibold">
+        {p.nome}
+        {p.precoCentavos !== null && (
+          <span className="block font-normal text-suave">{formatarReais(p.precoCentavos)}</span>
+        )}
+      </span>
       <span className="text-right">
         <span className="block text-xl font-semibold tabular-nums">{p.saldo.toLocaleString('pt-BR')}</span>
         {estaAcabando(p) && <span className="block text-sm text-erro">Acabando</span>}

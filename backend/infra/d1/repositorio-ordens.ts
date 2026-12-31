@@ -1,8 +1,8 @@
-import { and, count, desc, eq, inArray, ne, sql } from 'drizzle-orm'
+import { and, count, desc, eq, inArray, sql } from 'drizzle-orm'
 import { totalDaOrdem, type Ordem, type OrdemDetalhada } from '../../../shared/dominio/ordem'
 import { ErroAplicacao } from '../../aplicacao/erros'
 import type {
-  EfeitosDaOrdem,
+  Efeitos,
   FiltroOrdem,
   Recorte,
   RegistroAuditoria,
@@ -10,9 +10,8 @@ import type {
 } from '../../aplicacao/portas'
 import type { Banco } from './banco'
 import { filtroDeBusca, textoDeBusca } from './busca'
-import { alterarCobranca, inserirCobrancas, paraCobranca } from './repositorio-cobrancas'
-import { aplicarMovimentos } from './repositorio-estoque'
-import { clienteEnderecos, clientes, cobrancas, ordens } from './tabelas'
+import { buscarVinculos, gravarEfeitos, proximaVersao } from './documento'
+import { clientes, cobrancas, ordens } from './tabelas'
 
 const NUMERO_REPETIDO = new ErroAplicacao('conflito', 'Outra ordem foi aberta ao mesmo tempo. Tente de novo.')
 const JA_MUDOU = new ErroAplicacao(
@@ -53,25 +52,12 @@ export class RepositorioOrdensD1 implements RepositorioOrdens {
   }
 
   async buscar(id: string): Promise<OrdemDetalhada | undefined> {
-    const db = this.banco.consultas
-    const daOrdem = db.select({ id: ordens.clienteId }).from(ordens).where(eq(ordens.id, id))
-    const [linhas, donos, enderecos, cobradas] = await db.batch([
-      db.select().from(ordens).where(eq(ordens.id, id)),
-      db.select().from(clientes).where(inArray(clientes.id, daOrdem)),
-      db.select().from(clienteEnderecos).where(inArray(clienteEnderecos.clienteId, daOrdem)),
-      db
-        .select()
-        .from(cobrancas)
-        .where(and(eq(cobrancas.ordemId, id), ne(cobrancas.status, 'cancelada'))),
-    ])
-    if (!linhas[0]) return undefined
-    const { busca: _busca, criadoEm: _criado, ...ordem } = linhas[0]
-    const { nome, documento, telefone } = donos[0]!
-    return {
-      ...ordem,
-      cliente: { nome, documento, telefone, enderecos: enderecos.map(({ clienteId: _, ...e }) => e) },
-      cobranca: cobradas[0] ? paraCobranca(cobradas[0]) : null,
-    }
+    const linha = await this.banco.consultas.select().from(ordens).where(eq(ordens.id, id)).get()
+    if (!linha) return undefined
+    const { busca: _busca, criadoEm: _criado, ...ordem } = linha
+    const referencia = { clienteId: ordem.clienteId, cobrancaDe: cobrancas.ordemId, id }
+    const { cliente, cobranca } = await buscarVinculos(this.banco, referencia)
+    return { ...ordem, cliente: cliente!, cobranca }
   }
 
   async contarEmAndamento() {
@@ -88,27 +74,17 @@ export class RepositorioOrdensD1 implements RepositorioOrdens {
     await this.banco.gravar([inserir], auditoria, NUMERO_REPETIDO)
   }
 
-  async alterar(ordem: Ordem, efeitos: EfeitosDaOrdem, auditoria: RegistroAuditoria) {
-    const { movimentos = [], novaCobranca, cobrancaCancelada } = efeitos
+  async alterar(ordem: Ordem, efeitos: Efeitos, auditoria: RegistroAuditoria) {
     const { versao, ...campos } = ordem
     const atualizar = this.banco.consultas
       .update(ordens)
       .set({
         ...campos,
         busca: buscaDe(ordem),
-        versao: sql`iif(${ordens.versao} = ${versao}, ${ordens.versao} + 1, 0)`,
+        versao: proximaVersao(ordens.versao, versao),
       })
       .where(eq(ordens.id, ordem.id))
-    await this.banco.gravar(
-      [
-        atualizar,
-        ...aplicarMovimentos(movimentos),
-        ...(novaCobranca ? [inserirCobrancas([novaCobranca])] : []),
-        ...(cobrancaCancelada ? alterarCobranca(this.banco, cobrancaCancelada) : []),
-      ],
-      auditoria,
-      JA_MUDOU,
-    )
+    await this.banco.gravar([atualizar, ...gravarEfeitos(this.banco, efeitos)], auditoria, JA_MUDOU)
   }
 }
 

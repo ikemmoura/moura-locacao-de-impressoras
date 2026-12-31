@@ -90,6 +90,7 @@ export class CasosDeUsoCobrancas {
           id: this.novoId(),
           contratoId: contrato.id,
           ordemId: null,
+          vendaId: null,
           competencia,
           vencimento: vencimentoDe(competencia, contrato.diaVencimento),
           totalCentavos: somar(itens),

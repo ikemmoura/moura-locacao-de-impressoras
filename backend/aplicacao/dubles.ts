@@ -12,6 +12,7 @@ import { estaAcabando, type Movimento, type Produto } from '../../shared/dominio
 import type { Leitura, LeituraDoMes } from '../../shared/dominio/leitura'
 import type { Modelo, ModeloCadastrado } from '../../shared/dominio/modelo'
 import { emAndamento, type Ordem } from '../../shared/dominio/ordem'
+import type { Venda } from '../../shared/dominio/venda'
 import type { Papel, Usuario } from '../../shared/dominio/usuario'
 import type {
   GeradorDeId,
@@ -28,6 +29,8 @@ import type {
   RepositorioModelos,
   RepositorioOrdens,
   RepositorioUsuarios,
+  RepositorioVendas,
+  Efeitos,
 } from './portas'
 
 // Implementações em memória das portas, usadas só nos testes unitários.
@@ -181,7 +184,15 @@ export class CobrancasEmMemoria implements RepositorioCobrancas {
     this.itens.filter((c) => c.competencia === competencia && c.status !== 'cancelada')
   totais = async () => ({ aReceberCentavos: 1, atrasadoCentavos: 2, recebidoCentavos: 3 })
   inserir = async (novas: NovaCobranca[], auditoria: RegistroAuditoria) => {
-    this.itens.push(...novas.map((c) => ({ ...c, contratoNumero: 1, ordemNumero: null, clienteNome: 'Sol' })))
+    this.itens.push(
+      ...novas.map((c) => ({
+        ...c,
+        contratoNumero: 1,
+        ordemNumero: null,
+        vendaNumero: null,
+        clienteNome: 'Sol',
+      })),
+    )
     this.auditorias.push(auditoria)
   }
   alterar = async (cobranca: AlteracaoDeCobranca, auditoria: RegistroAuditoria) => {
@@ -282,7 +293,17 @@ export class EstoqueEmMemoria implements RepositorioEstoque {
   }
 }
 
-/** Aplica também os efeitos no estoque e nas cobranças, como no banco. */
+async function aplicarEfeitos(
+  estoque: EstoqueEmMemoria,
+  cobrancas: CobrancasEmMemoria,
+  { movimentos = [], novaCobranca, cobrancaCancelada }: Efeitos,
+  auditoria: RegistroAuditoria,
+) {
+  estoque.aplicar(movimentos)
+  if (novaCobranca) await cobrancas.inserir([novaCobranca], auditoria)
+  if (cobrancaCancelada) await cobrancas.alterar(cobrancaCancelada, auditoria)
+}
+
 export class OrdensEmMemoria implements RepositorioOrdens {
   itens: Ordem[] = []
   auditorias: RegistroAuditoria[] = []
@@ -308,9 +329,37 @@ export class OrdensEmMemoria implements RepositorioOrdens {
   }
   alterar: RepositorioOrdens['alterar'] = async (ordem, efeitos, auditoria) => {
     this.itens = this.itens.map((o) => (o.id === ordem.id ? { ...ordem, versao: ordem.versao + 1 } : o))
-    this.estoque.aplicar(efeitos.movimentos ?? [])
-    if (efeitos.novaCobranca) await this.cobrancas.inserir([efeitos.novaCobranca], auditoria)
-    if (efeitos.cobrancaCancelada) await this.cobrancas.alterar(efeitos.cobrancaCancelada, auditoria)
+    await aplicarEfeitos(this.estoque, this.cobrancas, efeitos, auditoria)
+    this.auditorias.push(auditoria)
+  }
+}
+
+export class VendasEmMemoria implements RepositorioVendas {
+  itens: Venda[] = []
+  auditorias: RegistroAuditoria[] = []
+  filtros: unknown[] = []
+  constructor(
+    private readonly estoque: EstoqueEmMemoria,
+    private readonly cobrancas: CobrancasEmMemoria,
+  ) {}
+  listar = async (filtro: unknown) => {
+    this.filtros.push(filtro)
+    return { itens: [], total: 0 }
+  }
+  buscar = async (id: string) => {
+    const venda = this.itens.find((v) => v.id === id)
+    const cobranca = this.cobrancas.itens.find((c) => c.vendaId === id && c.status !== 'cancelada') ?? null
+    return venda && { ...venda, cliente: null, cobranca }
+  }
+  proximoNumero = async () => this.itens.length + 1
+  inserir: RepositorioVendas['inserir'] = async (venda, efeitos, auditoria) => {
+    this.itens.push(venda)
+    await aplicarEfeitos(this.estoque, this.cobrancas, efeitos, auditoria)
+    this.auditorias.push(auditoria)
+  }
+  alterar: RepositorioVendas['alterar'] = async (venda, efeitos, auditoria) => {
+    this.itens = this.itens.map((v) => (v.id === venda.id ? venda : v))
+    await aplicarEfeitos(this.estoque, this.cobrancas, efeitos, auditoria)
     this.auditorias.push(auditoria)
   }
 }

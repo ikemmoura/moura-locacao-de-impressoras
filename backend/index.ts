@@ -8,6 +8,8 @@ import { CasosDeUsoEstoque } from './aplicacao/estoque'
 import { CasosDeUsoLeituras } from './aplicacao/leituras'
 import { CasosDeUsoModelos } from './aplicacao/modelos'
 import { CasosDeUsoOrdens } from './aplicacao/ordens'
+import { ItensDoEstoque } from './aplicacao/itens'
+import { CasosDeUsoVendas } from './aplicacao/vendas'
 import { CasosDeUsoPainel } from './aplicacao/painel'
 import { RotinaDiaria } from './aplicacao/rotina-diaria'
 import { CasosDeUsoUsuarios } from './aplicacao/usuarios'
@@ -24,6 +26,7 @@ import { RepositorioImpressorasD1 } from './infra/d1/repositorio-impressoras'
 import { RepositorioLeiturasD1 } from './infra/d1/repositorio-leituras'
 import { RepositorioModelosD1 } from './infra/d1/repositorio-modelos'
 import { RepositorioOrdensD1 } from './infra/d1/repositorio-ordens'
+import { RepositorioVendasD1 } from './infra/d1/repositorio-vendas'
 import { RepositorioUsuariosD1 } from './infra/d1/repositorio-usuarios'
 import { criarCarteiro } from './infra/email/cloudflare-email'
 
@@ -54,6 +57,7 @@ export function montarSistema(env: Ambiente) {
   const despesasFixas = new RepositorioDespesasFixasD1(banco)
   const produtos = new RepositorioEstoqueD1(banco)
   const ordens = new RepositorioOrdensD1(banco)
+  const itens = new ItensDoEstoque(produtos, novoId, hoje)
 
   return criarApp({
     clientes: new CasosDeUsoClientes(clientes, contratos, novoId),
@@ -65,7 +69,8 @@ export function montarSistema(env: Ambiente) {
     contas: new CasosDeUsoContas(contas, novoId, hoje),
     despesasFixas: new CasosDeUsoDespesasFixas(despesasFixas, novoId, hoje),
     estoque: new CasosDeUsoEstoque(produtos, novoId, hoje),
-    ordens: new CasosDeUsoOrdens(ordens, clientes, produtos, novoId, hoje),
+    ordens: new CasosDeUsoOrdens(ordens, clientes, itens, novoId, hoje),
+    vendas: new CasosDeUsoVendas(new RepositorioVendasD1(banco), clientes, itens, novoId, hoje),
     painel: new CasosDeUsoPainel(clientes, modelos, cobrancas, contas, produtos, ordens, hoje),
     autenticar: (requisicao) =>
       autenticarPeloAccess(requisicao, {

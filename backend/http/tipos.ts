@@ -9,6 +9,7 @@ import type { CasosDeUsoLeituras } from '../aplicacao/leituras'
 import type { CasosDeUsoModelos } from '../aplicacao/modelos'
 import type { CasosDeUsoOrdens } from '../aplicacao/ordens'
 import type { CasosDeUsoPainel } from '../aplicacao/painel'
+import type { CasosDeUsoVendas } from '../aplicacao/vendas'
 import type { CasosDeUsoUsuarios } from '../aplicacao/usuarios'
 
 export type Dependencias = {
@@ -22,6 +23,7 @@ export type Dependencias = {
   despesasFixas: CasosDeUsoDespesasFixas
   estoque: CasosDeUsoEstoque
   ordens: CasosDeUsoOrdens
+  vendas: CasosDeUsoVendas
   painel: CasosDeUsoPainel
   autenticar: (requisicao: Request) => Promise<string>
 }

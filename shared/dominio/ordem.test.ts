@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest'
-import { emAndamento, itensDaCobranca, totalDaOrdem, variacoesDoEstoque, type Peca } from './ordem'
+import type { Item } from './item'
+import { emAndamento, itensDaCobranca, totalDaOrdem } from './ordem'
 
-const peca = (produtoId: string, quantidade: number, valorCentavos = 1000): Peca => ({
+const peca = (produtoId: string, quantidade: number, valorCentavos = 1000): Item => ({
   produtoId,
   descricao: `Peça ${produtoId}`,
   quantidade,
@@ -17,15 +18,6 @@ test('total é a mão de obra mais as peças', () => {
     { descricao: '1x Peça b', valorCentavos: 500 },
   ])
   expect(itensDaCobranca({ maoDeObraCentavos: 0, pecas: [] })).toEqual([])
-})
-test('no estoque, só a diferença entre as peças de antes e de depois', () => {
-  const antes = [peca('fica', 1), peca('sai', 2), peca('muda', 3)]
-  const depois = [peca('fica', 1), peca('muda', 1), peca('nova', 1), peca('nova', 1)]
-  expect([...variacoesDoEstoque(antes, depois)]).toEqual([
-    ['sai', 2],
-    ['muda', 2],
-    ['nova', -2],
-  ])
 })
 test('entregue ou cancelada não está mais em andamento', () => {
   const status = ['aberta', 'pronta', 'entregue', 'cancelada'] as const

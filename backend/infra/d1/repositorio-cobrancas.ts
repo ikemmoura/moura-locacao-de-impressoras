@@ -7,6 +7,7 @@ import type {
 } from '../../../shared/dominio/cobranca'
 import { competenciaDe, primeiroDia, somarMeses } from '../../../shared/dominio/data'
 import { contadorDePartida } from '../../../shared/dominio/leitura'
+import { VENDA_NO_BALCAO } from '../../../shared/dominio/venda'
 import { ErroAplicacao } from '../../aplicacao/erros'
 import type {
   AlteracaoDeCobranca,
@@ -16,7 +17,7 @@ import type {
   RepositorioCobrancas,
 } from '../../aplicacao/portas'
 import type { Banco } from './banco'
-import { filtroDeBusca } from './busca'
+import { filtroDeBusca, textoDeBusca } from './busca'
 import { paraContrato, paraInstalacaoDetalhada, selecionarInstalacoes } from './repositorio-contratos'
 import {
   clientes,
@@ -26,6 +27,7 @@ import {
   contratos,
   leituras,
   ordens,
+  vendas,
 } from './tabelas'
 
 const JA_COBRADO = new ErroAplicacao(
@@ -33,19 +35,24 @@ const JA_COBRADO = new ErroAplicacao(
   'Estas cobranças acabaram de ser geradas. Recarregue a página.',
 )
 
-const DO_CLIENTE = sql`${clientes.id} = coalesce(${contratos.clienteId}, ${ordens.clienteId})`
+const DO_CLIENTE = sql`${clientes.id} = coalesce(${contratos.clienteId}, ${ordens.clienteId}, ${vendas.clienteId})`
+/** Só a venda de balcão não tem cliente. */
+const NOME_DO_CLIENTE = sql<string>`coalesce(${clientes.nome}, ${VENDA_NO_BALCAO})`
+const TEXTO_DE_BUSCA = sql`coalesce(${clientes.busca}, ${textoDeBusca(VENDA_NO_BALCAO)})`
 
 const colunas = {
   cobranca: cobrancas,
   contratoNumero: sql<number | null>`${contratos.numero}`.as('contrato_numero'),
   ordemNumero: sql<number | null>`${ordens.numero}`.as('ordem_numero'),
-  clienteNome: sql<string>`${clientes.nome}`.as('cliente_nome'),
+  vendaNumero: sql<number | null>`${vendas.numero}`.as('venda_numero'),
+  clienteNome: NOME_DO_CLIENTE.as('cliente_nome'),
 }
 
 type LinhaDeCobranca = {
   cobranca: typeof cobrancas.$inferSelect
   contratoNumero: number | null
   ordemNumero: number | null
+  vendaNumero: number | null
   clienteNome: string
 }
 
@@ -55,14 +62,14 @@ export class RepositorioCobrancasD1 implements RepositorioCobrancas {
   async listar(filtro: Recorte & FiltroCobrancas) {
     const db = this.banco.consultas
     const onde = and(
-      filtroDeBusca(clientes.busca, filtro.busca),
+      filtroDeBusca(TEXTO_DE_BUSCA, filtro.busca),
       filtro.competencia ? eq(cobrancas.competencia, filtro.competencia) : undefined,
       filtroDeSituacao(filtro),
     )
     const [linhas, totais] = await db.batch([
       this.selecionar()
         .where(onde)
-        .orderBy(desc(cobrancas.vencimento), sql`${clientes.nome} COLLATE NOCASE`, cobrancas.id)
+        .orderBy(desc(cobrancas.vencimento), sql`cliente_nome COLLATE NOCASE`, cobrancas.id)
         .limit(filtro.limite)
         .offset(filtro.pular),
       db
@@ -70,7 +77,8 @@ export class RepositorioCobrancasD1 implements RepositorioCobrancas {
         .from(cobrancas)
         .leftJoin(contratos, eq(contratos.id, cobrancas.contratoId))
         .leftJoin(ordens, eq(ordens.id, cobrancas.ordemId))
-        .innerJoin(clientes, DO_CLIENTE)
+        .leftJoin(vendas, eq(vendas.id, cobrancas.vendaId))
+        .leftJoin(clientes, DO_CLIENTE)
         .where(onde),
     ])
     return { itens: linhas.map(paraResumo), total: totais[0]!.total }
@@ -170,7 +178,8 @@ export class RepositorioCobrancasD1 implements RepositorioCobrancas {
       .from(cobrancas)
       .leftJoin(contratos, eq(contratos.id, cobrancas.contratoId))
       .leftJoin(ordens, eq(ordens.id, cobrancas.ordemId))
-      .innerJoin(clientes, DO_CLIENTE)
+      .leftJoin(vendas, eq(vendas.id, cobrancas.vendaId))
+      .leftJoin(clientes, DO_CLIENTE)
   }
 }
 
@@ -205,9 +214,9 @@ export function alterarCobranca(banco: Banco, { id, ...cobranca }: AlteracaoDeCo
 
 export function inserirCobrancas(novas: NovaCobranca[]): SQL {
   return sql`
-    INSERT INTO cobrancas (id, contrato_id, ordem_id, competencia, vencimento, total_centavos, status, itens,
+    INSERT INTO cobrancas (id, contrato_id, ordem_id, venda_id, competencia, vencimento, total_centavos, status, itens,
       pago_em, valor_pago_centavos, forma_pagamento)
-    SELECT value->>'id', value->>'contratoId', value->>'ordemId', value->>'competencia', value->>'vencimento',
+    SELECT value->>'id', value->>'contratoId', value->>'ordemId', value->>'vendaId', value->>'competencia', value->>'vencimento',
       value->>'totalCentavos', value->>'status', value->'itens',
       value->>'$.pagamento.data', value->>'$.pagamento.valorCentavos', value->>'$.pagamento.forma'
     FROM json_each(${JSON.stringify(novas)})`

@@ -1,4 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
+import { descreverEndereco, type ClienteDoDocumento } from '../../../shared/dominio/cliente'
+import { formatarDocumento } from '../../../shared/dominio/documento'
 import { LogoCompleta } from '../marca/Logo'
 
 type Props = { titulo: string; subtitulo: string; assinaturas: string[]; children: ReactNode }
@@ -24,6 +26,27 @@ export function FolhaImpressa({ titulo, subtitulo, assinaturas, children }: Prop
         ))}
       </footer>
     </article>
+  )
+}
+
+export function Bloco({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <section className="mt-4">
+      <h3 className="mb-1 border-b border-linha font-semibold text-marca">{titulo}</h3>
+      {children}
+    </section>
+  )
+}
+
+export function ClienteNaFolha({ cliente }: { cliente: ClienteDoDocumento }) {
+  const endereco = cliente.enderecos[0]
+  return (
+    <Bloco titulo="Cliente">
+      <p className="font-semibold">{cliente.nome}</p>
+      {cliente.documento && <p>CPF/CNPJ: {formatarDocumento(cliente.documento)}</p>}
+      {cliente.telefone && <p>Telefone: {cliente.telefone}</p>}
+      {endereco && <p>{descreverEndereco(endereco)}</p>}
+    </Bloco>
   )
 }
 

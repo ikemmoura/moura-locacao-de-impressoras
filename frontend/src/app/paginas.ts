@@ -5,6 +5,7 @@ import {
   Package,
   Receipt,
   Settings,
+  ShoppingCart,
   Users,
   Wallet,
   Wrench,
@@ -27,6 +28,8 @@ import { PaginaOrdem } from '../funcionalidades/ordens/PaginaOrdem'
 import { PaginaOrdens } from '../funcionalidades/ordens/PaginaOrdens'
 import { PaginaPainel } from '../funcionalidades/painel/PaginaPainel'
 import { PaginaUsuarios } from '../funcionalidades/usuarios/PaginaUsuarios'
+import { PaginaVenda } from '../funcionalidades/vendas/PaginaVenda'
+import { PaginaVendas } from '../funcionalidades/vendas/PaginaVendas'
 import { SeloDeAvisos } from './SeloDeAvisos'
 
 /** Quem pode abrir uma tela. Sem `area`, todos. */
@@ -63,6 +66,7 @@ const MENU: ItemDoMenu[] = [
   },
   { rota: '/cobrancas', nome: 'Cobranças', Icone: Receipt, Pagina: PaginaCobrancas, area: 'cobrancas' },
   { rota: '/ordens', nome: 'Ordens de serviço', Icone: Wrench, Pagina: PaginaOrdens, area: 'ordens' },
+  { rota: '/vendas', nome: 'Vendas', Icone: ShoppingCart, Pagina: PaginaVendas, area: 'vendas' },
   {
     rota: '/despesas',
     nome: 'Despesas',
@@ -77,7 +81,7 @@ const MENU: ItemDoMenu[] = [
     Icone: Package,
     abas: [
       { rota: '/estoque/impressoras', nome: 'Impressoras', Pagina: PaginaImpressoras, area: 'impressoras' },
-      { rota: '/estoque/produtos', nome: 'Toner e peças', Pagina: PaginaEstoque, area: 'estoque' },
+      { rota: '/estoque/produtos', nome: 'Produtos', Pagina: PaginaEstoque, area: 'estoque' },
     ],
   },
   {
@@ -96,6 +100,7 @@ const TELAS_INTERNAS: Tela[] = [
   { rota: '/contratos/:id', Pagina: PaginaContrato, area: 'contratos' },
   { rota: '/cobrancas/todas', Pagina: PaginaTodasCobrancas, area: 'cobrancas' },
   { rota: '/ordens/:id', Pagina: PaginaOrdem, area: 'ordens' },
+  { rota: '/vendas/:id', Pagina: PaginaVenda, area: 'vendas' },
   { rota: '/despesas/fixas', Pagina: PaginaDespesasFixas, area: 'despesas' },
 ]
 

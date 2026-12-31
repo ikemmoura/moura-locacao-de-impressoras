@@ -2,6 +2,8 @@ export type DadosProduto = {
   nome: string
   /** Avisa quando o saldo chega a esta quantidade. Zero desliga o aviso. */
   avisarEm: number
+  /** Preço de venda, sugerido nas vendas e ordens de serviço. */
+  precoCentavos: number | null
 }
 /** O saldo só muda por movimento. O dinheiro das compras fica em Despesas. */
 export type Produto = DadosProduto & { id: string; saldo: number }
@@ -21,7 +23,7 @@ export type Movimento = {
   /** Negativa quando sai do estoque. */
   quantidade: number
   data: string
-  /** De onde veio, quando não foi à mão: "OS 12". */
+  /** De onde veio, quando não foi à mão: "OS 12" ou "Venda 5". */
   origem: string | null
 }
 

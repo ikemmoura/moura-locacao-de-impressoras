@@ -1,12 +1,12 @@
-import { useQueryClient } from '@tanstack/react-query'
-import { useState, type ReactNode } from 'react'
+import { useState, type ComponentProps } from 'react'
 import type { ContratoDetalhado, InstalacaoDetalhada } from '../../../../shared/dominio/contrato'
 import { hojeNoBrasil } from '../../../../shared/dominio/data'
 import { lerCentavos } from '../../../../shared/dominio/dinheiro'
 import { setoresDe } from '../../../../shared/dominio/setor'
 import { api, ErroApi } from '../../compartilhado/api'
+import { JanelaDeAcao as JanelaComum } from '../../compartilhado/JanelaDeAcao'
 import { lerCampo, lerContador } from '../../compartilhado/numeros'
-import { Campo, JanelaFormulario } from '../../compartilhado/ui'
+import { Campo } from '../../compartilhado/ui'
 import { CamposDaImpressora } from './CamposDaImpressora'
 import { CamposDeCondicoes } from './CamposDeCondicoes'
 import { CampoDeSetor } from './CampoDeSetor'
@@ -16,24 +16,11 @@ import { impressoraEmBranco, lerImpressora } from './impressoraDigitada'
 type Props = { contrato: ContratoDetalhado; fechar: () => void }
 type PropsInstalacao = Props & { instalacao: InstalacaoDetalhada }
 
-/** Janela que envia uma ação do contrato e atualiza as telas. */
-function JanelaDeAcao(p: {
-  titulo: string
-  botao: string
-  fechar: () => void
-  enviar: () => Promise<unknown>
-  children: ReactNode
-}) {
-  const cache = useQueryClient()
-  const salvar = async () => {
-    await p.enviar()
-    void cache.invalidateQueries()
-    p.fechar()
-  }
+function JanelaDeAcao({ children, ...p }: ComponentProps<typeof JanelaComum>) {
   return (
-    <JanelaFormulario titulo={p.titulo} textoSalvar={p.botao} fechar={p.fechar} salvar={salvar}>
-      <div className="grid gap-4 sm:grid-cols-2">{p.children}</div>
-    </JanelaFormulario>
+    <JanelaComum {...p}>
+      <div className="grid gap-4 sm:grid-cols-2">{children}</div>
+    </JanelaComum>
   )
 }
 

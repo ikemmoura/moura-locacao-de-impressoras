@@ -21,6 +21,7 @@ import type { Movimento, Produto } from '../../shared/dominio/estoque'
 import type { Leitura, LeituraDoMes } from '../../shared/dominio/leitura'
 import type { Modelo, ModeloCadastrado, TotaisDeImpressoras } from '../../shared/dominio/modelo'
 import { STATUS_ORDEM, type Ordem, type OrdemDetalhada, type ResumoOrdem } from '../../shared/dominio/ordem'
+import type { ResumoVenda, Venda, VendaDetalhada } from '../../shared/dominio/venda'
 import type { Usuario } from '../../shared/dominio/usuario'
 
 // Interfaces que a aplicação exige do mundo externo. A camada de infra as implementa.
@@ -55,6 +56,7 @@ export type RegistroAuditoria = {
     | 'produto'
     | 'modelo'
     | 'ordem'
+    | 'venda'
   entidadeId: string | null
   dados: unknown
 }
@@ -198,8 +200,8 @@ export interface RepositorioEstoque {
 export const FILTROS_ORDEM = ['andamento', ...STATUS_ORDEM, 'todas'] as const
 export type FiltroOrdem = (typeof FILTROS_ORDEM)[number]
 
-/** O que muda junto com a ordem, na mesma gravação. */
-export type EfeitosDaOrdem = {
+/** O que muda junto com uma ordem de serviço ou venda, na mesma gravação. */
+export type Efeitos = {
   movimentos?: Movimento[]
   novaCobranca?: NovaCobranca
   cobrancaCancelada?: AlteracaoDeCobranca
@@ -212,7 +214,17 @@ export interface RepositorioOrdens {
   /** O número da ordem é definido na gravação. */
   inserir(ordem: Omit<Ordem, 'numero'>, auditoria: RegistroAuditoria): Promise<void>
   /** Recusa se a ordem mudou desde que foi lida. */
-  alterar(ordem: Ordem, efeitos: EfeitosDaOrdem, auditoria: RegistroAuditoria): Promise<void>
+  alterar(ordem: Ordem, efeitos: Efeitos, auditoria: RegistroAuditoria): Promise<void>
+}
+
+export interface RepositorioVendas {
+  listar(recorte: Recorte): Promise<Listagem<ResumoVenda>>
+  buscar(id: string): Promise<VendaDetalhada | undefined>
+  proximoNumero(): Promise<number>
+  /** Recusa um número que acabou de ser usado. */
+  inserir(venda: Venda, efeitos: Efeitos, auditoria: RegistroAuditoria): Promise<void>
+  /** Recusa se a venda mudou desde que foi lida. */
+  alterar(venda: Venda, efeitos: Efeitos, auditoria: RegistroAuditoria): Promise<void>
 }
 
 export type MensagemDeEmail = { para: string; assunto: string; texto: string }

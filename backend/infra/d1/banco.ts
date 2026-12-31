@@ -5,7 +5,7 @@ import type { RegistroAuditoria } from '../../aplicacao/portas'
 import { ErroAplicacao } from '../../aplicacao/erros'
 import { logAuditoria } from './tabelas'
 
-type Gravacao = SQL | { toSQL(): { sql: string; params: unknown[] } }
+export type Gravacao = SQL | { toSQL(): { sql: string; params: unknown[] } }
 const dialeto = new SQLiteSyncDialect()
 
 export class Banco {

@@ -9,7 +9,7 @@ import { PaginaOrdem } from './PaginaOrdem'
 import { PaginaOrdens } from './PaginaOrdens'
 
 const HOJE = hojeNoBrasil()
-const toner = { id: 't1', nome: 'Toner 26A', avisarEm: 0, saldo: 3 }
+const toner = { id: 't1', nome: 'Toner 26A', avisarEm: 0, saldo: 3, precoCentavos: null }
 const recepcao = { equipamento: 'Notebook Dell', numeroSerie: 'AB1', defeito: 'Não liga', observacoes: null }
 const nova = {
   ...recepcao,
@@ -95,7 +95,7 @@ test('preenche o serviço, com peças do estoque e o total ao digitar', async ()
   await userEvent.type(janela().getByLabelText('Mão de obra (R$)'), '80')
   await clicar('Adicionar peça')
   await clicar('Salvar')
-  expect((await janela().findByRole('alert')).textContent).toBe('Peça 1: Escolha a peça')
+  expect((await janela().findByRole('alert')).textContent).toBe('Peça 1: Escolha o produto')
   await userEvent.click(janela().getByLabelText('Peça'))
   await userEvent.click(await janela().findByRole('button', { name: 'Toner 26A (3 em estoque)' }))
   await userEvent.type(janela().getByLabelText('Preço de cada (R$)'), '50,00')

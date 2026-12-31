@@ -19,9 +19,10 @@ export type ItemCobranca = { descricao: string; valorCentavos: number; setor?: s
 /** Guarda os valores calculados: mudanças futuras no contrato não alteram o que já foi cobrado. */
 export type Cobranca = {
   id: string
-  /** De um contrato, com o mês cobrado, ou de uma ordem de serviço. */
+  /** De um contrato, com o mês cobrado, de uma ordem de serviço ou de uma venda. */
   contratoId: string | null
   ordemId: string | null
+  vendaId: string | null
   competencia: string | null
   vencimento: string
   totalCentavos: number
@@ -35,14 +36,20 @@ export type NovaCobranca = Cobranca & { instalacaoIds: string[] }
 export type ResumoCobranca = Omit<Cobranca, 'itens'> & {
   contratoNumero: number | null
   ordemNumero: number | null
+  vendaNumero: number | null
   clienteNome: string
 }
 export type CobrancaDetalhada = ResumoCobranca & { itens: ItemCobranca[] }
+/** O que uma ordem de serviço ou venda mostra da sua cobrança. */
+export type CobrancaDoDocumento = Pick<Cobranca, 'id' | 'status' | 'vencimento' | 'pagamento'>
 export type TotaisCobranca = Record<'aReceberCentavos' | 'atrasadoCentavos' | 'recebidoCentavos', number>
 
-/** "04/2026, contrato 7" ou "Ordem de serviço 12". */
-export function descreverOrigem(c: Pick<ResumoCobranca, 'competencia' | 'contratoNumero' | 'ordemNumero'>) {
+type Origem = Pick<ResumoCobranca, 'competencia' | 'contratoNumero' | 'ordemNumero' | 'vendaNumero'>
+
+/** "04/2026, contrato 7", "Ordem de serviço 12" ou "Venda 5". */
+export function descreverOrigem(c: Origem) {
   if (c.ordemNumero !== null) return `Ordem de serviço ${c.ordemNumero}`
+  if (c.vendaNumero !== null) return `Venda ${c.vendaNumero}`
   return `${formatarCompetencia(c.competencia!)}, contrato ${c.contratoNumero}`
 }
 

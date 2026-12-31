@@ -4,7 +4,7 @@ import { CasosDeUsoEstoque } from './estoque'
 
 const HOJE = '2026-05-15'
 const tecnico = usuarioCom('tecnico')
-const toner = { nome: 'Toner 26A', avisarEm: 2 }
+const toner = { nome: 'Toner 26A', avisarEm: 2, precoCentavos: 9000 }
 
 let repositorio: EstoqueEmMemoria
 let casos: CasosDeUsoEstoque
@@ -21,7 +21,9 @@ test('cadastra já com a quantidade que existe, ou zerado', async () => {
   expect(repositorio.registrados).toMatchObject([
     { produtoId: id, tipo: 'contagem', quantidade: 3, data: HOJE },
   ])
-  expect(await casos.cadastrar(tecnico, { nome: 'Papel', avisarEm: 0 })).toMatchObject({ saldo: 0 })
+  expect(await casos.cadastrar(tecnico, { nome: 'Papel', avisarEm: 0, precoCentavos: null })).toMatchObject({
+    saldo: 0,
+  })
   expect(repositorio.registrados).toHaveLength(1)
 })
 test('entrou e saiu mudam a quantidade, com auditoria', async () => {
@@ -39,7 +41,9 @@ test('não deixa sair mais do que há', async () => {
   expect(repositorio.itens[0]!.saldo).toBe(3)
 })
 test('editar corrige a quantidade só quando ela é informada', async () => {
-  expect(await casos.alterar(tecnico, id, { nome: 'Toner CF226A', avisarEm: 1 })).toMatchObject({
+  expect(
+    await casos.alterar(tecnico, id, { nome: 'Toner CF226A', avisarEm: 1, precoCentavos: null }),
+  ).toMatchObject({
     nome: 'Toner CF226A',
     saldo: 3,
   })

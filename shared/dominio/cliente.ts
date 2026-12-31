@@ -41,6 +41,9 @@ export type ResumoCliente = {
 
 export type Cliente = ResumoCliente & { contatos: Contato[]; enderecos: Endereco[] }
 
+/** O que sai impresso em uma ordem de serviço ou venda. */
+export type ClienteDoDocumento = Pick<Cliente, 'nome' | 'documento' | 'telefone' | 'enderecos'>
+
 type SemId<T> = Omit<T, 'id'> & { id?: string }
 export type DadosCliente = Omit<ResumoCliente, 'id'> & {
   contatos: SemId<Contato>[]

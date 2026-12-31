@@ -82,10 +82,16 @@ function Detalhe({ cobranca, fechar }: { cobranca: CobrancaDetalhada; fechar: ()
   )
 }
 
-const paraCobrarDeNovo = ({ ordemId }: CobrancaDetalhada) =>
-  ordemId
-    ? 'Para cobrar de novo, reabra a ordem de serviço.'
-    : 'As impressoras desta cobrança poderão ser cobradas de novo neste mês.'
+function paraCobrarDeNovo({ ordemId, vendaId }: CobrancaDetalhada) {
+  if (ordemId) return 'Para cobrar de novo, reabra a ordem de serviço.'
+  if (vendaId) return 'Só o valor deixa de ser cobrado. Para devolver os produtos, cancele a venda.'
+  return 'As impressoras desta cobrança poderão ser cobradas de novo neste mês.'
+}
+
+function rotaDaOrigem({ ordemId, vendaId, contratoId }: CobrancaDetalhada) {
+  if (ordemId) return `/ordens/${ordemId}`
+  return vendaId ? `/vendas/${vendaId}` : `/contratos/${contratoId}`
+}
 
 function Resumo({ cobranca: c }: { cobranca: CobrancaDetalhada }) {
   return (
@@ -93,10 +99,7 @@ function Resumo({ cobranca: c }: { cobranca: CobrancaDetalhada }) {
       <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
         <EtiquetaSituacao valor={situacaoDe(c, hojeNoBrasil())} nomes={NOME_SITUACAO} />
         <span>Vence em {formatarData(c.vencimento)}</span>
-        <Link
-          to={c.ordemId ? `/ordens/${c.ordemId}` : `/contratos/${c.contratoId}`}
-          className="text-marca underline"
-        >
+        <Link to={rotaDaOrigem(c)} className="text-marca underline">
           {descreverOrigem(c)}
         </Link>
       </div>

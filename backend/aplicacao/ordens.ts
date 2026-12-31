@@ -1,29 +1,27 @@
-import type { EntradaEntrega, EntradaNovaOrdem, EntradaOrdem } from '../../shared/contratos/ordem'
+import type { EntradaRecebimento } from '../../shared/contratos/cobranca'
+import type { EntradaNovaOrdem, EntradaOrdem } from '../../shared/contratos/ordem'
 import type { Pagina } from '../../shared/contratos/respostas'
-import { somar, type NovaCobranca } from '../../shared/dominio/cobranca'
-import type { Movimento } from '../../shared/dominio/estoque'
+import type { Item } from '../../shared/dominio/item'
 import {
   emAndamento,
   itensDaCobranca,
-  variacoesDoEstoque,
   type Ordem,
   type OrdemDetalhada,
-  type Peca,
   type ResumoOrdem,
 } from '../../shared/dominio/ordem'
 import type { Usuario } from '../../shared/dominio/usuario'
 import { ErroAplicacao } from './erros'
-import { impedirPagamentoFuturo } from './pagamento'
+import type { ItensDoEstoque } from './itens'
 import { montarPagina, recorteDaPagina } from './paginacao'
 import { exigirPermissao } from './permissao'
+import { cancelarCobranca, montarCobranca } from './recebimento'
 import type {
-  EfeitosDaOrdem,
+  Efeitos,
   FiltroOrdem,
   GeradorDeId,
   RegistroAuditoria,
   Relogio,
   RepositorioClientes,
-  RepositorioEstoque,
   RepositorioOrdens,
 } from './portas'
 
@@ -31,7 +29,7 @@ export class CasosDeUsoOrdens {
   constructor(
     private readonly ordens: RepositorioOrdens,
     private readonly clientes: Pick<RepositorioClientes, 'buscar'>,
-    private readonly estoque: Pick<RepositorioEstoque, 'buscarVarios'>,
+    private readonly itens: ItensDoEstoque,
     private readonly novoId: GeradorDeId,
     private readonly hoje: Relogio,
   ) {}
@@ -73,14 +71,7 @@ export class CasosDeUsoOrdens {
   /** As peças saem do estoque ao salvar; as que forem tiradas da ordem voltam. */
   async alterar(ator: Usuario, id: string, { pecas, ...dados }: EntradaOrdem): Promise<OrdemDetalhada> {
     const antes = await this.buscarEmAndamento(ator, id)
-    const nomes = new Map(antes.pecas.map((p) => [p.produtoId, p.descricao]))
-    const produtos = await this.estoque.buscarVarios(pecas.map((p) => p.produtoId))
-    produtos.forEach((p) => nomes.set(p.id, p.nome))
-    const usadas = pecas.map((peca, i): Peca => {
-      const descricao = nomes.get(peca.produtoId)
-      if (!descricao) throw new ErroAplicacao('invalido', 'Escolha a peça', `pecas.${i}.produtoId`)
-      return { ...peca, descricao }
-    })
+    const usadas = await this.itens.descrever(pecas, 'pecas', antes.pecas)
     const movimentos = await this.moverPecas(antes, usadas)
     return this.gravar(ator, 'alterar', antes, { ...dados, pecas: usadas }, { movimentos })
   }
@@ -90,9 +81,15 @@ export class CasosDeUsoOrdens {
   }
 
   /** Fecha a ordem e, se há valor, cria a cobrança, já paga ou a receber. */
-  async entregar(ator: Usuario, id: string, entrega: EntradaEntrega): Promise<OrdemDetalhada> {
+  async entregar(ator: Usuario, id: string, entrega: EntradaRecebimento): Promise<OrdemDetalhada> {
     const antes = await this.buscarEmAndamento(ator, id)
-    const novaCobranca = this.cobrar(ator, antes, entrega)
+    const novaCobranca = montarCobranca(ator, {
+      id: this.novoId(),
+      origem: { ordemId: id },
+      itens: itensDaCobranca(antes),
+      recebimento: entrega,
+      hoje: this.hoje(),
+    })
     const mudanca = { status: 'entregue' as const, entregueEm: this.hoje() }
     return this.gravar(ator, 'entregar', antes, mudanca, { novaCobranca })
   }
@@ -104,13 +101,8 @@ export class CasosDeUsoOrdens {
     if (antes.status !== 'entregue') throw conflito('Só é possível reabrir uma ordem entregue')
     if (antes.cobranca?.status === 'paga')
       throw conflito('O valor já foi recebido. Desfaça o recebimento em Cobranças antes de reabrir.')
-    const cobrancaCancelada = antes.cobranca && {
-      id: antes.cobranca.id,
-      status: 'cancelada' as const,
-      pagamento: null,
-      motivoCancelamento: 'Ordem de serviço reaberta',
-    }
-    const efeitos = { cobrancaCancelada: cobrancaCancelada ?? undefined }
+    const cobrancaCancelada = cancelarCobranca(antes.cobranca, 'Ordem de serviço reaberta')
+    const efeitos = { cobrancaCancelada }
     return this.gravar(ator, 'reabrir', antes, { status: 'pronta', entregueEm: null }, efeitos)
   }
 
@@ -132,7 +124,7 @@ export class CasosDeUsoOrdens {
     acao: RegistroAuditoria['acao'],
     detalhada: OrdemDetalhada,
     mudanca: Partial<Ordem>,
-    efeitos: EfeitosDaOrdem = {},
+    efeitos: Efeitos = {},
   ): Promise<OrdemDetalhada> {
     const { cliente: _cliente, cobranca: _cobranca, ...antes } = detalhada
     const depois = { ...antes, ...mudanca }
@@ -140,61 +132,8 @@ export class CasosDeUsoOrdens {
     return this.buscar(ator, antes.id)
   }
 
-  /** Um produto já excluído do estoque não tem para onde voltar. */
-  private async moverPecas(ordem: Ordem, depois: Peca[]): Promise<Movimento[]> {
-    const variacoes = variacoesDoEstoque(ordem.pecas, depois)
-    const produtos = await this.estoque.buscarVarios([...variacoes.keys()])
-    const saldos = new Map(produtos.map((p) => [p.id, p.saldo]))
-    for (const [produtoId, variacao] of variacoes) {
-      const saldo = saldos.get(produtoId) ?? 0
-      if (saldo + variacao >= 0) continue
-      const indice = depois.findLastIndex((p) => p.produtoId === produtoId)
-      const { descricao } = depois[indice]!
-      throw new ErroAplicacao(
-        'conflito',
-        saldo ? `Só há ${saldo} de ${descricao} em estoque` : `Não há ${descricao} em estoque`,
-        `pecas.${indice}.quantidade`,
-      )
-    }
-    return [...variacoes]
-      .filter(([produtoId]) => saldos.has(produtoId))
-      .map(([produtoId, quantidade]) => ({
-        id: this.novoId(),
-        produtoId,
-        tipo: quantidade < 0 ? 'saida' : 'entrada',
-        quantidade,
-        data: this.hoje(),
-        origem: `OS ${ordem.numero}`,
-      }))
-  }
-
-  private cobrar(
-    ator: Usuario,
-    ordem: Ordem,
-    { vencimento, pagamento }: EntradaEntrega,
-  ): NovaCobranca | undefined {
-    const itens = itensDaCobranca(ordem)
-    const totalCentavos = somar(itens)
-    if (!totalCentavos) return undefined
-    if (pagamento) {
-      exigirPermissao(ator, 'cobrancas')
-      impedirPagamentoFuturo(pagamento, this.hoje())
-    }
-    const venceEm = pagamento?.data ?? vencimento
-    if (!venceEm) throw new ErroAplicacao('invalido', 'Informe o vencimento', 'vencimento')
-    return {
-      id: this.novoId(),
-      contratoId: null,
-      ordemId: ordem.id,
-      competencia: null,
-      vencimento: venceEm,
-      totalCentavos,
-      status: pagamento ? 'paga' : 'aberta',
-      pagamento,
-      motivoCancelamento: null,
-      itens,
-      instalacaoIds: [],
-    }
+  private moverPecas(ordem: Ordem, depois: Item[]) {
+    return this.itens.mover({ antes: ordem.pecas, depois, origem: `OS ${ordem.numero}`, lista: 'pecas' })
   }
 }
 

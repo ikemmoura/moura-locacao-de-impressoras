@@ -99,6 +99,13 @@
       "when": 1798745399897,
       "tag": "0013_ordens-de-servico",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1798745936633,
+      "tag": "0014_vendas",
+      "breakpoints": true
     }
   ]
 }

@@ -66,10 +66,11 @@ export class RepositorioEstoqueD1 implements RepositorioEstoque {
     )
   }
 
-  async alterar({ id, nome, avisarEm }: Produto, correcao: Movimento | null, auditoria: RegistroAuditoria) {
+  async alterar(produto: Produto, correcao: Movimento | null, auditoria: RegistroAuditoria) {
+    const { id, nome, avisarEm, precoCentavos } = produto
     const atualizar = this.banco.consultas
       .update(produtos)
-      .set({ nome, avisarEm, chave: textoDeBusca(nome) })
+      .set({ nome, avisarEm, precoCentavos, chave: textoDeBusca(nome) })
       .where(eq(produtos.id, id))
     await this.banco.gravar(
       [atualizar, ...aplicarMovimentos(correcao ? [correcao] : [])],

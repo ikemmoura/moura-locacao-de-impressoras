@@ -6,6 +6,9 @@ const MAX_UNIDADES = 1_000_000
 export const esquemaProduto = z.object({
   nome: textoObrigatorio('Informe o nome do produto'),
   avisarEm: inteiro('Aviso', MAX_UNIDADES).default(0),
+  precoCentavos: inteiro('Preço')
+    .nullish()
+    .transform((v) => v ?? null),
   /** Quanto existe na prateleira. Sem ele, o saldo não muda. */
   saldo: inteiro('Quantidade', MAX_UNIDADES).optional(),
 })

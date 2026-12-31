@@ -30,6 +30,7 @@ test('o administrador vê o menu enxuto', async () => {
     'Contratos',
     'Cobranças',
     'Ordens de serviço',
+    'Vendas',
     'Despesas',
     'Estoque',
     'Configurações',
@@ -40,8 +41,8 @@ test('Estoque abre em Impressoras e troca de aba', async () => {
   simularApi({ 'GET /eu': usuario('tecnico'), 'GET /modelos': vazia, 'GET /estoque': vazia })
   renderizar(<App />, { rota: '/estoque' })
   expect(await screen.findByRole('heading', { name: 'Impressoras' })).toBeTruthy()
-  await userEvent.click(screen.getByRole('link', { name: 'Toner e peças' }))
-  expect(await screen.findByRole('heading', { name: 'Toner e peças' })).toBeTruthy()
+  await userEvent.click(screen.getByRole('link', { name: 'Produtos' }))
+  expect(await screen.findByRole('heading', { name: 'Produtos' })).toBeTruthy()
 })
 test('com uma aba só, ela não aparece', async () => {
   simularApi({ 'GET /eu': usuario('financeiro'), 'GET /contas/avisos': [] })

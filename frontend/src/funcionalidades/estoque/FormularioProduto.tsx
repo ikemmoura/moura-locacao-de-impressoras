@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { centavosParaTexto, lerCentavos } from '../../../../shared/dominio/dinheiro'
 import type { Produto } from '../../../../shared/dominio/estoque'
 import { lerInteiro } from '../../../../shared/dominio/numero'
 import { api } from '../../compartilhado/api'
@@ -15,6 +16,7 @@ export function FormularioProduto({ produto, fechar }: { produto?: Produto; fech
     nome: produto?.nome ?? '',
     saldo: saldoAtual,
     avisarEm: String(produto?.avisarEm || ''),
+    precoCentavos: centavosParaTexto(produto?.precoCentavos),
   })
   const campo = (nome: keyof typeof digitado) => ({
     nome,
@@ -34,6 +36,9 @@ export function FormularioProduto({ produto, fechar }: { produto?: Produto; fech
     const dados = {
       nome: digitado.nome,
       avisarEm: lerQuantidade('avisarEm'),
+      precoCentavos: digitado.precoCentavos.trim()
+        ? lerCampo(digitado.precoCentavos, lerCentavos, 'precoCentavos', 'Preço inválido. Exemplo: 89,90')
+        : null,
       // Sem mudança, não vai: outra pessoa pode ter mexido no estoque enquanto a janela estava aberta.
       saldo: digitado.saldo === saldoAtual ? undefined : lerQuantidade('saldo'),
     }
@@ -56,6 +61,7 @@ export function FormularioProduto({ produto, fechar }: { produto?: Produto; fech
           dica="Em branco, não avisa"
           {...campo('avisarEm')}
         />
+        <Campo rotulo="Preço de venda (R$)" inputMode="decimal" dica="Opcional" {...campo('precoCentavos')} />
       </div>
       {produto && (
         <>

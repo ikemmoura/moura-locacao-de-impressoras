@@ -12,6 +12,8 @@ const cobranca = {
   contratoNumero: 7,
   ordemId: null,
   ordemNumero: null,
+  vendaId: null,
+  vendaNumero: null,
   clienteNome: 'Escola Sol',
   competencia: '2020-04',
   vencimento: '2020-05-10',
@@ -172,4 +174,13 @@ test('a cobrança de uma ordem de serviço leva até ela', async () => {
   expect(link.getAttribute('href')).toBe('/ordens/o1')
   await clicar('Cancelar cobrança')
   expect(screen.getByText('Para cobrar de novo, reabra a ordem de serviço.')).toBeTruthy()
+})
+
+test('a cobrança de uma venda leva até ela', async () => {
+  const daVenda = { contratoId: null, contratoNumero: null, competencia: null, vendaId: 'v1', vendaNumero: 5 }
+  await abrir({ ...cobranca, ...daVenda })
+  const link = within(screen.getByRole('dialog')).getByRole('link', { name: 'Venda 5' })
+  expect(link.getAttribute('href')).toBe('/vendas/v1')
+  await clicar('Cancelar cobrança')
+  expect(screen.getByText(/cancele a venda/)).toBeTruthy()
 })

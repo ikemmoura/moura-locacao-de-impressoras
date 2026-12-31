@@ -1,40 +1,14 @@
-import { useQueryClient } from '@tanstack/react-query'
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { hojeNoBrasil } from '../../../../shared/dominio/data'
 import { formatarReais } from '../../../../shared/dominio/dinheiro'
 import { totalDaOrdem, type OrdemDetalhada } from '../../../../shared/dominio/ordem'
 import { api } from '../../compartilhado/api'
 import { CamposDePagamento, usePagamento } from '../../compartilhado/CamposDePagamento'
+import { JanelaDeAcao } from '../../compartilhado/JanelaDeAcao'
 import { usePode } from '../../compartilhado/sessao'
-import { Campo, JanelaFormulario, Selecao } from '../../compartilhado/ui'
+import { Campo, Selecao } from '../../compartilhado/ui'
 
 type Props = { ordem: OrdemDetalhada; fechar: () => void }
-
-function JanelaDeAcao(p: {
-  titulo: string
-  botao: string
-  fechar: () => void
-  enviar: () => Promise<unknown>
-  children: ReactNode
-}) {
-  const cache = useQueryClient()
-  async function salvar() {
-    await p.enviar()
-    void cache.invalidateQueries()
-    p.fechar()
-  }
-  return (
-    <JanelaFormulario
-      titulo={p.titulo}
-      textoSalvar={p.botao}
-      textoFechar="Fechar"
-      fechar={p.fechar}
-      salvar={salvar}
-    >
-      {p.children}
-    </JanelaFormulario>
-  )
-}
 
 /** Pago na hora ou a receber. Quem não cuida das cobranças só informa o vencimento. */
 export function EntregarOrdem({ ordem, fechar }: Props) {

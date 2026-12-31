@@ -14,6 +14,7 @@ import {
   OrdensEmMemoria,
   UsuariosEmMemoria,
   usuarioCom,
+  VendasEmMemoria,
 } from '../aplicacao/dubles'
 import { CasosDeUsoCobrancas } from '../aplicacao/cobrancas'
 import { CasosDeUsoContas } from '../aplicacao/contas'
@@ -24,6 +25,8 @@ import { CasosDeUsoLeituras } from '../aplicacao/leituras'
 import { CasosDeUsoModelos } from '../aplicacao/modelos'
 import { CasosDeUsoOrdens } from '../aplicacao/ordens'
 import { CasosDeUsoPainel } from '../aplicacao/painel'
+import { ItensDoEstoque } from '../aplicacao/itens'
+import { CasosDeUsoVendas } from '../aplicacao/vendas'
 import { CasosDeUsoUsuarios } from '../aplicacao/usuarios'
 import { criarApp } from './app'
 
@@ -31,6 +34,7 @@ let clientes: ClientesEmMemoria
 let modelos: ModelosEmMemoria
 let produtos: EstoqueEmMemoria
 let ordens: OrdensEmMemoria
+let vendas: VendasEmMemoria
 let app: ReturnType<typeof criarApp>
 beforeEach(() => {
   clientes = new ClientesEmMemoria()
@@ -44,6 +48,8 @@ beforeEach(() => {
   produtos = new EstoqueEmMemoria()
   const hoje = () => '2026-05-15'
   ordens = new OrdensEmMemoria(produtos, cobrancas)
+  vendas = new VendasEmMemoria(produtos, cobrancas)
+  const itens = new ItensDoEstoque(produtos, idsEmSequencia(), hoje)
   app = criarApp({
     clientes: new CasosDeUsoClientes(clientes, contratos, idsEmSequencia()),
     modelos: new CasosDeUsoModelos(modelos, impressoras, idsEmSequencia()),
@@ -54,7 +60,8 @@ beforeEach(() => {
     contas: new CasosDeUsoContas(contas, idsEmSequencia(), hoje),
     despesasFixas: new CasosDeUsoDespesasFixas(new DespesasFixasEmMemoria(contas), idsEmSequencia(), hoje),
     estoque: new CasosDeUsoEstoque(produtos, idsEmSequencia(), hoje),
-    ordens: new CasosDeUsoOrdens(ordens, clientes, produtos, idsEmSequencia(), hoje),
+    ordens: new CasosDeUsoOrdens(ordens, clientes, itens, idsEmSequencia(), hoje),
+    vendas: new CasosDeUsoVendas(vendas, clientes, itens, idsEmSequencia(), hoje),
     painel: new CasosDeUsoPainel(clientes, modelos, cobrancas, contas, produtos, ordens, hoje),
     autenticar: async (r) => r.headers.get('email') ?? 'admin@x.com',
   })
@@ -105,6 +112,10 @@ test('interpreta os filtros da listagem', async () => {
 test('ordens: sem filtro, só as em andamento', async () => {
   for (const q of ['', '?situacao=entregue', '?situacao=nada']) await app.request(`/api/ordens${q}`)
   expect(ordens.filtros.map((f: any) => f.situacao)).toEqual(['andamento', 'entregue', 'andamento'])
+})
+test('vendas: busca e página', async () => {
+  await app.request('/api/vendas?q=sol&pagina=2')
+  expect(vendas.filtros).toEqual([{ busca: 'sol', limite: 50, pular: 50 }])
 })
 test('falha inesperada não vaza detalhes', async () => {
   const registro = vi.spyOn(console, 'error').mockImplementation(() => {})

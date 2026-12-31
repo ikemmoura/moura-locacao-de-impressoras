@@ -4,8 +4,8 @@ import { expect, test } from 'vitest'
 import { pagina, renderizar, simularApi } from '../../compartilhado/testes'
 import { PaginaEstoque } from './PaginaEstoque'
 
-const toner = { id: 't1', nome: 'Toner 26A', avisarEm: 2, saldo: 2 }
-const papel = { id: 't2', nome: 'Papel A4', avisarEm: 0, saldo: 0 }
+const toner = { id: 't1', nome: 'Toner 26A', avisarEm: 2, saldo: 2, precoCentavos: 8990 }
+const papel = { id: 't2', nome: 'Papel A4', avisarEm: 0, saldo: 0, precoCentavos: null }
 
 const clicar = async (nome: string) => userEvent.click(await screen.findByRole('button', { name: nome }))
 const digitar = async (rotulo: string, texto: string) => {
@@ -29,6 +29,7 @@ test('cada linha mostra a quantidade e o que está acabando; zerado não tem sa�
   abrirEstoque({}, [toner, papel])
   const [doToner, doPapel] = [await linhaDe('Toner 26A'), await linhaDe('Papel A4')]
   expect(doToner.getByText('Acabando')).toBeTruthy()
+  expect(doToner.getByText(/89,90/)).toBeTruthy()
   expect(doPapel.queryByText('Acabando')).toBeNull()
   expect(doPapel.getByRole('button', { name: 'Saiu' })).toHaveProperty('disabled', true)
 })
@@ -58,18 +59,23 @@ test('cadastra com o nome e a quantidade; o aviso é opcional', async () => {
   await clicar('Salvar')
   expect((await screen.findByRole('alert')).textContent).toMatch('só números')
   await digitar('Quantidade', '2')
+  await digitar('Preço de venda (R$)', 'x')
+  await clicar('Salvar')
+  expect((await screen.findByRole('alert')).textContent).toMatch('Preço inválido')
+  await digitar('Preço de venda (R$)', '89,90')
   await clicar('Salvar')
   await janelaFechou()
-  expect(gravacao()!.corpo).toEqual({ nome: 'Toner 26A', saldo: 2, avisarEm: 0 })
+  expect(gravacao()!.corpo).toEqual({ nome: 'Toner 26A', saldo: 2, avisarEm: 0, precoCentavos: 8990 })
 })
 test('editar mostra os movimentos e só envia a quantidade se ela mudou', async () => {
   const semMudar = abrirEstoque({ 'PUT /estoque/t1': toner })
   await clicar('Editar')
   expect(await screen.findByText('em 10/05/2026')).toBeTruthy()
   await digitar('Nome', 'Toner CF226A')
+  await userEvent.clear(screen.getByLabelText('Preço de venda (R$)'))
   await clicar('Salvar')
   await janelaFechou()
-  expect(semMudar()!.corpo).toEqual({ nome: 'Toner CF226A', avisarEm: 2 })
+  expect(semMudar()!.corpo).toEqual({ nome: 'Toner CF226A', avisarEm: 2, precoCentavos: null })
 })
 test('editar corrige a quantidade', async () => {
   const gravacao = abrirEstoque({ 'PUT /estoque/t1': toner })

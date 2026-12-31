@@ -9,6 +9,7 @@ import {
   OrdensEmMemoria,
   usuarioCom,
 } from './dubles'
+import { ItensDoEstoque } from './itens'
 import { CasosDeUsoOrdens } from './ordens'
 
 const HOJE = '2026-05-15'
@@ -27,8 +28,8 @@ let id: string
 beforeEach(async () => {
   estoque = new EstoqueEmMemoria()
   estoque.itens = [
-    { id: TONER, nome: 'Toner 26A', avisarEm: 0, saldo: 3 },
-    { id: ROLO, nome: 'Rolo', avisarEm: 0, saldo: 0 },
+    { id: TONER, nome: 'Toner 26A', avisarEm: 0, precoCentavos: null, saldo: 3 },
+    { id: ROLO, nome: 'Rolo', avisarEm: 0, precoCentavos: null, saldo: 0 },
   ]
   cobrancas = new CobrancasEmMemoria()
   repositorio = new OrdensEmMemoria(estoque, cobrancas)
@@ -36,7 +37,9 @@ beforeEach(async () => {
     { id: 'sol', ativo: true },
     { id: 'antigo', ativo: false },
   ] as ClientesEmMemoria['itens'])
-  ordens = new CasosDeUsoOrdens(repositorio, clientes, estoque, idsEmSequencia(), () => HOJE)
+  const [novoId, hoje] = [idsEmSequencia(), () => HOJE]
+  const itens = new ItensDoEstoque(estoque, novoId, hoje)
+  ordens = new CasosDeUsoOrdens(repositorio, clientes, itens, novoId, hoje)
   id = (await ordens.abrir(tecnico, { ...recepcao, clienteId: 'sol' })).id
 })
 const usar = (quantidade: number, produtoId = TONER, maoDeObraCentavos = 8000) => {
