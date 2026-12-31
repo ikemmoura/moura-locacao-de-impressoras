@@ -14,7 +14,7 @@ import {
 } from './dubles'
 
 const ator = usuarioCom('financeiro')
-const paginas = { valorMinimoCentavos: 30_000, franquiaPb: 3000, franquiaCor: 0, precoPb: 800, precoCor: 0 }
+const paginas = { franquiaPb: 3000, franquiaCor: 0, precoPb: 800, precoCor: 0 }
 const fixo: DadosContrato = {
   clienteId: 'sol',
   modalidade: 'fixo',
@@ -22,13 +22,13 @@ const fixo: DadosContrato = {
   vigenciaAte: null,
   primeiraCompetencia: '2026-01',
   diaVencimento: 10,
-  paginas: null,
   observacoes: null,
 }
 const instalacao = (parte: Partial<DadosInstalacao> = {}): DadosInstalacao => ({
   impressoraId: 'p1',
   enderecoId: 'matriz',
   setor: null,
+  paginas: null,
   valorMensalCentavos: 30_000,
   instaladaEm: '2026-01-10',
   contadorInicial: { pb: 100, cor: 0 },
@@ -72,9 +72,14 @@ beforeEach(() => {
     idsEmSequencia(),
   )
 })
+const porPaginas: DadosContrato = { ...fixo, modalidade: 'paginas' }
 const comImpressora = async (dados = fixo) => {
   const { id } = await contratos.criar(ator, dados)
-  const contrato = await contratos.instalar(ator, id, instalacao())
+  const contrato = await contratos.instalar(
+    ator,
+    id,
+    instalacao({ paginas: dados.modalidade === 'paginas' ? paginas : null }),
+  )
   return { id, instalada: contrato.instalacoes[0]!.id }
 }
 
@@ -89,13 +94,10 @@ test('cria só para cliente ativo', async () => {
     campo: 'clienteId',
   })
 })
-test('altera os termos, mas não a modalidade', async () => {
+test('altera os termos', async () => {
   const { id } = await contratos.criar(ator, fixo)
-  const termos = { vigenciaAte: '2027-01-10', diaVencimento: 5, paginas: null, observacoes: 'x' }
+  const termos = { vigenciaAte: '2027-01-10', diaVencimento: 5, observacoes: 'x' }
   expect(await contratos.alterar(ator, id, termos)).toMatchObject(termos)
-  await expect(contratos.alterar(ator, id, { ...termos, paginas })).rejects.toMatchObject({
-    campo: 'paginas',
-  })
 })
 
 describe('instalar', () => {
@@ -115,6 +117,12 @@ describe('instalar', () => {
     ]
     for (const [parte, campo] of casos)
       await expect(contratos.instalar(ator, id, instalacao(parte))).rejects.toMatchObject({ campo })
+  })
+  test('a franquia é exigida por páginas e recusada no valor fixo', async () => {
+    const [doFixo, dePaginas] = [await contratos.criar(ator, fixo), await contratos.criar(ator, porPaginas)]
+    const erro = { campo: 'paginas' }
+    await expect(contratos.instalar(ator, doFixo.id, instalacao({ paginas }))).rejects.toMatchObject(erro)
+    await expect(contratos.instalar(ator, dePaginas.id, instalacao())).rejects.toMatchObject(erro)
   })
   test('não muda um mês já cobrado', async () => {
     const { id } = await contratos.criar(ator, fixo)
@@ -138,7 +146,7 @@ describe('retirar', () => {
     })
   })
   test('confere datas e contadores com a última leitura', async () => {
-    const { id, instalada } = await comImpressora({ ...fixo, modalidade: 'paginas', paginas })
+    const { id, instalada } = await comImpressora(porPaginas)
     leituras.leituras = [
       {
         id: 'l',
@@ -174,15 +182,18 @@ describe('reajustar', () => {
     })
   })
   test('muda mínimo e preços por página', async () => {
-    const { id } = await comImpressora({ ...fixo, modalidade: 'paginas', paginas })
+    const { id } = await comImpressora(porPaginas)
     const depois = await contratos.reajustar(ator, id, { data: '2027-01-10', percentual: 1000 })
-    expect(depois.paginas).toEqual({ ...paginas, valorMinimoCentavos: 33_000, precoPb: 880 })
+    expect(depois.instalacoes[0]).toMatchObject({
+      valorMensalCentavos: 33_000,
+      paginas: { ...paginas, precoPb: 880 },
+    })
   })
 })
 
 test('muda o setor, o local e o valor de uma impressora', async () => {
   const { id, instalada } = await comImpressora()
-  const novas = { enderecoId: null, setor: 'Educação', valorMensalCentavos: 25_000 }
+  const novas = { enderecoId: null, setor: 'Educação', valorMensalCentavos: 25_000, paginas: null }
   const depois = await contratos.alterarInstalacao(ator, id, instalada, novas)
   expect(depois.instalacoes[0]).toMatchObject(novas)
   expect(repositorio.auditorias.at(-1)).toMatchObject({ dados: { antes: { setor: null }, depois: novas } })
@@ -191,11 +202,16 @@ test('muda o setor, o local e o valor de uma impressora', async () => {
     campo: 'enderecoId',
   })
 })
-test('por páginas, a impressora muda de setor, mas não tem valor próprio', async () => {
-  const { id, instalada } = await comImpressora({ ...fixo, modalidade: 'paginas', paginas })
-  const novas = { enderecoId: 'matriz', setor: 'Saúde', valorMensalCentavos: 25_000 }
+test('por páginas, cada impressora tem o seu mínimo e a sua franquia', async () => {
+  const { id, instalada } = await comImpressora(porPaginas)
+  const novas = {
+    enderecoId: 'matriz',
+    setor: 'Saúde',
+    valorMensalCentavos: 25_000,
+    paginas: { ...paginas, franquiaPb: 500 },
+  }
   const depois = await contratos.alterarInstalacao(ator, id, instalada, novas)
-  expect(depois.instalacoes[0]).toMatchObject({ setor: 'Saúde', valorMensalCentavos: 0 })
+  expect(depois.instalacoes[0]).toMatchObject(novas)
 })
 test('encerra só sem impressoras, e depois nada mais muda', async () => {
   const { id, instalada } = await comImpressora()

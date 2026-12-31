@@ -24,7 +24,6 @@ export const NOME_SITUACAO: Record<Situacao, string> = {
   cancelada: 'Cancelada',
 }
 
-/** O setor só existe em itens de uma impressora: na cobrança por páginas, a franquia é do contrato todo. */
 export type ItemCobranca = { descricao: string; valorCentavos: number; setor?: string | null }
 /** Guarda os valores calculados: mudanças futuras no contrato não alteram o que já foi cobrado. */
 export type Cobranca = {
@@ -61,9 +60,10 @@ export type ResultadoCalculo = { itens: ItemCobranca[] } | { pendencia: string }
 export function calcularCobranca(contrato: ContratoACobrar, competencia: string): ResultadoCalculo {
   const emUso = contrato.instalacoes.filter((i) => emUsoNaCompetencia(i, competencia))
   if (!emUso.length) return { pendencia: 'Nenhuma impressora instalada neste mês' }
-  const resultado = contrato.paginas
-    ? cobrarPaginas(contrato, emUso, competencia)
-    : { itens: emUso.map((i) => cobrarFixo(i, competencia)) }
+  const resultado =
+    contrato.modalidade === 'paginas'
+      ? cobrarPaginas(contrato, emUso, competencia)
+      : { itens: emUso.map((i) => cobrarFixo(i, competencia)) }
   if ('itens' in resultado && !somar(resultado.itens)) return { pendencia: 'O valor calculado é zero' }
   return resultado
 }
@@ -92,25 +92,26 @@ function cobrarPaginas(
   if (deviaTerCobrado && !contrato.competenciasCobradas.includes(anterior))
     return { pendencia: `Gere antes a cobrança de ${formatarCompetencia(anterior)}` }
 
-  const usos = emUso.map((i) => ({ serie: i.numeroSerie, uso: usoNoMes(i, competencia) }))
-  const semLeitura = usos.filter((u) => !u.uso).map((u) => u.serie)
+  const usos = emUso.map((i) => ({ instalacao: i, uso: usoNoMes(i, competencia) }))
+  const semLeitura = usos.filter((u) => !u.uso).map((u) => u.instalacao.numeroSerie)
   if (semLeitura.length) return { pendencia: `Falta a leitura de: ${semLeitura.join(', ')}` }
 
-  const { valorMinimoCentavos, franquiaPb, franquiaCor, precoPb, precoCor } = contrato.paginas!
-  const { dias, total } = diasEmUso(contrato.inicio, contrato.encerradoEm, competencia)
-  const proporcional = (valor: number) => Math.round((valor * dias) / total)
-  const paginas = (cor: keyof Contadores) => usos.reduce((soma, u) => soma + u.uso![cor], 0)
-  const minimo: ItemCobranca = {
-    descricao: `Franquia mínima${sufixoProporcional(dias, total)}`,
-    valorCentavos: proporcional(valorMinimoCentavos),
-  }
-  return {
-    itens: [
-      minimo,
-      ...cobrarExcedente('P&B', paginas('pb'), proporcional(franquiaPb), precoPb),
-      ...cobrarExcedente('coloridas', paginas('cor'), proporcional(franquiaCor), precoCor),
-    ],
-  }
+  return { itens: usos.flatMap(({ instalacao, uso }) => cobrarFranquia(instalacao, uso!, competencia)) }
+}
+
+/** O mínimo da impressora e o que ela passou da própria franquia. */
+function cobrarFranquia(i: InstalacaoACobrar, uso: Contadores, competencia: string): ItemCobranca[] {
+  const { franquiaPb, franquiaCor, precoPb, precoCor } = i.paginas!
+  const { dias, total } = diasEmUso(i.instaladaEm, i.retiradaEm, competencia)
+  const franquia = (paginas: number) => Math.round((paginas * dias) / total)
+  const excedentes = [
+    ...cobrarExcedente('P&B', uso.pb, franquia(franquiaPb), precoPb),
+    ...cobrarExcedente('coloridas', uso.cor, franquia(franquiaCor), precoCor),
+  ]
+  return [
+    cobrarFixo(i, competencia),
+    ...excedentes.map((e) => ({ ...e, descricao: `Série ${i.numeroSerie}: ${e.descricao}`, setor: i.setor })),
+  ]
 }
 
 function cobrarExcedente(tipo: string, impressas: number, franquia: number, preco: number): ItemCobranca[] {

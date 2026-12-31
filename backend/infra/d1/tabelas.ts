@@ -117,12 +117,6 @@ export const contratos = sqliteTable(
     vigenciaAte: text('vigencia_ate'),
     primeiraCompetencia: text('primeira_competencia').notNull(),
     diaVencimento: integer('dia_vencimento').notNull(),
-    /** Preenchidos só na modalidade "paginas". Preços em centésimos de centavo. */
-    valorMinimoCentavos: integer('valor_minimo_centavos'),
-    franquiaPb: integer('franquia_pb'),
-    franquiaCor: integer('franquia_cor'),
-    precoPb: integer('preco_pb'),
-    precoCor: integer('preco_cor'),
     ultimoReajuste: text('ultimo_reajuste'),
     encerradoEm: text('encerrado_em'),
     observacoes: text(),
@@ -150,6 +144,11 @@ export const contratoImpressoras = sqliteTable(
     contadorFinalPb: integer('contador_final_pb'),
     contadorFinalCor: integer('contador_final_cor'),
     setor: text('setor'),
+    /** Preenchidos só na modalidade "paginas". Preços em centésimos de centavo. */
+    franquiaPb: integer('franquia_pb'),
+    franquiaCor: integer('franquia_cor'),
+    precoPb: integer('preco_pb'),
+    precoCor: integer('preco_cor'),
   },
   (t) => [
     index('contrato_impressoras_contrato').on(t.contratoId),

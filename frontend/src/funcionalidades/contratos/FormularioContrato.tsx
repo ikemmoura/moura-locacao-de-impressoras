@@ -12,7 +12,6 @@ import { lerInteiro } from '../../../../shared/dominio/numero'
 import { api, ErroApi } from '../../compartilhado/api'
 import { lerCampo } from '../../compartilhado/numeros'
 import { Campo, EscolhaComBusca, JanelaFormulario, Selecao, Texto } from '../../compartilhado/ui'
-import { condicoesParaTexto, lerCondicoes, type CondicoesDigitadas } from './condicoes'
 import { mesesParaComecar, mesSugerido } from './primeiraCobranca'
 
 type Props = {
@@ -31,7 +30,6 @@ export function FormularioContrato({ contrato, fechar, aoSalvar }: Props) {
   const [vigenciaAte, setVigencia] = useState(contrato?.vigenciaAte ?? '')
   const [diaVencimento, setDia] = useState(String(contrato?.diaVencimento ?? 10))
   const [observacoes, setObservacoes] = useState(contrato?.observacoes ?? '')
-  const [condicoes, setCondicoes] = useState(() => condicoesParaTexto(contrato?.paginas ?? null))
 
   async function salvar() {
     const termos = {
@@ -42,7 +40,6 @@ export function FormularioContrato({ contrato, fechar, aoSalvar }: Props) {
         'diaVencimento',
         'O dia do vencimento vai de 1 a 31',
       ),
-      paginas: modalidade === 'paginas' ? lerCondicoes(condicoes) : null,
       observacoes,
     }
     if (!contrato && !cliente) throw new ErroApi('Escolha o cliente', 400, 'clienteId')
@@ -122,48 +119,15 @@ export function FormularioContrato({ contrato, fechar, aoSalvar }: Props) {
           mudar={setDia}
         />
       </div>
-      {modalidade === 'paginas' && <CamposDePaginas valores={condicoes} mudar={setCondicoes} />}
+      {!contrato && (
+        <p className="mt-4 text-sm text-suave">
+          O valor{modalidade === 'paginas' && ' mínimo e a franquia'} de cada impressora você informa ao
+          instalá-la.
+        </p>
+      )}
       <div className="mt-4">
         <Texto rotulo="Observações" value={observacoes} mudar={setObservacoes} />
       </div>
     </JanelaFormulario>
-  )
-}
-
-const CAMPOS_DE_PAGINAS: { chave: keyof CondicoesDigitadas; rotulo: string; largura?: string }[] = [
-  { chave: 'valorMinimoCentavos', rotulo: 'Valor mínimo mensal (R$)', largura: 'sm:col-span-2' },
-  { chave: 'franquiaPb', rotulo: 'Páginas P&B incluídas' },
-  { chave: 'precoPb', rotulo: 'Página P&B excedente (R$)' },
-  { chave: 'franquiaCor', rotulo: 'Páginas coloridas incluídas' },
-  { chave: 'precoCor', rotulo: 'Página colorida excedente (R$)' },
-]
-
-function CamposDePaginas({
-  valores,
-  mudar,
-}: {
-  valores: CondicoesDigitadas
-  mudar: (v: CondicoesDigitadas) => void
-}) {
-  return (
-    <section className="mt-6">
-      <h3 className="font-semibold">Franquia</h3>
-      <p className="mb-3 text-sm text-suave">
-        Vale para o contrato todo: as páginas de todas as impressoras são somadas.
-      </p>
-      <div className="grid gap-4 sm:grid-cols-2">
-        {CAMPOS_DE_PAGINAS.map(({ chave, rotulo, largura }) => (
-          <Campo
-            key={chave}
-            rotulo={rotulo}
-            largura={largura}
-            nome={`paginas.${chave}`}
-            inputMode="decimal"
-            value={valores[chave]}
-            mudar={(v) => mudar({ ...valores, [chave]: v })}
-          />
-        ))}
-      </div>
-    </section>
   )
 }

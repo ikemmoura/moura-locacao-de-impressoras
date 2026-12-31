@@ -20,7 +20,6 @@ test('reajuste conta um ano do início ou do último reajuste', () => {
   expect(proximoReajuste({ inicio: '2025-03-10', ultimoReajuste: '2026-04-01' })).toBe('2027-04-01')
   expect(reajustar(30_000, 462)).toBe(31_386)
   const paginas = {
-    valorMinimoCentavos: 10_000,
     franquiaPb: 100,
     franquiaCor: 0,
     precoPb: 800,
@@ -28,7 +27,6 @@ test('reajuste conta um ano do início ou do último reajuste', () => {
   }
   expect(reajustarPaginas(paginas, 1000)).toEqual({
     ...paginas,
-    valorMinimoCentavos: 11_000,
     precoPb: 880,
     precoCor: 5500,
   })

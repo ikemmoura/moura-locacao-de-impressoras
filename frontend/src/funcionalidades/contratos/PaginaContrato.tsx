@@ -9,7 +9,6 @@ import {
   type InstalacaoDetalhada,
 } from '../../../../shared/dominio/contrato'
 import { formatarData, hojeNoBrasil } from '../../../../shared/dominio/data'
-import { formatarPrecoPorPagina, formatarReais } from '../../../../shared/dominio/dinheiro'
 import { descreverContador } from '../../../../shared/dominio/leitura'
 import { descreverLugar } from '../../../../shared/dominio/setor'
 import { api } from '../../compartilhado/api'
@@ -102,7 +101,6 @@ function JanelaDaAcao({ acao, ...p }: { acao: Acao; contrato: ContratoDetalhado;
 }
 
 function Termos({ contrato }: { contrato: ContratoDetalhado }) {
-  const { paginas } = contrato
   return (
     <section className="rounded-lg border border-linha bg-white p-5">
       <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -115,19 +113,6 @@ function Termos({ contrato }: { contrato: ContratoDetalhado }) {
           <Termo nome="Encerrado em">{formatarData(contrato.encerradoEm)}</Termo>
         ) : (
           <Termo nome="Próximo reajuste">{formatarData(proximoReajuste(contrato))}</Termo>
-        )}
-        {paginas && (
-          <>
-            <Termo nome="Valor mínimo">{formatarReais(paginas.valorMinimoCentavos)}</Termo>
-            <Termo nome="Franquia P&B">
-              {paginas.franquiaPb.toLocaleString('pt-BR')} páginas, depois{' '}
-              {formatarPrecoPorPagina(paginas.precoPb)}
-            </Termo>
-            <Termo nome="Franquia colorida">
-              {paginas.franquiaCor.toLocaleString('pt-BR')} páginas, depois{' '}
-              {formatarPrecoPorPagina(paginas.precoCor)}
-            </Termo>
-          </>
         )}
       </dl>
       {contrato.observacoes && <p className="mt-4 whitespace-pre-wrap text-suave">{contrato.observacoes}</p>}

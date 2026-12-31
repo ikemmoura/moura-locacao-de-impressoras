@@ -42,8 +42,8 @@ export class RepositorioContratosD1 implements RepositorioContratos {
           contrato: contratos,
           clienteNome: sql<string>`${clientes.nome}`.as('cliente_nome'),
           instaladas: sql<number>`count(${contratoImpressoras.id})`.as('instaladas'),
-          valorFixo: sql<number>`coalesce(sum(${contratoImpressoras.valorMensalCentavos}), 0)`.as(
-            'valor_fixo',
+          valorMensal: sql<number>`coalesce(sum(${contratoImpressoras.valorMensalCentavos}), 0)`.as(
+            'valor_mensal',
           ),
         })
         .from(contratos)
@@ -65,7 +65,7 @@ export class RepositorioContratosD1 implements RepositorioContratos {
         ...paraContrato(l.contrato),
         clienteNome: l.clienteNome,
         impressorasInstaladas: l.instaladas,
-        valorMensalCentavos: l.contrato.valorMinimoCentavos ?? l.valorFixo,
+        valorMensalCentavos: l.valorMensal,
       })),
       total: totais[0]!.total,
     }
@@ -121,7 +121,7 @@ export class RepositorioContratosD1 implements RepositorioContratos {
 
   async inserir(contrato: Omit<Contrato, 'numero'>, auditoria: RegistroAuditoria) {
     const inserir = this.banco.consultas.insert(contratos).values({
-      ...paraLinha(contrato),
+      ...contrato,
       numero: sql`(SELECT coalesce(max(numero), 0) + 1 FROM contratos)`,
     })
     await this.banco.gravar([inserir], auditoria, NUMERO_REPETIDO)
@@ -130,7 +130,7 @@ export class RepositorioContratosD1 implements RepositorioContratos {
   async alterar(contrato: Contrato, instalacoes: Instalacao[], auditoria: RegistroAuditoria) {
     const atualizar = this.banco.consultas
       .update(contratos)
-      .set(paraLinha(contrato))
+      .set(contrato)
       .where(eq(contratos.id, contrato.id))
     const gravacoes = instalacoes.length ? [atualizar, atualizarValores(instalacoes)] : [atualizar]
     await this.banco.gravar(gravacoes, auditoria, NUMERO_REPETIDO)
@@ -158,9 +158,12 @@ export class RepositorioContratosD1 implements RepositorioContratos {
 
 /** Uma única consulta, qualquer que seja o número de impressoras. */
 function atualizarValores(instalacoes: Instalacao[]): SQL {
-  const valores = JSON.stringify(instalacoes.map((i) => ({ id: i.id, valor: i.valorMensalCentavos })))
+  const valores = JSON.stringify(
+    instalacoes.map((i) => ({ id: i.id, valor: i.valorMensalCentavos, ...i.paginas })),
+  )
   return sql`
-    UPDATE contrato_impressoras SET valor_mensal_centavos = novo.value->>'valor'
+    UPDATE contrato_impressoras SET valor_mensal_centavos = novo.value->>'valor',
+      preco_pb = novo.value->>'precoPb', preco_cor = novo.value->>'precoCor'
     FROM json_each(${valores}) AS novo WHERE contrato_impressoras.id = novo.value->>'id'`
 }
 
@@ -180,39 +183,21 @@ export function selecionarInstalacoes(banco: Banco) {
 type LinhaContrato = typeof contratos.$inferSelect
 type LinhaInstalacao = typeof contratoImpressoras.$inferSelect
 
-export function paraContrato(linha: LinhaContrato): Contrato {
-  const { valorMinimoCentavos, franquiaPb, franquiaCor, precoPb, precoCor, criadoEm: _, ...campos } = linha
-  const paginas =
-    linha.modalidade === 'paginas'
-      ? {
-          valorMinimoCentavos: valorMinimoCentavos!,
-          franquiaPb: franquiaPb!,
-          franquiaCor: franquiaCor!,
-          precoPb: precoPb!,
-          precoCor: precoCor!,
-        }
-      : null
-  return { ...campos, paginas }
+export function paraContrato({ criadoEm: _, ...contrato }: LinhaContrato): Contrato {
+  return contrato
 }
-
-const SEM_PAGINAS = {
-  valorMinimoCentavos: null,
-  franquiaPb: null,
-  franquiaCor: null,
-  precoPb: null,
-  precoCor: null,
-}
-const paraLinha = <T extends Pick<Contrato, 'paginas'>>({ paginas, ...campos }: T) => ({
-  ...campos,
-  ...(paginas ?? SEM_PAGINAS),
-})
 
 export function paraInstalacao(linha: LinhaInstalacao): Instalacao {
-  const { contadorInicialPb, contadorInicialCor, contadorFinalPb, contadorFinalCor, ...campos } = linha
+  const { contadorInicialPb, contadorInicialCor, contadorFinalPb, contadorFinalCor, ...resto } = linha
+  const { franquiaPb, franquiaCor, precoPb, precoCor, ...campos } = resto
   return {
     ...campos,
     contadorInicial: { pb: contadorInicialPb, cor: contadorInicialCor },
     contadorFinal: contadorFinalPb === null ? null : { pb: contadorFinalPb, cor: contadorFinalCor! },
+    paginas:
+      franquiaPb === null
+        ? null
+        : { franquiaPb, franquiaCor: franquiaCor!, precoPb: precoPb!, precoCor: precoCor! },
   }
 }
 
@@ -223,9 +208,13 @@ export function paraInstalacaoDetalhada(
   return { ...paraInstalacao(instalacao), impressora, numeroSerie, local }
 }
 
-function paraLinhaDeInstalacao({ contadorInicial, contadorFinal, ...campos }: Instalacao): LinhaInstalacao {
+const SEM_PAGINAS = { franquiaPb: null, franquiaCor: null, precoPb: null, precoCor: null }
+
+function paraLinhaDeInstalacao(instalacao: Instalacao): LinhaInstalacao {
+  const { contadorInicial, contadorFinal, paginas, ...campos } = instalacao
   return {
     ...campos,
+    ...(paginas ?? SEM_PAGINAS),
     contadorInicialPb: contadorInicial.pb,
     contadorInicialCor: contadorInicial.cor,
     contadorFinalPb: contadorFinal?.pb ?? null,

@@ -7,9 +7,8 @@ export const NOME_MODALIDADE: Record<Modalidade, string> = {
   paginas: 'Por páginas, com franquia',
 }
 
-/** A franquia é do contrato: as páginas de todas as impressoras são somadas. Preços em centésimos de centavo. */
+/** A franquia de uma impressora. Preços em centésimos de centavo. */
 export type CondicoesPaginas = {
-  valorMinimoCentavos: number
   franquiaPb: number
   franquiaCor: number
   precoPb: number
@@ -20,8 +19,6 @@ export type CondicoesPaginas = {
 export type TermosContrato = {
   vigenciaAte: string | null
   diaVencimento: number
-  /** Só existe na modalidade "paginas". */
-  paginas: CondicoesPaginas | null
   observacoes: string | null
 }
 export type DadosContrato = TermosContrato & {
@@ -49,8 +46,10 @@ export type Instalacao = {
   enderecoId: string | null
   /** Departamento do cliente, como "Educação". */
   setor: string | null
-  /** Usado só na modalidade "fixo". */
+  /** Cada impressora tem o seu: o valor fixo ou, na modalidade "paginas", o mínimo. */
   valorMensalCentavos: number
+  /** Só existe na modalidade "paginas". */
+  paginas: CondicoesPaginas | null
   instaladaEm: string
   contadorInicial: Contadores
   /** Primeiro dia já sem a impressora: trocar no mesmo dia não cobra o dia em dobro. */
@@ -98,7 +97,6 @@ export const reajustar = (valor: number, percentual: number) =>
 export function reajustarPaginas(paginas: CondicoesPaginas, percentual: number): CondicoesPaginas {
   return {
     ...paginas,
-    valorMinimoCentavos: reajustar(paginas.valorMinimoCentavos, percentual),
     precoPb: reajustar(paginas.precoPb, percentual),
     precoCor: reajustar(paginas.precoCor, percentual),
   }

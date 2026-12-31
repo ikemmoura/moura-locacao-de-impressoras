@@ -72,8 +72,6 @@ export class CasosDeUsoContratos {
 
   async alterar(ator: Usuario, id: string, termos: TermosContrato): Promise<ContratoDetalhado> {
     const antes = await this.buscarAtivo(ator, id)
-    if ((termos.paginas === null) !== (antes.paginas === null))
-      throw invalido('A modalidade de um contrato não pode mudar. Encerre este e crie outro.', 'paginas')
     if (termos.vigenciaAte && termos.vigenciaAte <= antes.inicio)
       throw invalido('O fim da vigência deve ser depois do início', 'vigenciaAte')
     const depois = { ...semDetalhes(antes), ...termos }
@@ -89,6 +87,7 @@ export class CasosDeUsoContratos {
     const contrato = await this.buscarAtivo(ator, id)
     if (dados.instaladaEm < contrato.inicio)
       throw invalido(`O contrato começa em ${formatarData(contrato.inicio)}`, 'instaladaEm')
+    conferirCondicoes(contrato, dados)
     await this.conferirLocal(contrato, dados.enderecoId)
     await this.conferirImpressoraLivre(dados.impressoraId)
     const mes = competenciaDe(dados.instaladaEm)
@@ -98,7 +97,6 @@ export class CasosDeUsoContratos {
       ...dados,
       id: this.novoId(),
       contratoId: id,
-      valorMensalCentavos: valorMensal(contrato, dados),
       retiradaEm: null,
       contadorFinal: null,
     }
@@ -110,8 +108,9 @@ export class CasosDeUsoContratos {
   async alterarInstalacao(ator: Usuario, id: string, instalacaoId: string, condicoes: CondicoesInstalacao) {
     const contrato = await this.buscarAtivo(ator, id)
     const antes = instalada(contrato, instalacaoId)
+    conferirCondicoes(contrato, condicoes)
     if (condicoes.enderecoId !== antes.enderecoId) await this.conferirLocal(contrato, condicoes.enderecoId)
-    const depois = { ...antes, ...condicoes, valorMensalCentavos: valorMensal(contrato, condicoes) }
+    const depois = { ...antes, ...condicoes }
     await this.contratos.gravarInstalacao(depois, 'locada', auditoria(ator, 'alterar', id, { antes, depois }))
     return this.buscar(ator, id)
   }
@@ -149,11 +148,14 @@ export class CasosDeUsoContratos {
       throw invalido(`O próximo reajuste é a partir de ${formatarData(permitidoEm)}`, 'data')
     const instalacoes = antes.instalacoes
       .filter((i) => !i.retiradaEm)
-      .map((i) => ({ ...i, valorMensalCentavos: reajustar(i.valorMensalCentavos, percentual) }))
+      .map((i) => ({
+        ...i,
+        valorMensalCentavos: reajustar(i.valorMensalCentavos, percentual),
+        paginas: i.paginas && reajustarPaginas(i.paginas, percentual),
+      }))
     const depois = {
       ...semDetalhes(antes),
       ultimoReajuste: data,
-      paginas: antes.paginas && reajustarPaginas(antes.paginas, percentual),
     }
     await this.contratos.alterar(
       depois,
@@ -226,9 +228,10 @@ function semDetalhes({
   return contrato
 }
 
-/** Em contrato por páginas, a impressora não tem valor próprio. */
-const valorMensal = (contrato: Contrato, { valorMensalCentavos }: CondicoesInstalacao) =>
-  contrato.modalidade === 'fixo' ? valorMensalCentavos : 0
+function conferirCondicoes({ modalidade }: Contrato, { paginas }: CondicoesInstalacao) {
+  if (modalidade === 'paginas' && !paginas) throw invalido('Informe a franquia da impressora', 'paginas')
+  if (modalidade === 'fixo' && paginas) throw invalido('Contrato de valor fixo não tem franquia', 'paginas')
+}
 
 function instalada(contrato: ContratoDetalhado, instalacaoId: string): Instalacao {
   const achada = contrato.instalacoes.find((i) => i.id === instalacaoId && !i.retiradaEm)

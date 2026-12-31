@@ -122,13 +122,13 @@ erDiagram
   CONTRATOS {
     int numero UK
     text modalidade
-    int valor_minimo_centavos
-    int franquia_pb
-    int preco_pb
+    int dia_vencimento
   }
   CONTRATO_IMPRESSORAS {
     text setor
     int valor_mensal_centavos
+    int franquia_pb
+    int preco_pb
     text instalada_em
     text retirada_em
   }
@@ -177,7 +177,7 @@ flowchart TB
   tipo -->|valor fixo| fixo["Soma o valor de cada<br/>impressora instalada"]
   tipo -->|por páginas| lida{"Todas as leituras<br/>foram feitas?"}
   lida -->|não| pend["Fica pendente, com o motivo"]
-  lida -->|sim| paginas["Valor mínimo +<br/>páginas acima da franquia"]
+  lida -->|sim| paginas["Para cada impressora:<br/>valor mínimo + páginas<br/>acima da franquia dela"]
   fixo --> aberta["Aberta"]
   paginas --> aberta
   aberta -->|receber| paga["Paga"]
@@ -187,14 +187,14 @@ flowchart TB
 
 As regras, em `shared/dominio/cobranca.ts` e `contrato.ts`:
 
-- **Franquia:** vale para o contrato todo. As páginas de todas as impressoras são somadas; P&B e coloridas têm franquias separadas.
+- **Valor e franquia:** são de cada impressora. O que sobra na franquia de uma não vale para outra; P&B e coloridas têm franquias separadas.
 - **Mês incompleto:** valor fixo, mínimo e franquia são proporcionais aos dias. O dia da retirada não é cobrado.
 - **Vencimento:** no dia combinado do mês seguinte ao cobrado. Dia 31 vira o último dia em meses mais curtos.
 - **Ordem:** um contrato por páginas só cobra um mês depois de cobrar o anterior.
 - **Cobrança gerada não muda:** ela guarda os valores do dia em que foi gerada. O que alteraria um mês já cobrado é recusado até a cobrança ser cancelada.
 - **Reajuste:** liberado um ano depois do início ou do último reajuste, e só vale para cobranças futuras.
 
-**Setores:** um cliente pode ter várias impressoras no mesmo contrato, cada uma em um setor, como Educação ou Segurança em uma prefeitura. O setor fica na instalação, não na impressora, e pode mudar sem retirá-la. No contrato fixo, a cobrança traz o subtotal de cada setor. No contrato por páginas, a franquia é do contrato todo, então o valor não é dividido. A regra está em `shared/dominio/setor.ts`.
+**Setores:** um cliente pode ter várias impressoras no mesmo contrato, cada uma em um setor, como Educação ou Segurança em uma prefeitura. O setor fica na instalação, não na impressora, e pode mudar sem retirá-la. A cobrança traz o subtotal de cada setor. A regra está em `shared/dominio/setor.ts`.
 
 ## 7. Despesas e avisos
 

@@ -2,12 +2,14 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import type { ContratoDetalhado, InstalacaoDetalhada } from '../../../../shared/dominio/contrato'
 import { hojeNoBrasil } from '../../../../shared/dominio/data'
-import { centavosParaTexto, lerCentavos } from '../../../../shared/dominio/dinheiro'
+import { lerCentavos } from '../../../../shared/dominio/dinheiro'
 import type { Impressora } from '../../../../shared/dominio/impressora'
 import { api, ErroApi } from '../../compartilhado/api'
 import { lerCampo, lerContador } from '../../compartilhado/numeros'
 import { Campo, EscolhaComBusca, JanelaFormulario, Selecao } from '../../compartilhado/ui'
+import { CamposDeCondicoes } from './CamposDeCondicoes'
 import { CamposDeLugar, lerLugar } from './CamposDeLugar'
+import { CONDICOES_EM_BRANCO, condicoesParaTexto, lerCondicoes } from './condicoes'
 
 type Props = { contrato: ContratoDetalhado; fechar: () => void }
 type PropsInstalacao = Props & { instalacao: InstalacaoDetalhada }
@@ -33,15 +35,12 @@ function JanelaDeAcao(p: {
   )
 }
 
-const ERRO_VALOR = 'Valor inválido. Exemplo: 300,00'
-
 export function InstalarImpressora({ contrato, fechar }: Props) {
   const [impressora, setImpressora] = useState<Impressora>()
   const [lugar, setLugar] = useState({ enderecoId: '', setor: '' })
   const [instaladaEm, setData] = useState(hojeNoBrasil())
-  const [valor, setValor] = useState('')
+  const [condicoes, setCondicoes] = useState(CONDICOES_EM_BRANCO)
   const [contador, setContador] = useState({ pb: '', cor: '' })
-  const fixo = contrato.modalidade === 'fixo'
 
   function escolher(nova: Impressora | undefined) {
     setImpressora(nova)
@@ -53,7 +52,7 @@ export function InstalarImpressora({ contrato, fechar }: Props) {
       impressoraId: impressora.id,
       ...lerLugar(lugar),
       instaladaEm,
-      valorMensalCentavos: fixo ? lerCampo(valor, lerCentavos, 'valorMensalCentavos', ERRO_VALOR) : 0,
+      ...lerCondicoes(condicoes, contrato.modalidade),
       contadorInicial: lerContadores(contador, impressora.colorida, 'contadorInicial'),
     })
   }
@@ -71,15 +70,7 @@ export function InstalarImpressora({ contrato, fechar }: Props) {
       </div>
       <CamposDeLugar contrato={contrato} valor={lugar} mudar={setLugar} />
       <Campo rotulo="Instalada em" nome="instaladaEm" type="date" value={instaladaEm} mudar={setData} />
-      {fixo && (
-        <Campo
-          rotulo="Valor mensal (R$)"
-          nome="valorMensalCentavos"
-          inputMode="decimal"
-          value={valor}
-          mudar={setValor}
-        />
-      )}
+      <CamposDeCondicoes modalidade={contrato.modalidade} valores={condicoes} mudar={setCondicoes} />
       <CamposDeContador
         titulo="Contador inicial"
         nome="contadorInicial"
@@ -87,7 +78,7 @@ export function InstalarImpressora({ contrato, fechar }: Props) {
         valor={contador}
         mudar={setContador}
       />
-      {!fixo && (
+      {contrato.modalidade === 'paginas' && (
         <p className="text-sm text-suave sm:col-span-2">
           Se ela já está no cliente, use o contador da última cobrança feita fora do sistema.
         </p>
@@ -145,26 +136,17 @@ export function AlterarInstalacao({ contrato, instalacao, fechar }: PropsInstala
     enderecoId: instalacao.enderecoId ?? '',
     setor: instalacao.setor ?? '',
   })
-  const [valor, setValor] = useState(centavosParaTexto(instalacao.valorMensalCentavos))
-  const fixo = contrato.modalidade === 'fixo'
+  const [condicoes, setCondicoes] = useState(() => condicoesParaTexto(instalacao))
   const enviar = async () =>
     api(`/contratos/${contrato.id}/instalacoes/${instalacao.id}`, 'PUT', {
       ...lerLugar(lugar),
-      valorMensalCentavos: fixo ? lerCampo(valor, lerCentavos, 'valorMensalCentavos', ERRO_VALOR) : 0,
+      ...lerCondicoes(condicoes, contrato.modalidade),
     })
   return (
     <JanelaDeAcao titulo={`Alterar ${instalacao.impressora}`} botao="Salvar" fechar={fechar} enviar={enviar}>
       <CamposDeLugar contrato={contrato} valor={lugar} mudar={setLugar} />
-      {fixo && (
-        <Campo
-          rotulo="Valor mensal (R$)"
-          nome="valorMensalCentavos"
-          inputMode="decimal"
-          dica="Vale para as próximas cobranças"
-          value={valor}
-          mudar={setValor}
-        />
-      )}
+      <CamposDeCondicoes modalidade={contrato.modalidade} valores={condicoes} mudar={setCondicoes} />
+      <p className="text-sm text-suave sm:col-span-2">O novo valor vale para as próximas cobranças.</p>
     </JanelaDeAcao>
   )
 }
@@ -189,7 +171,7 @@ export function ReajustarContrato({ contrato, fechar }: Props) {
       />
       <Campo rotulo="Data do reajuste" nome="data" type="date" value={data} mudar={setData} />
       <p className="text-sm text-suave sm:col-span-2">
-        Aumenta os valores mensais, o mínimo e os preços por página. Cobranças já geradas não mudam.
+        Aumenta o valor mensal e os preços por página de cada impressora. Cobranças já geradas não mudam.
       </p>
     </JanelaDeAcao>
   )

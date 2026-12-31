@@ -4,7 +4,6 @@ import { competenciaDe } from '../dominio/data'
 import { competencia, contadores, dataObrigatoria, dataOpcional, inteiro, textoOpcional } from './campos'
 
 const condicoesPaginas = z.object({
-  valorMinimoCentavos: inteiro('Valor mínimo'),
   franquiaPb: inteiro('Franquia P&B'),
   franquiaCor: inteiro('Franquia colorida'),
   precoPb: inteiro('Preço da página P&B', 10_000_000),
@@ -16,7 +15,6 @@ const termos = {
   diaVencimento: inteiro('Dia do vencimento')
     .min(1, 'O dia do vencimento vai de 1 a 31')
     .max(31, 'O dia do vencimento vai de 1 a 31'),
-  paginas: condicoesPaginas.nullable(),
   observacoes: textoOpcional(2000),
 }
 
@@ -33,8 +31,6 @@ export const esquemaContrato = z
   .superRefine((c, contexto) => {
     const erro = (campo: string, message: string) =>
       contexto.addIssue({ code: 'custom', path: [campo], message })
-    if ((c.modalidade === 'paginas') !== (c.paginas !== null))
-      erro('modalidade', 'As condições por página só valem para contratos por páginas')
     if (c.vigenciaAte && c.vigenciaAte <= c.inicio)
       erro('vigenciaAte', 'O fim da vigência deve ser depois do início')
     if (c.primeiraCompetencia < competenciaDe(c.inicio))
@@ -45,6 +41,7 @@ const condicoesInstalacao = {
   enderecoId: z.uuid().nullable(),
   setor: textoOpcional(80),
   valorMensalCentavos: inteiro('Valor mensal'),
+  paginas: condicoesPaginas.nullable(),
 }
 export const esquemaCondicoesInstalacao = z.object(condicoesInstalacao)
 export const esquemaInstalacao = z.object({
