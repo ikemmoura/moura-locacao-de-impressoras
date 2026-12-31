@@ -37,7 +37,6 @@ const instalacao = (parte: Partial<DadosInstalacao> = {}): DadosInstalacao => ({
 const retirada = (parte: Partial<DadosRetirada> = {}): DadosRetirada => ({
   retiradaEm: '2026-05-10',
   contadorFinal: 500,
-  destino: 'disponivel',
   ...parte,
 })
 
@@ -54,10 +53,10 @@ beforeEach(() => {
   const doModelo = { modeloId: 'm1', marca: 'HP', modelo: 'M1' } as Impressora
   const impressoras = new ImpressorasEmMemoria([
     { ...doModelo, id: 'p1', numeroSerie: 'S1', status: 'disponivel' },
-    { ...doModelo, id: 'quebrada', numeroSerie: 'S2', status: 'manutencao' },
+    { ...doModelo, id: 'vendida', numeroSerie: 'S2', status: 'baixada' },
   ])
   const modelo = { id: 'm1', marca: 'HP', modelo: 'M1', observacoes: null }
-  modelos = new ModelosEmMemoria(impressoras, [{ ...modelo, quantidade: 3 }])
+  modelos = new ModelosEmMemoria(impressoras, [{ ...modelo, quantidade: 2 }])
   repositorio = new ContratosEmMemoria()
   leituras = new LeiturasEmMemoria(() => repositorio.itens.flatMap((c) => c.instalacoes))
   contratos = new CasosDeUsoContratos(
@@ -102,7 +101,7 @@ describe('instalar', () => {
     expect(repositorio.statusGravados).toEqual(['locada'])
     expect(repositorio.auditorias.at(-1)).toMatchObject({ acao: 'instalar', entidadeId: id })
   })
-  test('recusa impressora ocupada, em manutenção ou com data antes do contrato', async () => {
+  test('recusa impressora ocupada, baixada ou com data antes do contrato', async () => {
     const { id } = await comImpressora()
     const casos: [Partial<DadosInstalacao>, string][] = [
       [{}, 'numeroSerie'],
@@ -120,7 +119,7 @@ describe('instalar', () => {
     expect(repositorio.novas).toMatchObject([
       { modeloId: 'm1', numeroSerie: 'S9', marca: 'HP', status: 'locada' },
     ])
-    modelos.itens[0]!.quantidade = 2
+    modelos.itens[0]!.quantidade = 1
     await expect(contratos.instalar(ator, id, instalacao({ numeroSerie: 'S10' }))).rejects.toThrow(
       'aumente a quantidade',
     )
@@ -140,12 +139,12 @@ describe('instalar', () => {
 describe('retirar', () => {
   test('guarda o contador final e libera a impressora', async () => {
     const { id, instalada } = await comImpressora()
-    const depois = await contratos.retirar(ator, id, instalada, retirada({ destino: 'manutencao' }))
+    const depois = await contratos.retirar(ator, id, instalada, retirada())
     expect(depois.instalacoes[0]).toMatchObject({
       retiradaEm: '2026-05-10',
       contadorFinal: 500,
     })
-    expect(repositorio.statusGravados.at(-1)).toBe('manutencao')
+    expect(repositorio.statusGravados.at(-1)).toBe('disponivel')
     await expect(contratos.retirar(ator, id, instalada, retirada())).rejects.toMatchObject({
       tipo: 'nao-encontrado',
     })

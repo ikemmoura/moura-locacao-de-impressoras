@@ -12,7 +12,6 @@ test('permissões por perfil', () => {
   expect(podeEditar('tecnico', 'impressoras')).toBe(true)
   expect(podeEditar('tecnico', 'clientes')).toBe(false)
   expect(podeEditar('tecnico', 'estoque')).toBe(true)
-  expect(podeEditar('tecnico', 'manutencoes')).toBe(true)
 })
 test('mudanças que tirariam o próprio acesso', () => {
   const eu: Usuario = { id: '1', email: 'a@x.com', nome: 'A', papel: 'admin', ativo: true }

@@ -17,13 +17,12 @@ export const nomeDoModelo = ({ marca, modelo }: Pick<DadosModelo, 'marca' | 'mod
 /** "HP M402" e "hp m402" são o mesmo modelo. */
 export const chaveDoModelo = (m: Pick<DadosModelo, 'marca' | 'modelo'>) => normalizar(nomeDoModelo(m))
 
-export const comSerie = ({ contagem }: Modelo) => contagem.disponivel + contagem.locada + contagem.manutencao
+export const comSerie = ({ contagem }: Modelo) => contagem.disponivel + contagem.locada
 
 /** As que ainda estão só na quantidade. */
 export const semSerie = (m: Modelo) => m.quantidade - comSerie(m)
 
-export const disponiveis = ({ quantidade, contagem }: Modelo) =>
-  quantidade - contagem.locada - contagem.manutencao
+export const disponiveis = ({ quantidade, contagem }: Modelo) => quantidade - contagem.locada
 
 /** Planilha com uma linha por máquina: soma as linhas do mesmo modelo. */
 export function juntarModelos(linhas: DadosModelo[]): DadosModelo[] {

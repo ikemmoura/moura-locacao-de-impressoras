@@ -1,6 +1,6 @@
 # Arquitetura
 
-Sistema interno da Moura para clientes, impressoras, contratos, finanças, estoque e manutenção. Este documento explica como as partes se encaixam e onde colocar código novo.
+Sistema interno da Moura para clientes, impressoras, contratos, finanças e estoque. Este documento explica como as partes se encaixam e onde colocar código novo.
 
 ## 1. Visão geral
 
@@ -97,8 +97,8 @@ Organizado por funcionalidade. Uma funcionalidade nunca importa outra; o que é 
 ```mermaid
 flowchart TB
   app["app<br/>menu, rotas e tela de entrada"]
-  app --> painel & clientes & impressoras & contratos & leituras & cobrancas & despesas & estoque & manutencao & importacao & usuarios
-  painel & clientes & impressoras & contratos & leituras & cobrancas & despesas & estoque & manutencao & importacao & usuarios --> comp["compartilhado<br/>API, sessão, botões, tabelas"]
+  app --> painel & clientes & impressoras & contratos & leituras & cobrancas & despesas & estoque & importacao & usuarios
+  painel & clientes & impressoras & contratos & leituras & cobrancas & despesas & estoque & importacao & usuarios --> comp["compartilhado<br/>API, sessão, botões, tabelas"]
   comp --> shared["shared<br/>mesmas regras do backend"]
   app --> marca["marca<br/>logo e fita"]
 ```
@@ -119,9 +119,6 @@ erDiagram
   CONTRATO_IMPRESSORAS ||--o{ COBRANCA_IMPRESSORAS : "uma vez por mês"
   DESPESAS_FIXAS |o--o{ CONTAS : lança
   PRODUTOS ||--o{ MOVIMENTOS_ESTOQUE : movimenta
-  IMPRESSORAS ||--o{ MANUTENCOES : recebe
-  CONTRATO_IMPRESSORAS |o--o{ MANUTENCOES : "aberta em"
-  MANUTENCOES |o--o{ MOVIMENTOS_ESTOQUE : "usa peças"
   IMPRESSORAS |o--o{ MOVIMENTOS_ESTOQUE : "recebe toner"
   USUARIOS ||--o{ LOG_AUDITORIA : gera
   CONTRATOS {
@@ -169,11 +166,6 @@ erDiagram
     int custo_centavos
     text devolucao_de UK
   }
-  MANUTENCOES {
-    int numero UK
-    text status
-    int custo_servico_centavos
-  }
   MODELOS {
     text chave UK
     int adquiridas
@@ -184,9 +176,9 @@ erDiagram
   }
 ```
 
-O próprio banco impede o que mais daria prejuízo: a mesma impressora em dois contratos, o mesmo mês cobrado duas vezes (cobrança ou despesa fixa), estoque negativo e dois chamados abertos para a mesma impressora.
+O próprio banco impede o que mais daria prejuízo: a mesma impressora em dois contratos, o mesmo mês cobrado duas vezes (cobrança ou despesa fixa) e estoque negativo.
 
-**Modelo e máquina:** o cadastro é do modelo, com a quantidade. Uma linha em `impressoras` é uma máquina com número de série e nasce na primeira instalação em um contrato, ou em "Informar número de série", na página do modelo. Só ela pode ter leituras, chamados e toner. As máquinas sem número contam como disponíveis. Um número novo é recusado quando toda a quantidade já tem número. Um número conhecido reaproveita a máquina, com o histórico. A regra está em `shared/dominio/modelo.ts`.
+**Modelo e máquina:** o cadastro é do modelo, com a quantidade. Uma linha em `impressoras` é uma máquina com número de série e nasce na primeira instalação em um contrato, ou em "Informar número de série", na página do modelo. Só ela pode ter leituras e toner. As máquinas sem número contam como disponíveis. Um número novo é recusado quando toda a quantidade já tem número. Um número conhecido reaproveita a máquina, com o histórico. A regra está em `shared/dominio/modelo.ts`.
 
 ## 6. Do contrato ao recebimento
 
@@ -239,30 +231,21 @@ As regras, em `shared/dominio/despesa.ts`:
 - **Cancelar uma conta** vale só para aquele mês, e a rotina não a lança de novo.
 - **A rotina pode falhar ou repetir** sem duplicar contas. O que ela faz fica na auditoria sem usuário.
 
-## 8. Estoque e manutenção
+## 8. Estoque
 
 ```mermaid
 flowchart TB
   compra["Compra"] -->|"soma e refaz<br/>o custo médio"| saldo[("Saldo do produto")]
   contagem["Contagem da prateleira"] -->|acerta a diferença| saldo
-  saldo -->|toner entregue| saida["Saída para<br/>uma impressora"]
-  saldo -->|usar peça| chamado["Chamado aberto"]
+  saldo -->|toner ou peça| saida["Saída para<br/>uma impressora"]
   saldo -->|chegou no mínimo| aviso["Aviso no Painel<br/>e na lista"]
   saida -->|devolver| saldo
-  chamado -->|devolver peça| saldo
-  chamado -->|concluir| concluido["Chamado concluído<br/>peças + serviço"]
-  concluido -->|reabrir| chamado
-  saida --> custo["Custo da impressora"]
-  concluido --> custo
 ```
 
-As regras, em `shared/dominio/estoque.ts` e `manutencao.ts`:
+As regras, em `shared/dominio/estoque.ts`:
 
 - **Saldo:** só muda por movimento, nunca digitado. Corrigir é contar a prateleira ou devolver a saída, e tudo fica no histórico.
 - **Custo:** é a média das compras. Cada saída guarda o custo do dia, então uma compra mais cara não altera o passado.
-- **Peça de chamado:** volta ao estoque só pelo próprio chamado, e ele só é cancelado sem peças.
-- **Impressora no cliente:** continua locada durante o conserto. As outras ficam em manutenção até a conclusão, quando voltam a ficar disponíveis ou são baixadas.
-- **Custo da impressora:** toner e peças que saíram para ela, mais o serviço dos chamados concluídos.
 - **Compra não lança despesa:** a nota do fornecedor é cadastrada em Despesas.
 
 ## 9. Testes

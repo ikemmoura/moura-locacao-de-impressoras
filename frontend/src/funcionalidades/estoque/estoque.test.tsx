@@ -27,11 +27,9 @@ const saida = {
   custoCentavos: 12_000,
   data: '2026-05-10',
   impressoraId: 'i1',
-  manutencaoId: null,
   devolucaoDe: null,
   observacao: null,
   impressora: 'HP M402, série S1',
-  manutencaoNumero: null,
   devolvido: false,
 }
 const hp = { id: 'i1', marca: 'HP', modelo: 'M402', numeroSerie: 'S1' }
@@ -112,16 +110,14 @@ test('a contagem envia o total da prateleira e mostra a recusa da API', async ()
   expect(screen.getByLabelText('Quantidade contada').getAttribute('aria-invalid')).toBe('true')
   expect(chamadas.find((c) => c.metodo === 'POST')?.corpo).toMatchObject({ contado: 2 })
 })
-test('só devolve saída avulsa que ainda não voltou', async () => {
+test('só devolve saída que ainda não voltou', async () => {
   const chamadas = abrirProduto({ 'POST /estoque/movimentos/m1/devolucao': toner }, [
     saida,
     { ...saida, id: 'm2', devolvido: true },
-    { ...saida, id: 'm3', manutencaoId: 'c1', manutencaoNumero: 7 },
     { ...saida, id: 'm4', tipo: 'entrada', quantidade: 3, impressora: null },
   ])
-  expect(await screen.findByText(/chamado 7/)).toBeTruthy()
+  expect(await screen.findByText('+3')).toBeTruthy()
   expect(screen.getAllByRole('button', { name: 'Devolver' })).toHaveLength(1)
-  expect(screen.getByText('+3')).toBeTruthy()
   await clicar('Devolver')
   await waitFor(() => expect(chamadas.some((c) => c.metodo === 'POST')).toBe(true))
 })

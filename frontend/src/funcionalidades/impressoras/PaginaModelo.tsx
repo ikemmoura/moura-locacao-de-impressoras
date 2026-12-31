@@ -64,7 +64,6 @@ function Resumo({ modelo: m }: { modelo: Modelo }) {
         <Termo nome="Total">{m.quantidade}</Termo>
         <Termo nome="Disponíveis">{disponiveis(m)}</Termo>
         <Termo nome="Locadas">{m.contagem.locada}</Termo>
-        <Termo nome="Em manutenção">{m.contagem.manutencao}</Termo>
         {m.contagem.baixada > 0 && <Termo nome="Baixadas, fora do total">{m.contagem.baixada}</Termo>}
       </dl>
       {m.observacoes && <p className="mt-4 whitespace-pre-wrap text-suave">{m.observacoes}</p>}
@@ -111,8 +110,8 @@ function Maquinas({ modelo, abrir, identificar }: PropsMaquinas) {
           </>
         ) : (
           <Vazio>
-            Nenhum ainda. O número é informado ao instalar a impressora em um contrato, ou aqui se ela
-            precisar de conserto antes.
+            Nenhum ainda. O número é informado ao instalar a impressora em um contrato, ou aqui, se você
+            quiser registrar antes.
           </Vazio>
         ))}
     </section>

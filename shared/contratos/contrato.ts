@@ -63,7 +63,6 @@ export const esquemaInstalacao = z.object({
 export const esquemaRetirada = z.object({
   retiradaEm: dataObrigatoria('Informe a data da retirada'),
   contadorFinal: contador,
-  destino: z.enum(['disponivel', 'manutencao']),
 })
 
 export const esquemaEncerramento = z.object({

@@ -27,8 +27,8 @@ beforeEach(async () => {
 })
 const comprar = (quantidade: number, custoCentavos = 10_000) =>
   casos.comprar(tecnico, id, { quantidade, custoCentavos, ...naData })
-const retirar = (quantidade: number, impressoraId: string | null = null, manutencaoId?: string) =>
-  casos.retirar(tecnico, id, { quantidade, impressoraId, ...naData }, manutencaoId)
+const retirar = (quantidade: number, impressoraId: string | null = null) =>
+  casos.retirar(tecnico, id, { quantidade, impressoraId, ...naData })
 
 test('produto começa zerado, e editar não mexe em saldo nem custo', async () => {
   expect(await casos.buscar(tecnico, id)).toMatchObject({ saldo: 0, custoCentavos: 0 })
@@ -63,7 +63,7 @@ test('contagem grava só a diferença', async () => {
   expect(repositorio.registrados.at(-1)).toMatchObject({ tipo: 'contagem', quantidade: -2 })
   await expect(contar(3)).rejects.toMatchObject({ campo: 'contado' })
 })
-test('devolver desfaz a saída; compra não se devolve e peça de chamado volta só por ele', async () => {
+test('devolver desfaz a saída, mas compra não se devolve', async () => {
   await comprar(3)
   const [compra] = repositorio.registrados
   await retirar(2)
@@ -71,10 +71,6 @@ test('devolver desfaz a saída; compra não se devolve e peça de chamado volta 
   expect(await casos.devolver(tecnico, saida.id)).toMatchObject({ saldo: 3 })
   expect(repositorio.registrados.at(-1)).toMatchObject({ tipo: 'devolucao', devolucaoDe: saida.id })
   await expect(casos.devolver(tecnico, compra!.id)).rejects.toMatchObject({ tipo: 'nao-encontrado' })
-  await retirar(1, null, 'm1')
-  const doChamado = repositorio.registrados.at(-1)!
-  await expect(casos.devolver(tecnico, doChamado.id)).rejects.toMatchObject({ tipo: 'conflito' })
-  expect(await casos.devolver(tecnico, doChamado.id, 'm1')).toMatchObject({ saldo: 3 })
 })
 test('lista, histórico e produto inexistente', async () => {
   await comprar(1)

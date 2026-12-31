@@ -43,7 +43,7 @@ const epson = {
   marca: 'Epson',
   modelo: 'L15150',
   quantidade: 5,
-  contagem: { disponivel: 1, locada: 2, manutencao: 0, baixada: 0 },
+  contagem: { disponivel: 1, locada: 2, baixada: 0 },
 }
 const rotasDeModelo = {
   'GET /modelos': pagina([epson]),
@@ -166,10 +166,7 @@ test('retira exigindo o contador final', async () => {
   await userEvent.type(screen.getByLabelText('Contador final'), '1.200')
   await clicar('Retirar')
   await janelaFechou()
-  expect(chamadas.find((c) => c.metodo === 'POST')!.corpo).toMatchObject({
-    destino: 'disponivel',
-    contadorFinal: 1200,
-  })
+  expect(chamadas.find((c) => c.metodo === 'POST')!.corpo).toMatchObject({ contadorFinal: 1200 })
 })
 test('muda o valor mensal e o setor de uma impressora', async () => {
   const chamadas = abrirContrato(

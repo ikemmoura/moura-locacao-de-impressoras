@@ -26,7 +26,6 @@ afterAll(() => proxy?.dispose())
 beforeEach(async () => {
   for (const t of [
     'movimentos_estoque',
-    'manutencoes',
     'produtos',
     'contas',
     'despesas_fixas',

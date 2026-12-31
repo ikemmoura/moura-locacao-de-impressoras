@@ -12,7 +12,7 @@ const hp = {
   modelo: 'M402',
   quantidade: 10,
   observacoes: null,
-  contagem: { disponivel: 1, locada: 4, manutencao: 2, baixada: 0 },
+  contagem: { disponivel: 3, locada: 4, baixada: 0 },
 }
 const maquina = {
   id: 'i1',
@@ -46,11 +46,11 @@ function abrirModelo(modelo: object = hp, rotas = {}, maquinas: object[] = [maqu
   return chamadas
 }
 
-test('a lista mostra total, locadas, em manutenção e disponíveis de cada modelo', async () => {
+test('a lista mostra total, locadas e disponíveis de cada modelo', async () => {
   simularApi({ 'GET /modelos': pagina([hp]) })
   renderizar(<PaginaImpressoras />)
   const linha = (await screen.findByText('HP M402')).closest('tr')!
-  expect([...linha.querySelectorAll('td')].slice(1).map((c) => c.textContent)).toEqual(['10', '4', '2', '4'])
+  expect([...linha.querySelectorAll('td')].slice(1).map((c) => c.textContent)).toEqual(['10', '4', '6'])
 })
 test('cadastra o modelo com a quantidade, sem número de série', async () => {
   const chamadas = simularApi({ 'GET /modelos': pagina([]), 'POST /modelos': hp })

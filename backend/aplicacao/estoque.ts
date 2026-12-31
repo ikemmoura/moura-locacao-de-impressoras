@@ -71,8 +71,8 @@ export class CasosDeUsoEstoque {
     return this.movimentar(ator, await this.buscar(ator, id), { tipo: 'entrada', ...dados })
   }
 
-  /** Tira do estoque, para uma impressora ou não. `manutencaoId` liga a saída ao chamado. */
-  async retirar(ator: Usuario, id: string, dados: DadosSaida, manutencaoId: string | null = null) {
+  /** Tira do estoque, para uma impressora ou não. */
+  async retirar(ator: Usuario, id: string, dados: DadosSaida): Promise<Produto> {
     const produto = await this.buscar(ator, id)
     if (dados.quantidade > produto.saldo)
       throw new ErroAplicacao('conflito', `Só há ${produto.saldo} em estoque`, 'quantidade')
@@ -82,7 +82,6 @@ export class CasosDeUsoEstoque {
       ...dados,
       tipo: 'saida',
       quantidade: -dados.quantidade,
-      manutencaoId,
     })
   }
 
@@ -94,13 +93,11 @@ export class CasosDeUsoEstoque {
     return this.movimentar(ator, produto, { tipo: 'contagem', quantidade, ...dados })
   }
 
-  /** Desfaz uma saída inteira, pelo mesmo custo. As de um chamado só são desfeitas por ele. */
-  async devolver(ator: Usuario, movimentoId: string, manutencaoId: string | null = null): Promise<Produto> {
+  /** Desfaz uma saída inteira, pelo mesmo custo. */
+  async devolver(ator: Usuario, movimentoId: string): Promise<Produto> {
     exigirPermissao(ator, 'estoque')
     const saida = await this.estoque.buscarMovimento(movimentoId)
     if (saida?.tipo !== 'saida') throw new ErroAplicacao('nao-encontrado', 'Saída não encontrada')
-    if (saida.manutencaoId !== manutencaoId)
-      throw new ErroAplicacao('conflito', 'Esta peça é de um chamado. Devolva por ele.')
     const { id, quantidade, custoCentavos, impressoraId, produtoId } = saida
     return this.movimentar(ator, await this.buscar(ator, produtoId), {
       tipo: 'devolucao',
@@ -108,7 +105,6 @@ export class CasosDeUsoEstoque {
       custoCentavos,
       data: this.hoje(),
       impressoraId,
-      manutencaoId,
       devolucaoDe: id,
     })
   }
@@ -118,7 +114,6 @@ export class CasosDeUsoEstoque {
     const movimento: Movimento = {
       custoCentavos: antes.custoCentavos,
       impressoraId: null,
-      manutencaoId: null,
       devolucaoDe: null,
       observacao: null,
       ...novo,

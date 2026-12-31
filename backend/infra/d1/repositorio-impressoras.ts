@@ -75,10 +75,10 @@ export class RepositorioImpressorasD1 implements RepositorioImpressoras {
       db.select({ status: impressoras.status, total: count() }).from(impressoras).groupBy(impressoras.status),
       db.select({ adquiridas: sum(modelos.adquiridas).mapWith(Number) }).from(modelos),
     ])
-    const contagem: ContagemPorStatus = { disponivel: 0, locada: 0, manutencao: 0, baixada: 0 }
+    const contagem: ContagemPorStatus = { disponivel: 0, locada: 0, baixada: 0 }
     for (const { status, total } of linhas) contagem[status] = total
-    const { locada, manutencao, baixada } = contagem
-    return { ...contagem, disponivel: (total?.adquiridas ?? 0) - locada - manutencao - baixada }
+    const { locada, baixada } = contagem
+    return { ...contagem, disponivel: (total?.adquiridas ?? 0) - locada - baixada }
   }
 
   async inserir(impressora: Impressora, auditoria: RegistroAuditoria) {

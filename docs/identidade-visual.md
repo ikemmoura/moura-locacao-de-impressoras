@@ -17,7 +17,7 @@ Retiradas da própria logo. Os valores ficam em `frontend/src/app/estilo.css`.
 | Violeta claro | `#EEEAFA` | Derivada            | Fundo de avisos                              |
 | Azul seta     | `#00AEFF` | Setas               | Foco e ícone ativo; nunca texto sobre branco |
 | Vermelho fita | `#FB0103` | Fita                | Só na fita                                   |
-| Laranja fita  | `#FE8F0B` | Fita                | Fita e status "em manutenção"                |
+| Laranja fita  | `#FE8F0B` | Fita                | Só na fita                                   |
 | Amarelo fita  | `#FED707` | Fita                | Só na fita                                   |
 | Verde fita    | `#12A901` | Fita                | Fita e status "disponível"                   |
 | Petróleo fita | `#026185` | Fita                | Só na fita                                   |

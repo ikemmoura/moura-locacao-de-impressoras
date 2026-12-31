@@ -7,7 +7,6 @@ import { CasosDeUsoDespesasFixas } from './aplicacao/despesas-fixas'
 import { CasosDeUsoEstoque } from './aplicacao/estoque'
 import { CasosDeUsoImpressoras } from './aplicacao/impressoras'
 import { CasosDeUsoLeituras } from './aplicacao/leituras'
-import { CasosDeUsoManutencoes } from './aplicacao/manutencoes'
 import { CasosDeUsoModelos } from './aplicacao/modelos'
 import { CasosDeUsoPainel } from './aplicacao/painel'
 import { RotinaDiaria } from './aplicacao/rotina-diaria'
@@ -23,7 +22,6 @@ import { RepositorioDespesasFixasD1 } from './infra/d1/repositorio-despesas-fixa
 import { RepositorioEstoqueD1 } from './infra/d1/repositorio-estoque'
 import { RepositorioImpressorasD1 } from './infra/d1/repositorio-impressoras'
 import { RepositorioLeiturasD1 } from './infra/d1/repositorio-leituras'
-import { RepositorioManutencoesD1 } from './infra/d1/repositorio-manutencoes'
 import { RepositorioModelosD1 } from './infra/d1/repositorio-modelos'
 import { RepositorioUsuariosD1 } from './infra/d1/repositorio-usuarios'
 import { criarCarteiro } from './infra/email/cloudflare-email'
@@ -54,7 +52,6 @@ export function montarSistema(env: Ambiente) {
   const contas = new RepositorioContasD1(banco)
   const despesasFixas = new RepositorioDespesasFixasD1(banco)
   const produtos = new RepositorioEstoqueD1(banco)
-  const manutencoes = new RepositorioManutencoesD1(banco)
   const estoque = new CasosDeUsoEstoque(produtos, impressoras, novoId, hoje)
 
   return criarApp({
@@ -68,8 +65,7 @@ export function montarSistema(env: Ambiente) {
     contas: new CasosDeUsoContas(contas, novoId, hoje),
     despesasFixas: new CasosDeUsoDespesasFixas(despesasFixas, novoId, hoje),
     estoque,
-    manutencoes: new CasosDeUsoManutencoes(manutencoes, impressoras, estoque, novoId, hoje),
-    painel: new CasosDeUsoPainel(clientes, impressoras, cobrancas, contas, manutencoes, produtos, hoje),
+    painel: new CasosDeUsoPainel(clientes, impressoras, cobrancas, contas, produtos, hoje),
     autenticar: (requisicao) =>
       autenticarPeloAccess(requisicao, {
         dominioDoTime: env.ACCESS_TEAM_DOMAIN,

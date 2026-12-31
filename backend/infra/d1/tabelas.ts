@@ -5,7 +5,6 @@ import { FORMAS_PAGAMENTO, STATUS_PAGAMENTO } from '../../../shared/dominio/paga
 import { CATEGORIAS_DESPESA } from '../../../shared/dominio/despesa'
 import { CATEGORIAS_PRODUTO, TIPOS_MOVIMENTO } from '../../../shared/dominio/estoque'
 import { STATUS_IMPRESSORA } from '../../../shared/dominio/impressora'
-import { STATUS_MANUTENCAO } from '../../../shared/dominio/manutencao'
 import { PAPEIS } from '../../../shared/dominio/usuario'
 
 const id = () => text().primaryKey()
@@ -285,33 +284,6 @@ export const produtos = sqliteTable(
   () => [check('produtos_saldo', sql`saldo >= 0`)],
 )
 
-export const manutencoes = sqliteTable(
-  'manutencoes',
-  {
-    id: id(),
-    numero: integer().notNull().unique(),
-    impressoraId: text('impressora_id')
-      .notNull()
-      .references(() => impressoras.id),
-    instalacaoId: text('instalacao_id').references(() => contratoImpressoras.id),
-    problema: text().notNull(),
-    abertaEm: text('aberta_em').notNull(),
-    status: text({ enum: STATUS_MANUTENCAO }).notNull(),
-    concluidaEm: text('concluida_em'),
-    solucao: text(),
-    custoServicoCentavos: integer('custo_servico_centavos'),
-    motivoCancelamento: text('motivo_cancelamento'),
-    criadoEm: criadoEm(),
-  },
-  (t) => [
-    index('manutencoes_impressora').on(t.impressoraId),
-    // Um chamado aberto por impressora.
-    uniqueIndex('manutencoes_aberta')
-      .on(t.impressoraId)
-      .where(sql`status = 'aberta'`),
-  ],
-)
-
 export const movimentosEstoque = sqliteTable(
   'movimentos_estoque',
   {
@@ -326,7 +298,6 @@ export const movimentosEstoque = sqliteTable(
     custoCentavos: integer('custo_centavos').notNull(),
     data: text().notNull(),
     impressoraId: text('impressora_id').references(() => impressoras.id),
-    manutencaoId: text('manutencao_id').references(() => manutencoes.id),
     /** Uma saída só pode ser devolvida uma vez. */
     devolucaoDe: text('devolucao_de').unique(),
     observacao: text(),
@@ -335,7 +306,6 @@ export const movimentosEstoque = sqliteTable(
     index('movimentos_estoque_produto').on(t.produtoId, t.data),
     index('movimentos_estoque_ordem').on(t.ordem),
     index('movimentos_estoque_impressora').on(t.impressoraId),
-    index('movimentos_estoque_manutencao').on(t.manutencaoId),
   ],
 )
 

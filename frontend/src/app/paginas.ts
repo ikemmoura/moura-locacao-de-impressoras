@@ -9,7 +9,6 @@ import {
   UserCog,
   Users,
   Wallet,
-  Wrench,
   type LucideIcon,
 } from 'lucide-react'
 import type { ComponentType } from 'react'
@@ -26,8 +25,6 @@ import { PaginaImportacao } from '../funcionalidades/importacao/PaginaImportacao
 import { PaginaImpressoras } from '../funcionalidades/impressoras/PaginaImpressoras'
 import { PaginaModelo } from '../funcionalidades/impressoras/PaginaModelo'
 import { PaginaLeituras } from '../funcionalidades/leituras/PaginaLeituras'
-import { PaginaManutencao } from '../funcionalidades/manutencao/PaginaManutencao'
-import { PaginaManutencoes } from '../funcionalidades/manutencao/PaginaManutencoes'
 import { PaginaPainel } from '../funcionalidades/painel/PaginaPainel'
 import { PaginaUsuarios } from '../funcionalidades/usuarios/PaginaUsuarios'
 import { SeloDeAvisos } from './SeloDeAvisos'
@@ -58,7 +55,6 @@ export const PAGINAS: PaginaDoSistema[] = [
     area: 'despesas',
     Selo: SeloDeAvisos,
   },
-  { rota: '/manutencoes', nome: 'Manutenção', Icone: Wrench, Pagina: PaginaManutencoes, area: 'manutencoes' },
   { rota: '/estoque', nome: 'Estoque', Icone: Package, Pagina: PaginaEstoque, area: 'estoque' },
   { rota: '/importar', nome: 'Importar', Icone: FileUp, Pagina: PaginaImportacao, area: 'importacao' },
   { rota: '/usuarios', nome: 'Usuários', Icone: UserCog, Pagina: PaginaUsuarios, area: 'usuarios' },
@@ -68,7 +64,6 @@ export const PAGINAS: PaginaDoSistema[] = [
 export const PAGINAS_INTERNAS: Pick<PaginaDoSistema, 'rota' | 'Pagina' | 'area'>[] = [
   { rota: '/impressoras/:id', Pagina: PaginaModelo },
   { rota: '/contratos/:id', Pagina: PaginaContrato, area: 'contratos' },
-  { rota: '/manutencoes/:id', Pagina: PaginaManutencao, area: 'manutencoes' },
   { rota: '/estoque/:id', Pagina: PaginaProduto, area: 'estoque' },
   { rota: '/despesas/fixas', Pagina: PaginaDespesasFixas, area: 'despesas' },
 ]

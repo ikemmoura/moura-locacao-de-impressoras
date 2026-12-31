@@ -9,7 +9,6 @@ import { rotasDespesasFixas } from './rotas/despesas-fixas'
 import { rotasEstoque } from './rotas/estoque'
 import { rotasImpressoras } from './rotas/impressoras'
 import { rotasLeituras } from './rotas/leituras'
-import { rotasManutencoes } from './rotas/manutencoes'
 import { rotasModelos } from './rotas/modelos'
 import { rotasUsuarios } from './rotas/usuarios'
 import type { AmbienteHttp, Dependencias } from './tipos'
@@ -49,7 +48,6 @@ export function criarApp(casos: Dependencias) {
   app.route('/contas', rotasContas(casos.contas))
   app.route('/despesas-fixas', rotasDespesasFixas(casos.despesasFixas))
   app.route('/estoque', rotasEstoque(casos.estoque))
-  app.route('/manutencoes', rotasManutencoes(casos.manutencoes))
   app.route('/usuarios', rotasUsuarios(casos.usuarios))
 
   app.notFound((c) => c.json<RespostaErro>({ erro: 'Endereço não encontrado' }, 404))

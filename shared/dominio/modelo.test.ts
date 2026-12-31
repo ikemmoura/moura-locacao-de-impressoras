@@ -7,11 +7,11 @@ const hp: Modelo = {
   modelo: 'M402',
   quantidade: 10,
   observacoes: null,
-  contagem: { disponivel: 1, locada: 4, manutencao: 2, baixada: 3 },
+  contagem: { disponivel: 3, locada: 4, baixada: 3 },
 }
 
 test('disponíveis incluem as que ainda não têm número de série; baixadas não contam', () => {
-  expect([comSerie(hp), semSerie(hp), disponiveis(hp)]).toEqual([7, 3, 4])
+  expect([comSerie(hp), semSerie(hp), disponiveis(hp)]).toEqual([7, 3, 6])
 })
 test('junta linhas do mesmo modelo, sem diferenciar maiúsculas', () => {
   const linha = { marca: 'HP', modelo: 'M402', quantidade: 1, observacoes: null }

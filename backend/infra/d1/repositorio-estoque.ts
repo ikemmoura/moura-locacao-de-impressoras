@@ -11,7 +11,7 @@ import type {
 } from '../../aplicacao/portas'
 import type { Banco } from './banco'
 import { filtroDeBusca, textoDeBusca } from './busca'
-import { impressoras, manutencoes, modelos, movimentosEstoque, produtos } from './tabelas'
+import { impressoras, modelos, movimentosEstoque, produtos } from './tabelas'
 
 const NOME_REPETIDO = new ErroAplicacao('conflito', 'Já existe um produto com este nome', 'nome')
 const JA_DEVOLVIDA = new ErroAplicacao('conflito', 'Esta saída já foi devolvida')
@@ -87,13 +87,11 @@ export class RepositorioEstoqueD1 implements RepositorioEstoque {
           movimento: movimentosEstoque,
           impressora: sql<string | null>`${modelos.marca} || ' ' || ${modelos.modelo}
             || ', série ' || ${impressoras.numeroSerie}`.as('impressora'),
-          manutencaoNumero: manutencoes.numero,
           devolucaoId: sql<string | null>`${devolucao.id}`.as('devolucao_id'),
         })
         .from(movimentosEstoque)
         .leftJoin(impressoras, eq(impressoras.id, movimentosEstoque.impressoraId))
         .leftJoin(modelos, eq(modelos.id, impressoras.modeloId))
-        .leftJoin(manutencoes, eq(manutencoes.id, movimentosEstoque.manutencaoId))
         .leftJoin(devolucao, eq(devolucao.devolucaoDe, movimentosEstoque.id))
         .where(onde)
         .orderBy(desc(movimentosEstoque.data), desc(movimentosEstoque.ordem))
@@ -101,10 +99,9 @@ export class RepositorioEstoqueD1 implements RepositorioEstoque {
         .offset(pular),
       db.select({ total: count() }).from(movimentosEstoque).where(onde),
     ])
-    const itens = linhas.map(({ movimento, impressora, manutencaoNumero, devolucaoId }) => ({
+    const itens = linhas.map(({ movimento, impressora, devolucaoId }) => ({
       ...paraMovimento(movimento),
       impressora,
-      manutencaoNumero,
       devolvido: devolucaoId !== null,
     }))
     return { itens, total: totais[0]!.total }

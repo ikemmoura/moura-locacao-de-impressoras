@@ -6,7 +6,7 @@ import { lerCentavos } from '../../../../shared/dominio/dinheiro'
 import { disponiveis, nomeDoModelo, type Modelo } from '../../../../shared/dominio/modelo'
 import { api, ErroApi } from '../../compartilhado/api'
 import { lerCampo, lerContador } from '../../compartilhado/numeros'
-import { Campo, EscolhaComBusca, JanelaFormulario, Selecao } from '../../compartilhado/ui'
+import { Campo, EscolhaComBusca, JanelaFormulario } from '../../compartilhado/ui'
 import { CampoDeSerie } from './CampoDeSerie'
 import { CamposDeCondicoes } from './CamposDeCondicoes'
 import { CampoDeSetor } from './CampoDeSetor'
@@ -98,13 +98,11 @@ export function InstalarImpressora({ contrato, fechar }: Props) {
 
 export function RetirarImpressora({ contrato, instalacao, fechar }: PropsInstalacao) {
   const [retiradaEm, setData] = useState(hojeNoBrasil())
-  const [destino, setDestino] = useState<'disponivel' | 'manutencao'>('disponivel')
   const [contador, setContador] = useState('')
   const enviar = async () => {
     const contadorFinal = lerObrigatorio(contador, 'contadorFinal', 'Informe o contador final')
     return api(`/contratos/${contrato.id}/instalacoes/${instalacao.id}/retirada`, 'POST', {
       retiradaEm,
-      destino,
       contadorFinal,
     })
   }
@@ -117,16 +115,6 @@ export function RetirarImpressora({ contrato, instalacao, fechar }: PropsInstala
         dica="O mês é cobrado inteiro, a não ser que entre outra no mesmo setor"
         value={retiradaEm}
         mudar={setData}
-      />
-      <Selecao
-        rotulo="Vai para"
-        nome="destino"
-        valor={destino}
-        opcoes={[
-          ['disponivel', 'Estoque, disponível'],
-          ['manutencao', 'Manutenção'],
-        ]}
-        mudar={setDestino}
       />
       <CampoDeContador rotulo="Contador final" nome="contadorFinal" valor={contador} mudar={setContador} />
     </JanelaDeAcao>

@@ -4,7 +4,7 @@ import { hojeNoBrasil, somarDias } from '../../../../shared/dominio/data'
 import { renderizar, simularApi } from '../../compartilhado/testes'
 import { PaginaPainel } from './PaginaPainel'
 
-const zerado = { disponivel: 0, locada: 0, manutencao: 0, baixada: 0 }
+const zerado = { disponivel: 0, locada: 0, baixada: 0 }
 
 test('mostra os totais e liga às impressoras', async () => {
   simularApi({ 'GET /painel': { clientesAtivos: 9, impressoras: { ...zerado, disponivel: 3, locada: 4 } } })
@@ -25,7 +25,7 @@ test('mostra a falha da API', async () => {
   expect((await screen.findByRole('alert')).textContent).toMatch('Erro interno')
 })
 test('mostra os valores só quando a API os envia', async () => {
-  const impressoras = { disponivel: 0, locada: 0, manutencao: 0, baixada: 0 }
+  const impressoras = { disponivel: 0, locada: 0, baixada: 0 }
   const financeiro = { aReceberCentavos: 100_000, atrasadoCentavos: 30_000, recebidoCentavos: 0 }
   simularApi({ 'GET /painel': { clientesAtivos: 1, impressoras, financeiro } })
   const { unmount } = renderizar(<PaginaPainel />)
@@ -62,12 +62,11 @@ test('avisa das contas perto do vencimento, mas não ao técnico', async () => {
   expect(chamadas.map((c) => c.rota)).toEqual(['/painel'])
 })
 
-test('mostra os chamados abertos e os produtos acabando', async () => {
-  const resumo = { clientesAtivos: 1, impressoras: zerado, manutencoesAbertas: 3, produtosAcabando: 2 }
+test('mostra os produtos acabando', async () => {
+  const resumo = { clientesAtivos: 1, impressoras: zerado, produtosAcabando: 2 }
   simularApi({ 'GET /painel': resumo })
   renderizar(<PaginaPainel />, { papel: 'tecnico' })
-  expect((await screen.findByRole('link', { name: /Chamados abertos/ })).textContent).toMatch('3')
-  const acabando = screen.getByRole('link', { name: /Produtos acabando/ })
+  const acabando = await screen.findByRole('link', { name: /Produtos acabando/ })
   expect([acabando.textContent, acabando.getAttribute('href')]).toEqual([
     'Produtos acabando2',
     '/estoque?situacao=acabando',

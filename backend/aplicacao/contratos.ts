@@ -20,7 +20,7 @@ import {
 } from '../../shared/dominio/contrato'
 import { formatarCompetencia, formatarData } from '../../shared/dominio/data'
 import { contadorDePartida, descreverContador } from '../../shared/dominio/leitura'
-import { NOME_STATUS, type Impressora } from '../../shared/dominio/impressora'
+import { type Impressora } from '../../shared/dominio/impressora'
 import { nomeDoModelo } from '../../shared/dominio/modelo'
 import type { Usuario } from '../../shared/dominio/usuario'
 import { ErroAplicacao } from './erros'
@@ -134,7 +134,7 @@ export class CasosDeUsoContratos {
   ): Promise<ContratoDetalhado> {
     const contrato = await this.buscarAtivo(ator, id)
     const antes = instalada(contrato, instalacaoId)
-    const { retiradaEm, contadorFinal, destino } = dados
+    const { retiradaEm, contadorFinal } = dados
     if (retiradaEm <= antes.instaladaEm)
       throw invalido(`A impressora foi instalada em ${formatarData(antes.instaladaEm)}`, 'retiradaEm')
 
@@ -144,7 +144,7 @@ export class CasosDeUsoContratos {
     impedirSeCobrado(cobrancasAfetadasPeloFim(cobradas, retiradaEm, usoNovo))
 
     const depois = { ...antes, retiradaEm, contadorFinal }
-    await this.contratos.gravarInstalacao(depois, destino, auditoria(ator, 'retirar', id, depois))
+    await this.contratos.gravarInstalacao(depois, 'disponivel', auditoria(ator, 'retirar', id, depois))
     return this.buscar(ator, id)
   }
 
@@ -231,8 +231,7 @@ export class CasosDeUsoContratos {
     if (impressora.modeloId !== modeloId) recusar(`Este número de série é de uma ${nomeDoModelo(impressora)}`)
     if (await this.contratos.impressoraEstaInstalada(impressora.id))
       recusar('A impressora com este número de série já está em um contrato')
-    if (impressora.status === 'manutencao' || impressora.status === 'baixada')
-      recusar(`Esta impressora não pode ser instalada. Status: ${NOME_STATUS[impressora.status]}`)
+    if (impressora.status === 'baixada') recusar('Esta impressora foi baixada')
   }
 
   /** De valor fixo para páginas: o que foi impresso até aqui não pode ser cobrado. */

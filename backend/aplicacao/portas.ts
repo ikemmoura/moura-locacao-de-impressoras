@@ -19,12 +19,6 @@ import type {
 } from '../../shared/dominio/despesa'
 import type { CategoriaProduto, Movimento, MovimentoDetalhado, Produto } from '../../shared/dominio/estoque'
 import type { Leitura, LeituraDoMes } from '../../shared/dominio/leitura'
-import type {
-  Manutencao,
-  ManutencaoDetalhada,
-  ResumoManutencao,
-  StatusManutencao,
-} from '../../shared/dominio/manutencao'
 import type { Modelo, ModeloCadastrado } from '../../shared/dominio/modelo'
 import type { Usuario } from '../../shared/dominio/usuario'
 
@@ -45,7 +39,6 @@ export type RegistroAuditoria = {
     | 'pagar'
     | 'reabrir'
     | 'cancelar'
-    | 'concluir'
     | 'movimentar'
   entidade:
     | 'cliente'
@@ -58,7 +51,6 @@ export type RegistroAuditoria = {
     | 'conta'
     | 'produto'
     | 'modelo'
-    | 'manutencao'
   entidadeId: string | null
   dados: unknown
 }
@@ -191,26 +183,6 @@ export interface RepositorioEstoque {
   buscarMovimento(id: string): Promise<Movimento | undefined>
   /** Grava o movimento e atualiza o produto. Recusa saldo negativo e devolver duas vezes. */
   movimentar(movimento: Movimento, novoCusto: number, auditoria: RegistroAuditoria): Promise<void>
-}
-
-export interface RepositorioManutencoes {
-  listar(filtro: Recorte & { status?: StatusManutencao }): Promise<Listagem<ResumoManutencao>>
-  buscar(id: string): Promise<Manutencao | undefined>
-  detalhar(id: string): Promise<ManutencaoDetalhada | undefined>
-  contarAbertas(): Promise<number>
-  /** Instalação em que a impressora está agora, se estiver com um cliente. */
-  instalacaoAtual(impressoraId: string): Promise<string | undefined>
-  /** O número do chamado é definido na gravação. Grava também o status da impressora. */
-  inserir(
-    manutencao: Omit<Manutencao, 'numero'>,
-    statusImpressora: StatusImpressora,
-    auditoria: RegistroAuditoria,
-  ): Promise<void>
-  alterar(
-    manutencao: Manutencao,
-    statusImpressora: StatusImpressora,
-    auditoria: RegistroAuditoria,
-  ): Promise<void>
 }
 
 export type MensagemDeEmail = { para: string; assunto: string; texto: string }

@@ -1,10 +1,9 @@
-export const STATUS_IMPRESSORA = ['disponivel', 'locada', 'manutencao', 'baixada'] as const
+export const STATUS_IMPRESSORA = ['disponivel', 'locada', 'baixada'] as const
 export type StatusImpressora = (typeof STATUS_IMPRESSORA)[number]
 
 export const NOME_STATUS: Record<StatusImpressora, string> = {
   disponivel: 'Disponível',
   locada: 'Locada',
-  manutencao: 'Em manutenção',
   baixada: 'Baixada',
 }
 

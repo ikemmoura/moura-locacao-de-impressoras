@@ -10,7 +10,6 @@ import {
   idsEmSequencia,
   ImpressorasEmMemoria,
   LeiturasEmMemoria,
-  ManutencoesEmMemoria,
   ModelosEmMemoria,
   UsuariosEmMemoria,
   usuarioCom,
@@ -22,7 +21,6 @@ import { CasosDeUsoDespesasFixas } from '../aplicacao/despesas-fixas'
 import { CasosDeUsoEstoque } from '../aplicacao/estoque'
 import { CasosDeUsoImpressoras } from '../aplicacao/impressoras'
 import { CasosDeUsoLeituras } from '../aplicacao/leituras'
-import { CasosDeUsoManutencoes } from '../aplicacao/manutencoes'
 import { CasosDeUsoModelos } from '../aplicacao/modelos'
 import { CasosDeUsoPainel } from '../aplicacao/painel'
 import { CasosDeUsoUsuarios } from '../aplicacao/usuarios'
@@ -32,7 +30,6 @@ let clientes: ClientesEmMemoria
 let modelos: ModelosEmMemoria
 let impressoras: ImpressorasEmMemoria
 let produtos: EstoqueEmMemoria
-let manutencoes: ManutencoesEmMemoria
 let app: ReturnType<typeof criarApp>
 beforeEach(() => {
   clientes = new ClientesEmMemoria()
@@ -44,9 +41,7 @@ beforeEach(() => {
   const cobrancas = new CobrancasEmMemoria()
   const contas = new ContasEmMemoria()
   produtos = new EstoqueEmMemoria()
-  manutencoes = new ManutencoesEmMemoria(impressoras, produtos)
   const hoje = () => '2026-05-15'
-  const estoque = new CasosDeUsoEstoque(produtos, impressoras, idsEmSequencia(), hoje)
   app = criarApp({
     clientes: new CasosDeUsoClientes(clientes, contratos, idsEmSequencia()),
     modelos: new CasosDeUsoModelos(modelos, impressoras, idsEmSequencia()),
@@ -57,9 +52,8 @@ beforeEach(() => {
     cobrancas: new CasosDeUsoCobrancas(cobrancas, idsEmSequencia(), hoje),
     contas: new CasosDeUsoContas(contas, idsEmSequencia(), hoje),
     despesasFixas: new CasosDeUsoDespesasFixas(new DespesasFixasEmMemoria(contas), idsEmSequencia(), hoje),
-    estoque,
-    manutencoes: new CasosDeUsoManutencoes(manutencoes, impressoras, estoque, idsEmSequencia(), hoje),
-    painel: new CasosDeUsoPainel(clientes, impressoras, cobrancas, contas, manutencoes, produtos, hoje),
+    estoque: new CasosDeUsoEstoque(produtos, impressoras, idsEmSequencia(), hoje),
+    painel: new CasosDeUsoPainel(clientes, impressoras, cobrancas, contas, produtos, hoje),
     autenticar: async (r) => r.headers.get('email') ?? 'admin@x.com',
   })
 })
@@ -160,7 +154,7 @@ test('despesas: situação desconhecida vira "pendentes" e os dados são validad
     expect(await (await enviar({ ...luz, ...parte })).json()).toMatchObject({ campo })
 })
 
-test('estoque e chamados: filtros desconhecidos caem no padrão e os dados são validados', async () => {
+test('estoque: filtros desconhecidos caem no padrão e os dados são validados', async () => {
   for (const q of ['', '?situacao=xyz', '?situacao=acabando&categoria=peca', '?categoria=xyz'])
     await app.request(`/api/estoque${q}`)
   expect(produtos.filtros).toMatchObject([
@@ -169,15 +163,7 @@ test('estoque e chamados: filtros desconhecidos caem no padrão e os dados são 
     { situacao: 'acabando', categoria: 'peca' },
     { categoria: undefined },
   ])
-  for (const q of ['', '?situacao=todas', '?situacao=concluida']) await app.request(`/api/manutencoes${q}`)
-  expect(manutencoes.filtros).toMatchObject([
-    { status: 'aberta' },
-    { status: undefined },
-    { status: 'concluida' },
-  ])
   const compra = { quantidade: 0, custoCentavos: 1, data: '2026-05-01' }
   const resposta = await enviar('/estoque/x/compras', JSON.stringify(compra))
   expect(await resposta.json()).toEqual({ erro: 'Informe a quantidade', campo: 'quantidade' })
-  const chamado = await enviar('/manutencoes', JSON.stringify({ problema: 'x', abertaEm: '2026-05-01' }))
-  expect(await chamado.json()).toMatchObject({ campo: 'impressoraId' })
 })

@@ -162,9 +162,9 @@ test('trocar impressora, reajustar e encerrar', async () => {
   const [velha, nova] = [await novaImpressora('S1'), await novaImpressora('S2')]
   const contrato = await novoContrato((await novoCliente()).id, { inicio: antigo })
   const { instalacoes } = await instalar(contrato, velha, { instaladaEm: antigo })
-  const saida = { retiradaEm: `${ANTERIOR}-10`, contadorFinal: 10, destino: 'manutencao' }
+  const saida = { retiradaEm: `${ANTERIOR}-10`, contadorFinal: 10 }
   await criar(`/contratos/${contrato.id}/instalacoes/${instalacoes[0].id}/retirada`, saida)
-  expect((await acharImpressora('S1')).status).toBe('manutencao')
+  expect((await acharImpressora('S1')).status).toBe('disponivel')
   await instalar(contrato, nova, { instaladaEm: `${ANTERIOR}-10` })
   await gerar(ANTERIOR)
   expect((await chamar('GET', '/cobrancas')).corpo.itens[0].totalCentavos).toBe(30_000)

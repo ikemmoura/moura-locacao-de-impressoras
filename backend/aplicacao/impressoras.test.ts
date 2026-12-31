@@ -30,9 +30,9 @@ test('listar repassa busca e página', async () => {
 test('identifica uma máquina da quantidade e altera, com auditoria', async () => {
   const criada = await impressoras.identificar(tecnico, nova())
   expect(criada).toMatchObject({ numeroSerie: 'S1', marca: 'HP' })
-  const alterada = await impressoras.alterar(tecnico, criada.id, dados({ status: 'manutencao' }))
+  const alterada = await impressoras.alterar(tecnico, criada.id, dados({ status: 'baixada' }))
   expect(await impressoras.buscar(criada.id)).toEqual(alterada)
-  expect(alterada).toMatchObject({ status: 'manutencao', modeloId: 'm1' })
+  expect(alterada).toMatchObject({ status: 'baixada', modeloId: 'm1' })
   expect(repositorio.auditorias.map((a) => a.acao)).toEqual(['criar', 'alterar'])
 })
 test('não identifica mais máquinas que a quantidade, nem de modelo inexistente', async () => {

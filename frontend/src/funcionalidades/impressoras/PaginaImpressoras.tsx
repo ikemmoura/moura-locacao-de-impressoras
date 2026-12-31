@@ -44,12 +44,6 @@ export function PaginaImpressoras() {
               { titulo: 'Total', direita: true, celula: (m) => m.quantidade },
               { titulo: 'Locadas', direita: true, soTelaGrande: true, celula: (m) => m.contagem.locada },
               {
-                titulo: 'Em manutenção',
-                direita: true,
-                soTelaGrande: true,
-                celula: (m) => m.contagem.manutencao,
-              },
-              {
                 titulo: 'Disponíveis',
                 direita: true,
                 celula: (m) => <span className="font-semibold">{disponiveis(m)}</span>,

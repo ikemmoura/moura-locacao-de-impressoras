@@ -39,14 +39,8 @@ export function Historico({ produtoId }: { produtoId: string }) {
 type PropsLinha = { movimento: MovimentoDetalhado; devolver: () => void; ocupado: boolean }
 
 function Linha({ movimento: m, devolver, ocupado }: PropsLinha) {
-  const detalhes = [
-    formatarData(m.data),
-    m.impressora,
-    m.manutencaoNumero && `chamado ${m.manutencaoNumero}`,
-    m.observacao,
-  ].filter(Boolean)
-  // Peça de chamado volta pela tela do chamado.
-  const podeDevolver = m.tipo === 'saida' && !m.devolvido && !m.manutencaoId
+  const detalhes = [formatarData(m.data), m.impressora, m.observacao].filter(Boolean)
+  const podeDevolver = m.tipo === 'saida' && !m.devolvido
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
       <div className="min-w-0 flex-1">

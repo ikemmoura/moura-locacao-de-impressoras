@@ -40,14 +40,12 @@ export type Movimento = {
   data: string
   /** Impressora que recebeu o produto. */
   impressoraId: string | null
-  manutencaoId: string | null
   /** A saída que esta devolução desfaz. */
   devolucaoDe: string | null
   observacao: string | null
 }
 export type MovimentoDetalhado = Movimento & {
   impressora: string | null
-  manutencaoNumero: number | null
   devolvido: boolean
 }
 
