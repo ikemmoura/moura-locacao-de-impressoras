@@ -60,7 +60,7 @@ export function montarSistema(env: Ambiente) {
     usuarios: new CasosDeUsoUsuarios(usuarios, novoId, env.ADMIN_EMAIL),
     contratos: new CasosDeUsoContratos(contratos, clientes, impressoras, modelos, leituras, novoId),
     leituras: new CasosDeUsoLeituras(leituras, contratos, novoId, hoje),
-    cobrancas: new CasosDeUsoCobrancas(cobrancas, novoId, hoje),
+    cobrancas: new CasosDeUsoCobrancas(cobrancas, leituras, novoId, hoje),
     contas: new CasosDeUsoContas(contas, novoId, hoje),
     despesasFixas: new CasosDeUsoDespesasFixas(despesasFixas, novoId, hoje),
     estoque: new CasosDeUsoEstoque(produtos, novoId, hoje),

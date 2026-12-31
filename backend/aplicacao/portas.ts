@@ -132,6 +132,8 @@ export type FiltroCobrancas = { competencia?: string; situacao?: Situacao; hoje:
 export interface RepositorioCobrancas {
   listar(filtro: Recorte & FiltroCobrancas): Promise<Listagem<ResumoCobranca>>
   buscar(id: string): Promise<CobrancaDetalhada | undefined>
+  /** Todas do mês, menos as canceladas. */
+  validasDoMes(competencia: string): Promise<ResumoCobranca[]>
   /** Contratos vigentes na competência, com o que já foi cobrado de cada impressora. */
   contratosACobrar(competencia: string): Promise<ContratoACobrar[]>
   /** Recebido é o que foi pago no mês de `hoje`. */

@@ -1,6 +1,6 @@
 # Moura · Locação de impressoras
 
-Sistema interno de gestão da Moura. Pronto até a fase 4: login, clientes, impressoras, contratos (cada impressora com valor fixo ou por páginas com franquia), leituras, cobranças, despesas fixas e avulsas com avisos de vencimento, estoque, importação de planilhas, usuários e painel.
+Sistema interno de gestão da Moura. Pronto até a fase 4: login, clientes, impressoras, contratos (cada impressora com valor fixo ou por páginas com franquia), cobranças do mês em uma tela só (contadores, geração e recebimento), despesas fixas e avulsas com avisos de vencimento, estoque, importação de planilhas, usuários e painel.
 
 - [Arquitetura, com diagramas](docs/arquitetura.md)
 - [Identidade visual](docs/identidade-visual.md)

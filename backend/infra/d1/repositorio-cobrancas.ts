@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte, inArray, lt, or, sql, type SQL } from 'drizzle-orm'
+import { and, count, desc, eq, gte, inArray, lt, ne, or, sql, type SQL } from 'drizzle-orm'
 import type {
   Cobranca,
   ContratoACobrar,
@@ -30,6 +30,12 @@ const colunas = {
   clienteNome: sql<string>`${clientes.nome}`.as('cliente_nome'),
 }
 
+type LinhaDeCobranca = {
+  cobranca: typeof cobrancas.$inferSelect
+  contratoNumero: number
+  clienteNome: string
+}
+
 export class RepositorioCobrancasD1 implements RepositorioCobrancas {
   constructor(private readonly banco: Banco) {}
 
@@ -41,11 +47,7 @@ export class RepositorioCobrancasD1 implements RepositorioCobrancas {
       filtroDeSituacao(filtro),
     )
     const [linhas, totais] = await db.batch([
-      db
-        .select(colunas)
-        .from(cobrancas)
-        .innerJoin(contratos, eq(contratos.id, cobrancas.contratoId))
-        .innerJoin(clientes, eq(clientes.id, contratos.clienteId))
+      this.selecionar()
         .where(onde)
         .orderBy(desc(cobrancas.vencimento), sql`${clientes.nome} COLLATE NOCASE`, cobrancas.id)
         .limit(filtro.limite)
@@ -57,21 +59,18 @@ export class RepositorioCobrancasD1 implements RepositorioCobrancas {
         .innerJoin(clientes, eq(clientes.id, contratos.clienteId))
         .where(onde),
     ])
-    const itens = linhas.map(({ cobranca, ...resto }): ResumoCobranca => {
-      const { itens: _, ...resumo } = paraCobranca(cobranca)
-      return { ...resumo, ...resto }
-    })
-    return { itens, total: totais[0]!.total }
+    return { itens: linhas.map(paraResumo), total: totais[0]!.total }
+  }
+
+  async validasDoMes(competencia: string) {
+    const linhas = await this.selecionar()
+      .where(and(eq(cobrancas.competencia, competencia), ne(cobrancas.status, 'cancelada')))
+      .orderBy(cobrancas.criadoEm, cobrancas.id)
+    return linhas.map(paraResumo)
   }
 
   async buscar(id: string) {
-    const linha = await this.banco.consultas
-      .select(colunas)
-      .from(cobrancas)
-      .innerJoin(contratos, eq(contratos.id, cobrancas.contratoId))
-      .innerJoin(clientes, eq(clientes.id, contratos.clienteId))
-      .where(eq(cobrancas.id, id))
-      .get()
+    const linha = await this.selecionar().where(eq(cobrancas.id, id)).get()
     return (
       linha && {
         ...paraCobranca(linha.cobranca),
@@ -169,6 +168,19 @@ export class RepositorioCobrancasD1 implements RepositorioCobrancas {
     const gravacoes = status === 'cancelada' ? [atualizar, liberarMes] : [atualizar]
     await this.banco.gravar(gravacoes, auditoria, JA_COBRADO)
   }
+
+  private selecionar() {
+    return this.banco.consultas
+      .select(colunas)
+      .from(cobrancas)
+      .innerJoin(contratos, eq(contratos.id, cobrancas.contratoId))
+      .innerJoin(clientes, eq(clientes.id, contratos.clienteId))
+  }
+}
+
+function paraResumo({ cobranca, ...resto }: LinhaDeCobranca): ResumoCobranca {
+  const { itens: _, ...resumo } = paraCobranca(cobranca)
+  return { ...resumo, ...resto }
 }
 
 function filtroDeSituacao({ situacao, hoje }: FiltroCobrancas): SQL | undefined {

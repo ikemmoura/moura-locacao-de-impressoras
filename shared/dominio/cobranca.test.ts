@@ -45,10 +45,12 @@ const paginas = { franquia: 3000, preco: 800 }
 const comFranquia = (parte: Partial<InstalacaoACobrar> = {}) => instalacao({ paginas, ...parte })
 const porPaginas = (parte: Partial<ContratoACobrar> = {}) =>
   contrato({ instalacoes: [comFranquia()], ...parte })
-const valores = (c: ContratoACobrar, mes: string) =>
-  calcularCobranca(c, mes).itens.map((i) => i.valorCentavos)
+const prontas = (c: ContratoACobrar, mes: string) => calcularCobranca(c, mes).filter((i) => !i.motivo)
+const itens = (c: ContratoACobrar, mes: string) => prontas(c, mes).flatMap((i) => i.itens)
+const valores = (c: ContratoACobrar, mes: string) => itens(c, mes).map((i) => i.valorCentavos)
+const cobradas = (c: ContratoACobrar, mes: string) => prontas(c, mes).flatMap((i) => i.instalacaoIds)
 const motivos = (c: ContratoACobrar, mes: string) =>
-  calcularCobranca(c, mes).pendencias.map((p) => [p.motivo, p.impressoras.map((i) => i.numeroSerie)])
+  calcularCobranca(c, mes).flatMap((i) => (i.motivo ? [[i.numeroSerie, i.motivo]] : []))
 
 describe('valor fixo', () => {
   test('mês inteiro cobra cada impressora pelo seu valor', () => {
@@ -67,30 +69,31 @@ describe('valor fixo', () => {
         instalacao({ retiradaEm: '2026-04-11' }),
       ],
     })
-    expect(calcularCobranca(c, '2026-04')).toEqual({
-      itens: [{ descricao: 'HP M428, série S2 (no lugar de S1)', valorCentavos: 35_000, setor: 'Educação' }],
-      instalacaoIds: ['i1', 'i2'],
-      pendencias: [],
-    })
+    expect(calcularCobranca(c, '2026-04')).toEqual([
+      {
+        impressora: 'HP M428',
+        numeroSerie: 'S2',
+        setor: 'Educação',
+        instalacaoIds: ['i1', 'i2'],
+        itens: [
+          { descricao: 'HP M428, série S2 (no lugar de S1)', valorCentavos: 35_000, setor: 'Educação' },
+        ],
+        motivo: null,
+      },
+    ])
   })
   test('já cobrada não volta; a instalada depois da cobrança entra', () => {
     const cobrada = instalacao({ competenciasCobradas: ['2026-04'] })
     const extra = instalacao({ id: 'i2', instaladaEm: '2026-04-20', competenciasCobradas: [] })
-    expect(calcularCobranca(contrato({ instalacoes: [cobrada] }), '2026-04')).toEqual({
-      itens: [],
-      instalacaoIds: [],
-      pendencias: [],
-    })
-    expect(calcularCobranca(contrato({ instalacoes: [cobrada, extra] }), '2026-04').instalacaoIds).toEqual([
-      'i2',
-    ])
+    expect(calcularCobranca(contrato({ instalacoes: [cobrada] }), '2026-04')).toEqual([])
+    expect(cobradas(contrato({ instalacoes: [cobrada, extra] }), '2026-04')).toEqual(['i2'])
     const trocada = { ...cobrada, retiradaEm: '2026-04-20' }
     expect(valores(contrato({ instalacoes: [trocada, extra] }), '2026-04')).toEqual([])
   })
   test('retirada no dia 1º não cobra o mês novo', () => {
     const c = contrato({ instalacoes: [instalacao({ retiradaEm: '2026-04-01', competenciasCobradas: [] })] })
     expect(valores(c, '2026-03')).toEqual([30_000])
-    expect(motivos(c, '2026-04')).toEqual([['Nenhuma impressora instalada neste mês', []]])
+    expect(calcularCobranca(c, '2026-04')).toEqual([])
   })
 })
 
@@ -102,11 +105,8 @@ describe('por páginas, com franquia mínima', () => {
   test('acima da franquia cobra só o excedente', () => {
     // 3.500 impressas: 500 × R$ 0,08.
     const c = porPaginas({ instalacoes: [comFranquia({ leituraAtual: 4500 })] })
-    const r = calcularCobranca(c, '2026-04')
-    expect(r).toMatchObject({
-      itens: [{ valorCentavos: 30_000 }, { valorCentavos: 4000 }],
-    })
-    expect(r.itens[1]!.descricao).toBe(
+    expect(valores(c, '2026-04')).toEqual([30_000, 4000])
+    expect(itens(c, '2026-04')[1]!.descricao).toBe(
       'Série S1: 500 páginas excedentes (3.500 impressas, 3.000 na franquia)',
     )
   })
@@ -124,9 +124,8 @@ describe('por páginas, com franquia mínima', () => {
     const c = porPaginas({
       instalacoes: [doSetor('A', 'Educação', 100), doSetor('B', 'Saúde', 700, propria)],
     })
-    const r = calcularCobranca(c, '2026-04')
     // B passou 200 páginas da franquia dela, mesmo com sobra em A: 200 × R$ 0,10.
-    expect(r.itens.map((i) => [i.setor, i.valorCentavos])).toEqual([
+    expect(itens(c, '2026-04').map((i) => [i.setor, i.valorCentavos])).toEqual([
       ['Educação', 30_000],
       ['Saúde', 10_000],
       ['Saúde', 2000],
@@ -153,7 +152,7 @@ describe('por páginas, com franquia mínima', () => {
     const nova = comFranquia({ id: 'i2', instaladaEm: '2026-04-20', competenciasCobradas: [] })
     const c = porPaginas({ instalacoes: [antiga, nova] })
     expect(valores(c, '2026-04')).toEqual([])
-    expect(calcularCobranca(c, '2026-05')).toMatchObject({ instalacaoIds: ['i2'], pendencias: [] })
+    expect([cobradas(c, '2026-05'), motivos(c, '2026-05')]).toEqual([['i2'], []])
   })
   test('primeiro mês: mínimo e franquia inteiros', () => {
     const c = porPaginas({
@@ -176,14 +175,10 @@ describe('por páginas, com franquia mínima', () => {
         comFranquia({ id: 'i3', numeroSerie: 'S3', competenciasCobradas: [] }),
       ],
     })
-    expect(calcularCobranca(c, '2026-04')).toMatchObject({ instalacaoIds: ['i1'], itens: [{}] })
-    expect(calcularCobranca(c, '2026-04').pendencias).toEqual([
-      {
-        motivo: 'Falta a leitura do mês',
-        faltaLeitura: true,
-        impressoras: [{ impressora: 'HP M428', numeroSerie: 'S2', setor: 'Saúde' }],
-      },
-      { motivo: 'Gere antes a cobrança de 03/2026', faltaLeitura: false, impressoras: [expect.anything()] },
+    expect(cobradas(c, '2026-04')).toEqual(['i1'])
+    expect(motivos(c, '2026-04')).toEqual([
+      ['S2', 'Falta o contador'],
+      ['S3', 'Gere antes a cobrança de 03/2026'],
     ])
   })
   test('contrato antigo não exige meses anteriores ao sistema', () => {
@@ -198,10 +193,9 @@ describe('valor fixo e por páginas no mesmo contrato', () => {
     const lida = comFranquia({ leituraAtual: 4500 })
     expect(valores(contrato({ instalacoes: [lida, fixa] }), '2026-04')).toEqual([30_000, 4000, 30_000])
     const semLeitura = comFranquia({ leituraAtual: null })
-    expect(calcularCobranca(contrato({ instalacoes: [semLeitura, fixa] }), '2026-04')).toMatchObject({
-      instalacaoIds: ['i2'],
-      pendencias: [{ faltaLeitura: true, impressoras: [{ numeroSerie: 'S1' }] }],
-    })
+    const misto = contrato({ instalacoes: [semLeitura, fixa] })
+    expect(cobradas(misto, '2026-04')).toEqual(['i2'])
+    expect(motivos(misto, '2026-04')).toEqual([['S1', 'Falta o contador']])
   })
   test('troca de fixa por uma de páginas: as páginas da fixa não contam', () => {
     const saiu = { ...fixa, retiradaEm: '2026-04-11', contadorFinal: 90_000 }
@@ -210,9 +204,9 @@ describe('valor fixo e por páginas no mesmo contrato', () => {
   })
 })
 
-test('valor zero vira pendência', () => {
+test('contrato que soma zero não é cobrado', () => {
   const c = contrato({ instalacoes: [instalacao({ valorMensalCentavos: 0 })] })
-  expect(motivos(c, '2026-04')).toEqual([['O valor calculado é zero', []]])
+  expect(motivos(c, '2026-04')).toEqual([['S1', 'O valor calculado é zero']])
 })
 test('vencimento cai no mês seguinte e respeita meses curtos', () => {
   expect(vencimentoDe('2026-12', 10)).toBe('2027-01-10')

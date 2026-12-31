@@ -1,7 +1,7 @@
 import { beforeEach, expect, test } from 'vitest'
 import type { ContratoACobrar } from '../../shared/dominio/cobranca'
 import { CasosDeUsoCobrancas } from './cobrancas'
-import { CobrancasEmMemoria, idsEmSequencia, usuarioCom } from './dubles'
+import { CobrancasEmMemoria, idsEmSequencia, LeiturasEmMemoria, usuarioCom } from './dubles'
 
 const ator = usuarioCom('financeiro')
 const contrato = (id: string, comImpressora = true): ContratoACobrar => ({
@@ -41,53 +41,66 @@ const contrato = (id: string, comImpressora = true): ContratoACobrar => ({
 const pagamento = { data: '2026-05-10', valorCentavos: 30_000, forma: 'pix' as const }
 
 let repositorio: CobrancasEmMemoria
+let leituras: LeiturasEmMemoria
 let cobrancas: CasosDeUsoCobrancas
 beforeEach(() => {
   repositorio = new CobrancasEmMemoria()
   repositorio.aCobrar = [contrato('a'), contrato('b', false)]
-  cobrancas = new CasosDeUsoCobrancas(repositorio, idsEmSequencia(), () => '2026-05-15')
+  leituras = new LeiturasEmMemoria()
+  cobrancas = new CasosDeUsoCobrancas(repositorio, leituras, idsEmSequencia(), () => '2026-05-15')
 })
 
-test('gera o que dá e explica o que ficou pendente', async () => {
-  expect(await cobrancas.gerar(ator, '2026-04')).toEqual({
-    geradas: 1,
-    pendencias: [
-      {
-        contratoId: 'b',
-        contratoNumero: 7,
-        clienteNome: 'Sol',
-        motivo: 'Nenhuma impressora instalada neste mês',
-        faltaLeitura: false,
-        impressoras: [],
-      },
-    ],
-  })
+test('gera só os contratos com algo a cobrar', async () => {
+  expect(await cobrancas.gerar(ator, '2026-04')).toEqual({ geradas: 1 })
   expect(repositorio.itens[0]).toMatchObject({
     status: 'aberta',
     totalCentavos: 30_000,
     vencimento: '2026-05-10',
   })
 })
-test('contrato com impressora sem leitura é cobrado em parte, com a pendência', async () => {
+test('o que está pronto é cobrado sem esperar o contador que falta', async () => {
   const c = contrato('a')
-  const pronta = {
-    ...c.instalacoes[0]!,
-    paginas: { franquia: 0, preco: 100 },
-    leituraAtual: 10,
-  }
+  const pronta = { ...c.instalacoes[0]!, paginas: { franquia: 0, preco: 100 }, leituraAtual: 10 }
   const semLeitura = { ...pronta, id: 'i2', numeroSerie: 'S2', leituraAtual: null }
-  const primeiraCompetencia = '2026-04'
-  repositorio.aCobrar = [{ ...c, primeiraCompetencia, instalacoes: [pronta, semLeitura] }]
-  expect(await cobrancas.gerar(ator, '2026-04')).toMatchObject({
-    geradas: 1,
-    pendencias: [{ contratoId: 'a', faltaLeitura: true, impressoras: [{ numeroSerie: 'S2' }] }],
-  })
+  repositorio.aCobrar = [{ ...c, primeiraCompetencia: '2026-04', instalacoes: [pronta, semLeitura] }]
+  const leitura = {
+    instalacaoId: 'i2',
+    clienteNome: 'Sol',
+    impressora: 'HP',
+    numeroSerie: 'S2',
+    setor: null,
+    anterior: 0,
+    atual: null,
+    cobrada: false,
+  }
+  leituras.lista = [leitura]
+  expect(await cobrancas.doMes(ator, '2026-04')).toMatchObject([
+    {
+      contratoId: 'a',
+      impressoras: [
+        { numeroSerie: 'S1', motivo: null, leitura: null },
+        { numeroSerie: 'S2', motivo: 'Falta o contador', itens: [], leitura },
+      ],
+      cobrancas: [],
+    },
+  ])
+  expect(await cobrancas.gerar(ator, '2026-04')).toEqual({ geradas: 1 })
   expect(repositorio.itens[0]).toMatchObject({ instalacaoIds: ['i'], totalCentavos: 30_010 })
+})
+test('o mês traz os clientes em ordem alfabética, com as cobranças não canceladas', async () => {
+  repositorio.aCobrar = [contrato('a'), { ...contrato('b'), clienteNome: 'Água' }]
+  await cobrancas.gerar(ator, '2026-04')
+  await cobrancas.cancelar(ator, repositorio.itens[0]!.id, 'erro')
+  const mes = await cobrancas.doMes(ator, '2026-04')
+  expect(mes.map((c) => [c.clienteNome, c.cobrancas.length])).toEqual([
+    ['Água', 1],
+    ['Sol', 0],
+  ])
 })
 test('não gera mês futuro nem grava sem cobranças', async () => {
   await expect(cobrancas.gerar(ator, '2026-06')).rejects.toMatchObject({ tipo: 'invalido' })
   repositorio.aCobrar = []
-  expect(await cobrancas.gerar(ator, '2026-04')).toEqual({ geradas: 0, pendencias: [] })
+  expect(await cobrancas.gerar(ator, '2026-04')).toEqual({ geradas: 0 })
   expect(repositorio.auditorias).toEqual([])
 })
 test('ciclo: receber, reabrir e cancelar, cada um no seu momento', async () => {
@@ -113,6 +126,7 @@ test('listar informa a data de hoje, para achar as atrasadas', async () => {
 test('técnico não acessa cobranças', async () => {
   const tecnico = usuarioCom('tecnico')
   await expect(cobrancas.listar(tecnico, { pagina: 1 })).rejects.toMatchObject({ tipo: 'sem-permissao' })
+  await expect(cobrancas.doMes(tecnico, '2026-04')).rejects.toMatchObject({ tipo: 'sem-permissao' })
   await expect(cobrancas.gerar(tecnico, '2026-04')).rejects.toMatchObject({ tipo: 'sem-permissao' })
   await expect(cobrancas.buscar(tecnico, 'x')).rejects.toMatchObject({ tipo: 'sem-permissao' })
 })

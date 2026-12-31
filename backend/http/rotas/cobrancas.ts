@@ -23,6 +23,10 @@ export function rotasCobrancas(cobrancas: CasosDeUsoCobrancas) {
         }),
       )
     })
+    .get('/mes', async (c) => {
+      const competencia = validar(c.req.query('competencia'), esquemaCompetencia)
+      return c.json(await cobrancas.doMes(c.get('usuario'), competencia))
+    })
     .get('/:id', async (c) => c.json(await cobrancas.buscar(c.get('usuario'), c.req.param('id'))))
     .post('/geracao', async (c) => {
       const { competencia } = await lerCorpo(c.req, esquemaGeracao)

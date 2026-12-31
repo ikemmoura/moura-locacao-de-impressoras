@@ -1,7 +1,7 @@
-import type { Pendencia } from '../dominio/cobranca'
-import type { TotaisCobranca } from '../dominio/cobranca'
+import type { ImpressoraDoMes, ResumoCobranca, TotaisCobranca } from '../dominio/cobranca'
 import type { TotaisContas } from '../dominio/despesa'
 import type { ContagemPorStatus } from '../dominio/impressora'
+import type { LeituraDoMes } from '../dominio/leitura'
 
 export type Pagina<T> = { itens: T[]; total: number; pagina: number; porPagina: number }
 export type ResultadoImportacao = { inseridos: number; repetidos: string[] }
@@ -13,13 +13,14 @@ export type ResumoPainel = {
   financeiro?: TotaisCobranca
   despesas?: TotaisContas
 }
-export type PendenciaDeContrato = Pendencia & {
+/** Tudo de um contrato em um mês: o que falta cobrar e o que já foi cobrado. */
+export type ContratoDoMes = {
   contratoId: string
   contratoNumero: number
   clienteNome: string
+  /** `leitura` só existe para as impressoras por páginas. */
+  impressoras: (ImpressoraDoMes & { leitura: LeituraDoMes | null })[]
+  cobrancas: ResumoCobranca[]
 }
-export type ResultadoGeracao = {
-  geradas: number
-  pendencias: PendenciaDeContrato[]
-}
+export type ResultadoGeracao = { geradas: number }
 export type RespostaErro = { erro: string; campo?: string }

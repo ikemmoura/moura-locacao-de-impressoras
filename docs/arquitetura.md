@@ -183,8 +183,8 @@ O próprio banco impede o que mais daria prejuízo: a mesma impressora em dois c
 flowchart TB
   gerar["Gerar cobranças do mês"] --> tipo{"Como a impressora<br/>é cobrada?"}
   tipo -->|valor fixo| fixo["Valor inteiro de cada<br/>impressora instalada"]
-  tipo -->|por páginas| lida{"Para cada impressora:<br/>tem a leitura do mês?"}
-  lida -->|não| pend["Entra na lista do que falta<br/>e pode ser gerada depois"]
+  tipo -->|por páginas| lida{"Para cada impressora:<br/>tem o contador do mês?"}
+  lida -->|não| pend["Fica marcada na tela<br/>e pode ser gerada depois"]
   lida -->|sim| paginas["Valor mínimo + páginas<br/>acima da franquia dela"]
   fixo --> aberta["Aberta"]
   paginas --> aberta
@@ -204,6 +204,8 @@ As regras, em `shared/dominio/cobranca.ts` e `contrato.ts`:
 - **Ordem:** por páginas, uma impressora só é cobrada em um mês depois de cobrada no anterior.
 - **Cobrança gerada não muda:** ela guarda os valores do dia em que foi gerada. O que alteraria um mês já cobrado é recusado até a cobrança ser cancelada.
 - **Reajuste:** liberado um ano depois do início ou do último reajuste, e só vale para cobranças futuras.
+
+**Uma tela só:** Cobranças mostra o mês de cada cliente. Ali se digitam os contadores, se geram as cobranças prontas e se marca o recebimento. Os valores antes de gerar vêm do mesmo cálculo que gera (`calcularCobranca`), por `GET /api/cobrancas/mes`. O técnico não vê valores: para ele há a página Contadores. A lista de todos os meses fica em Cobranças, "Todas as cobranças".
 
 **Setores:** um cliente pode ter várias impressoras no mesmo contrato, cada uma em um setor, como Educação ou Segurança em uma prefeitura. O setor fica na instalação, não na impressora, e pode mudar sem retirá-la. A cobrança traz o subtotal de cada setor. A regra está em `shared/dominio/setor.ts`.
 

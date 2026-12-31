@@ -15,6 +15,7 @@ import type { ComponentType } from 'react'
 import type { Area } from '../../../shared/dominio/usuario'
 import { PaginaClientes } from '../funcionalidades/clientes/PaginaClientes'
 import { PaginaCobrancas } from '../funcionalidades/cobrancas/PaginaCobrancas'
+import { PaginaTodasCobrancas } from '../funcionalidades/cobrancas/PaginaTodasCobrancas'
 import { PaginaContrato } from '../funcionalidades/contratos/PaginaContrato'
 import { PaginaContratos } from '../funcionalidades/contratos/PaginaContratos'
 import { PaginaDespesas } from '../funcionalidades/despesas/PaginaDespesas'
@@ -35,6 +36,8 @@ export type PaginaDoSistema = {
   Pagina: ComponentType
   /** Só aparece para quem pode editar esta área. */
   area?: Area
+  /** Sai do menu de quem pode editar esta outra área, que já inclui a página. */
+  incluidaEm?: Area
   /** Contador ao lado do nome. */
   Selo?: ComponentType
 }
@@ -44,7 +47,14 @@ export const PAGINAS: PaginaDoSistema[] = [
   { rota: '/clientes', nome: 'Clientes', Icone: Users, Pagina: PaginaClientes },
   { rota: '/impressoras', nome: 'Impressoras', Icone: Printer, Pagina: PaginaImpressoras },
   { rota: '/contratos', nome: 'Contratos', Icone: FileSignature, Pagina: PaginaContratos, area: 'contratos' },
-  { rota: '/leituras', nome: 'Leituras', Icone: Gauge, Pagina: PaginaLeituras, area: 'leituras' },
+  {
+    rota: '/leituras',
+    nome: 'Contadores',
+    Icone: Gauge,
+    Pagina: PaginaLeituras,
+    area: 'leituras',
+    incluidaEm: 'cobrancas',
+  },
   { rota: '/cobrancas', nome: 'Cobranças', Icone: Receipt, Pagina: PaginaCobrancas, area: 'cobrancas' },
   {
     rota: '/despesas',
@@ -63,5 +73,6 @@ export const PAGINAS: PaginaDoSistema[] = [
 export const PAGINAS_INTERNAS: Pick<PaginaDoSistema, 'rota' | 'Pagina' | 'area'>[] = [
   { rota: '/impressoras/:id', Pagina: PaginaModelo },
   { rota: '/contratos/:id', Pagina: PaginaContrato, area: 'contratos' },
+  { rota: '/cobrancas/todas', Pagina: PaginaTodasCobrancas, area: 'cobrancas' },
   { rota: '/despesas/fixas', Pagina: PaginaDespesasFixas, area: 'despesas' },
 ]

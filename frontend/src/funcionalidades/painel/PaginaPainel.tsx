@@ -39,7 +39,7 @@ export function PaginaPainel() {
       )}
       <Avisos />
       {data.financeiro && (
-        <Totais titulo="Cobranças" rota="/cobrancas" totais={totaisDeCobranca(data.financeiro)} />
+        <Totais titulo="Cobranças" rota="/cobrancas/todas" totais={totaisDeCobranca(data.financeiro)} />
       )}
       {data.despesas && <Totais titulo="Despesas" rota="/despesas" totais={totaisDeContas(data.despesas)} />}
       <div className="grid gap-5 lg:grid-cols-[1fr_16rem]">

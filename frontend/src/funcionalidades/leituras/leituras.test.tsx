@@ -20,7 +20,7 @@ const leitura = {
 test('técnico registra a leitura no contador da impressora', async () => {
   const chamadas = simularApi({ 'GET /leituras': [leitura], 'PUT /leituras': {} })
   renderizar(<PaginaLeituras />, { papel: 'tecnico' })
-  expect(await screen.findByText('Faltam 1 de 1 leituras.')).toBeTruthy()
+  expect(await screen.findByText('Faltam 1 de 1 contadores.')).toBeTruthy()
   expect(screen.getByText('HP M428, série S1, setor Educação')).toBeTruthy()
   await userEvent.type(screen.getByLabelText('Contador'), '1.500')
   await userEvent.click(screen.getByRole('button', { name: 'Salvar' }))
@@ -57,7 +57,7 @@ test('navega entre os meses, sem passar do atual', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Mês anterior' }))
   await expect.poll(() => chamadas.at(-1)!.rota).toBe(`/leituras?competencia=${somarMeses(MES, -1)}`)
 })
-test('abre no mês do endereço, vindo das cobranças', async () => {
+test('abre no mês do endereço', async () => {
   const chamadas = simularApi({ 'GET /leituras': [] })
   renderizar(<PaginaLeituras />, { rota: '/leituras?mes=2020-04' })
   await screen.findByText(/Nenhuma impressora/)

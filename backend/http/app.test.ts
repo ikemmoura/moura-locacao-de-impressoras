@@ -49,7 +49,7 @@ beforeEach(() => {
     usuarios: new CasosDeUsoUsuarios(usuarios, idsEmSequencia()),
     contratos: new CasosDeUsoContratos(contratos, clientes, impressoras, modelos, leituras, idsEmSequencia()),
     leituras: new CasosDeUsoLeituras(leituras, contratos, idsEmSequencia(), hoje),
-    cobrancas: new CasosDeUsoCobrancas(cobrancas, idsEmSequencia(), hoje),
+    cobrancas: new CasosDeUsoCobrancas(cobrancas, leituras, idsEmSequencia(), hoje),
     contas: new CasosDeUsoContas(contas, idsEmSequencia(), hoje),
     despesasFixas: new CasosDeUsoDespesasFixas(new DespesasFixasEmMemoria(contas), idsEmSequencia(), hoje),
     estoque: new CasosDeUsoEstoque(produtos, idsEmSequencia(), hoje),
@@ -126,6 +126,8 @@ test('competência ausente ou inválida é recusada', async () => {
   expect((await app.request('/api/leituras?competencia=2026-04')).status).toBe(200)
   expect((await app.request('/api/cobrancas?competencia=abril')).status).toBe(400)
   expect((await app.request('/api/cobrancas')).status).toBe(200)
+  expect((await app.request('/api/cobrancas/mes')).status).toBe(400)
+  expect(await (await app.request('/api/cobrancas/mes?competencia=2026-04')).json()).toEqual([])
 })
 
 test('despesas: situação desconhecida vira "pendentes" e os dados são validados', async () => {

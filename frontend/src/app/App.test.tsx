@@ -16,9 +16,15 @@ test('o menu mostra só o que o perfil pode usar', async () => {
     'Painel',
     'Clientes',
     'Impressoras',
-    'Leituras',
+    'Contadores',
     'Estoque',
   ])
+})
+test('quem cobra não precisa da página de contadores', async () => {
+  simularApi({ 'GET /eu': usuario('financeiro'), 'GET /painel': painel, 'GET /contas/avisos': [] })
+  renderizar(<App />)
+  expect(await screen.findByRole('link', { name: 'Cobranças' })).toBeTruthy()
+  expect(screen.queryByRole('link', { name: 'Contadores' })).toBeNull()
 })
 test('rota sem permissão volta ao painel', async () => {
   simularApi({ 'GET /eu': usuario('tecnico'), 'GET /painel': painel })

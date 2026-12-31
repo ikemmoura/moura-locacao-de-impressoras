@@ -31,7 +31,7 @@ test('mostra os valores só quando a API os envia', async () => {
   const { unmount } = renderizar(<PaginaPainel />)
   const atrasado = await screen.findByRole('link', { name: /Atrasado/ })
   expect(atrasado.textContent).toMatch(/300,00/)
-  expect(atrasado.getAttribute('href')).toBe('/cobrancas?situacao=atrasada')
+  expect(atrasado.getAttribute('href')).toBe('/cobrancas/todas?situacao=atrasada')
   unmount()
   simularApi({ 'GET /painel': { clientesAtivos: 1, impressoras } })
   renderizar(<PaginaPainel />)

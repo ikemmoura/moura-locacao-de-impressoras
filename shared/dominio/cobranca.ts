@@ -46,43 +46,38 @@ export type InstalacaoACobrar = InstalacaoDetalhada & {
 }
 export type ContratoACobrar = Contrato & { clienteNome: string; instalacoes: InstalacaoACobrar[] }
 
-export type ImpressoraPendente = Pick<InstalacaoDetalhada, 'impressora' | 'numeroSerie' | 'setor'>
-/** `impressoras` fica vazia quando o motivo é do contrato todo. */
-export type Pendencia = { motivo: string; faltaLeitura: boolean; impressoras: ImpressoraPendente[] }
-export type ResultadoCalculo = {
-  itens: ItemCobranca[]
-  /** Instalações que estes itens cobram. */
+/** A situação de uma impressora ainda não cobrada no mês. */
+export type ImpressoraDoMes = Pick<InstalacaoDetalhada, 'impressora' | 'numeroSerie' | 'setor'> & {
+  /** Instalações que estes itens cobram. A última é a da impressora que ficou. */
   instalacaoIds: string[]
-  pendencias: Pendencia[]
+  /** Vazio enquanto falta algo para cobrar. */
+  itens: ItemCobranca[]
+  /** O que falta, ou `null` se está pronta. */
+  motivo: string | null
 }
 
 /** Uma impressora ou, se houve troca no mês, a sequência delas: o cliente paga por uma só. */
 type Posto = InstalacaoACobrar[]
 
-/** Cobra as impressoras do mês que estão prontas e diz o que falta para cobrar as outras. */
-export function calcularCobranca(contrato: ContratoACobrar, competencia: string): ResultadoCalculo {
-  const postos = postosDoMes(contrato.instalacoes, competencia)
-  if (!postos.length) return soPendencia('Nenhuma impressora instalada neste mês')
-
-  const aCobrar = postos.filter((p) => !foiCobrado(p, competencia))
-  const porMotivo = Map.groupBy(aCobrar, (p) => oQueFalta(contrato, p, competencia))
-  const prontos = porMotivo.get(null) ?? []
-  const itens = prontos.flatMap((p) => cobrarPosto(p, competencia))
-  if (prontos.length && !somar(itens)) return soPendencia('O valor calculado é zero')
-
-  const pendencias = [...porMotivo].flatMap(([motivo, postos]) =>
-    motivo ? [{ motivo, faltaLeitura: motivo === FALTA_LEITURA, impressoras: postos.map(identificar) }] : [],
-  )
-  return { itens, instalacaoIds: prontos.flat().map((i) => i.id), pendencias }
+/** Calcula as impressoras do mês ainda não cobradas e diz o que falta para cobrar cada uma. */
+export function calcularCobranca(contrato: ContratoACobrar, competencia: string): ImpressoraDoMes[] {
+  const impressoras = postosDoMes(contrato.instalacoes, competencia)
+    .filter((posto) => !foiCobrado(posto, competencia))
+    .map((posto): ImpressoraDoMes => {
+      const motivo = oQueFalta(contrato, posto, competencia)
+      const { impressora, numeroSerie, setor } = posto.at(-1)!
+      return {
+        impressora,
+        numeroSerie,
+        setor,
+        instalacaoIds: posto.map((i) => i.id),
+        itens: motivo ? [] : cobrarPosto(posto, competencia),
+        motivo,
+      }
+    })
+  if (somar(impressoras.flatMap((i) => i.itens))) return impressoras
+  return impressoras.map((i) => ({ ...i, itens: [], motivo: i.motivo ?? 'O valor calculado é zero' }))
 }
-
-const FALTA_LEITURA = 'Falta a leitura do mês'
-
-const soPendencia = (motivo: string): ResultadoCalculo => ({
-  itens: [],
-  instalacaoIds: [],
-  pendencias: [{ motivo, faltaLeitura: false, impressoras: [] }],
-})
 
 export const somar = (itens: ItemCobranca[]) => itens.reduce((total, i) => total + i.valorCentavos, 0)
 
@@ -114,12 +109,7 @@ function oQueFalta(contrato: ContratoACobrar, posto: Posto, competencia: string)
       (p) => p.some((i) => posto.includes(i)) && !foiCobrado(p, anterior),
     )
   if (faltaCobrarAnterior) return `Gere antes a cobrança de ${formatarCompetencia(anterior)}`
-  return posto.every((i) => usoNoMes(i, competencia) !== null) ? null : FALTA_LEITURA
-}
-
-const identificar = (posto: Posto): ImpressoraPendente => {
-  const { impressora, numeroSerie, setor } = posto.at(-1)!
-  return { impressora, numeroSerie, setor }
+  return posto.every((i) => usoNoMes(i, competencia) !== null) ? null : 'Falta o contador'
 }
 
 /** O valor do mês inteiro e, por páginas, o que passou da franquia. Vale a impressora que ficou. */

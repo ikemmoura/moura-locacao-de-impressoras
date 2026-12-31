@@ -1,132 +1,77 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import type { ResultadoGeracao } from '../../../../shared/contratos/respostas'
-import { NOME_SITUACAO, type ResumoCobranca } from '../../../../shared/dominio/cobranca'
-import { situacaoDe, SITUACOES } from '../../../../shared/dominio/pagamento'
-import {
-  competenciaDe,
-  formatarCompetencia,
-  formatarData,
-  hojeNoBrasil,
-} from '../../../../shared/dominio/data'
-import { formatarReais } from '../../../../shared/dominio/dinheiro'
+import { Link } from 'react-router'
+import type { ContratoDoMes } from '../../../../shared/contratos/respostas'
+import { normalizar } from '../../../../shared/dominio/texto'
 import { api } from '../../compartilhado/api'
-import {
-  Aviso,
-  Botao,
-  CampoBusca,
-  EtiquetaSituacao,
-  Filtro,
-  Paginacao,
-  SeletorDeMes,
-  Tabela,
-  Titulo,
-  Vazio,
-} from '../../compartilhado/ui'
-import { useLista } from '../../compartilhado/useLista'
+import { Aviso, CampoBusca, classeBotao, Filtro, SeletorDeMes, Titulo, Vazio } from '../../compartilhado/ui'
+import { useMes } from '../../compartilhado/useMes'
+import { CartaoDoContrato } from './CartaoDoContrato'
 import { DetalheCobranca } from './DetalheCobranca'
-import { ResultadoDaGeracao } from './ResultadoDaGeracao'
+import { GerarCobrancas } from './GerarCobrancas'
+import { faltaContador } from './resumoDoMes'
 
+const FILTROS = {
+  todos: { nome: 'Todos os clientes', mostrar: () => true },
+  contador: { nome: 'Falta o contador', mostrar: (c: ContratoDoMes) => c.impressoras.some(faltaContador) },
+  receber: {
+    nome: 'Falta receber',
+    mostrar: (c: ContratoDoMes) => c.cobrancas.some((x) => x.status === 'aberta'),
+  },
+}
+type NomeDoFiltro = keyof typeof FILTROS
+const OPCOES = Object.entries(FILTROS).map(([valor, { nome }]) => [valor as NomeDoFiltro, nome] as const)
+
+/** O mês inteiro em uma tela: informar contadores, gerar e receber. */
 export function PaginaCobrancas() {
-  const { data, error, filtros, filtrar } = useLista<ResumoCobranca>('cobrancas')
+  const { mes, atual, mudar } = useMes()
+  const [busca, setBusca] = useState('')
+  const [filtro, setFiltro] = useState<NomeDoFiltro>('todos')
   const [aberta, setAberta] = useState<string>()
-  const hoje = hojeNoBrasil()
+  const { data, error } = useQuery({
+    queryKey: ['cobrancas', 'mes', mes],
+    queryFn: () => api<ContratoDoMes[]>(`/cobrancas/mes?competencia=${mes}`),
+  })
+  const visiveis = data?.filter(
+    (c) => FILTROS[filtro].mostrar(c) && normalizar(c.clienteNome).includes(normalizar(busca)),
+  )
   return (
     <>
-      <Titulo>Cobranças</Titulo>
-      <GerarCobrancas />
-      <div className="mb-4 flex flex-wrap gap-2">
-        <CampoBusca
-          rotulo="Buscar por cliente"
-          valor={filtros.get('q') ?? ''}
-          mudar={(v) => filtrar('q', v)}
-        />
-        <Filtro
-          rotulo="Situação"
-          valor={filtros.get('situacao') ?? ''}
-          opcoes={[['', 'Todas as situações'], ...SITUACOES.map((s) => [s, NOME_SITUACAO[s]] as const)]}
-          mudar={(v) => filtrar('situacao', v)}
-        />
-      </div>
+      <Titulo
+        acoes={
+          <>
+            <Link to="/cobrancas/todas" className={classeBotao('discreto')}>
+              Todas as cobranças
+            </Link>
+            <SeletorDeMes valor={mes} mudar={mudar} ultimo={atual} />
+          </>
+        }
+      >
+        Cobranças
+      </Titulo>
       {error && <Aviso>{error.message}</Aviso>}
-      {data &&
-        (data.itens.length ? (
-          <Tabela
-            itens={data.itens}
-            abrir={(c) => setAberta(c.id)}
-            colunas={[
-              {
-                titulo: 'Cliente',
-                celula: (c) => (
-                  <>
-                    {c.clienteNome}
-                    <span className="block font-normal text-suave">
-                      {formatarCompetencia(c.competencia)}, contrato {c.contratoNumero}
-                    </span>
-                  </>
-                ),
-              },
-              { titulo: 'Vencimento', soTelaGrande: true, celula: (c) => formatarData(c.vencimento) },
-              {
-                titulo: 'Situação',
-                celula: (c) => <EtiquetaSituacao valor={situacaoDe(c, hoje)} nomes={NOME_SITUACAO} />,
-              },
-              {
-                titulo: 'Valor',
-                direita: true,
-                celula: (c) => <span className="whitespace-nowrap">{formatarReais(c.totalCentavos)}</span>,
-              },
-            ]}
+      {data?.length === 0 && <Vazio>Nenhum contrato para cobrar neste mês.</Vazio>}
+      {data && data.length > 0 && (
+        <>
+          <GerarCobrancas key={mes} contratos={data} competencia={mes} />
+          <div className="mb-4 flex flex-wrap gap-2">
+            <CampoBusca rotulo="Buscar cliente" valor={busca} mudar={setBusca} />
+            <Filtro rotulo="Mostrar" valor={filtro} opcoes={OPCOES} mudar={setFiltro} />
+          </div>
+        </>
+      )}
+      {data && data.length > 0 && visiveis?.length === 0 && <Vazio>Nenhum cliente nesta situação.</Vazio>}
+      <ul className="grid gap-4">
+        {visiveis?.map((c) => (
+          <CartaoDoContrato
+            key={`${mes} ${c.contratoId}`}
+            contrato={c}
+            competencia={mes}
+            abrirCobranca={setAberta}
           />
-        ) : (
-          <Vazio>
-            {filtros.size
-              ? 'Nenhuma cobrança encontrada com estes filtros.'
-              : 'Nenhuma cobrança gerada ainda.'}
-          </Vazio>
         ))}
-      {data && <Paginacao {...data} mudar={(p) => filtrar('pagina', String(p))} />}
+      </ul>
       {aberta && <DetalheCobranca id={aberta} fechar={() => setAberta(undefined)} />}
     </>
-  )
-}
-
-function GerarCobrancas() {
-  const atual = competenciaDe(hojeNoBrasil())
-  const [competencia, setCompetencia] = useState(atual)
-  const [gerando, setGerando] = useState(false)
-  const [resultado, setResultado] = useState<ResultadoGeracao>()
-  const [erro, setErro] = useState('')
-  const cache = useQueryClient()
-
-  async function gerar() {
-    setGerando(true)
-    setErro('')
-    setResultado(undefined)
-    try {
-      setResultado(await api<ResultadoGeracao>('/cobrancas/geracao', 'POST', { competencia }))
-      void cache.invalidateQueries()
-    } catch (e) {
-      setErro((e as Error).message)
-    }
-    setGerando(false)
-  }
-  function mudarMes(mes: string) {
-    setCompetencia(mes)
-    setResultado(undefined)
-    setErro('')
-  }
-  return (
-    <section className="mb-5 grid gap-3 rounded-lg border border-linha bg-white p-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <h2 className="flex-1 text-lg font-semibold">Gerar cobranças do mês</h2>
-        <SeletorDeMes valor={competencia} mudar={mudarMes} ultimo={atual} />
-        <Botao disabled={gerando} onClick={gerar}>
-          {gerando ? 'Gerando…' : 'Gerar cobranças'}
-        </Botao>
-      </div>
-      {erro && <Aviso>{erro}</Aviso>}
-      {resultado && <ResultadoDaGeracao {...resultado} competencia={competencia} />}
-    </section>
   )
 }

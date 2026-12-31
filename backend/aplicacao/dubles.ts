@@ -9,7 +9,7 @@ import type { ContratoDetalhado, Instalacao } from '../../shared/dominio/contrat
 import type { Impressora, StatusImpressora } from '../../shared/dominio/impressora'
 import type { Conta, DespesaFixa, ResumoConta } from '../../shared/dominio/despesa'
 import { estaAcabando, type Movimento, type Produto } from '../../shared/dominio/estoque'
-import type { Leitura } from '../../shared/dominio/leitura'
+import type { Leitura, LeituraDoMes } from '../../shared/dominio/leitura'
 import type { Modelo, ModeloCadastrado } from '../../shared/dominio/modelo'
 import type { Papel, Usuario } from '../../shared/dominio/usuario'
 import type {
@@ -153,9 +153,10 @@ export class ContratosEmMemoria implements RepositorioContratos {
 
 export class LeiturasEmMemoria implements RepositorioLeituras {
   leituras: Leitura[] = []
+  lista: LeituraDoMes[] = []
   auditorias: RegistroAuditoria[] = []
   constructor(private readonly instalacoes: () => Instalacao[] = () => []) {}
-  doMes = async () => []
+  doMes = async () => this.lista
   daInstalacao = async (id: string) => {
     const instalacao = this.instalacoes().find((i) => i.id === id)
     return instalacao && { instalacao, leituras: this.leituras.filter((l) => l.instalacaoId === id) }
@@ -177,6 +178,8 @@ export class CobrancasEmMemoria implements RepositorioCobrancas {
   }
   buscar = async (id: string) => this.itens.find((c) => c.id === id)
   contratosACobrar = async () => this.aCobrar
+  validasDoMes = async (competencia: string) =>
+    this.itens.filter((c) => c.competencia === competencia && c.status !== 'cancelada')
   totais = async () => ({ aReceberCentavos: 1, atrasadoCentavos: 2, recebidoCentavos: 3 })
   inserir = async (novas: NovaCobranca[], auditoria: RegistroAuditoria) => {
     this.itens.push(...novas.map((c) => ({ ...c, contratoNumero: 1, clienteNome: 'Sol' })))

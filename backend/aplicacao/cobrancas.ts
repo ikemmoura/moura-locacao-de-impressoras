@@ -1,4 +1,4 @@
-import type { Pagina, ResultadoGeracao } from '../../shared/contratos/respostas'
+import type { ContratoDoMes, Pagina, ResultadoGeracao } from '../../shared/contratos/respostas'
 import {
   calcularCobranca,
   somar,
@@ -14,11 +14,18 @@ import type { Usuario } from '../../shared/dominio/usuario'
 import { ErroAplicacao } from './erros'
 import { montarPagina, recorteDaPagina } from './paginacao'
 import { exigirPermissao } from './permissao'
-import type { GeradorDeId, RegistroAuditoria, Relogio, RepositorioCobrancas } from './portas'
+import type {
+  GeradorDeId,
+  RegistroAuditoria,
+  Relogio,
+  RepositorioCobrancas,
+  RepositorioLeituras,
+} from './portas'
 
 export class CasosDeUsoCobrancas {
   constructor(
     private readonly cobrancas: RepositorioCobrancas,
+    private readonly leituras: Pick<RepositorioLeituras, 'doMes'>,
     private readonly novoId: GeradorDeId,
     private readonly hoje: Relogio,
   ) {}
@@ -36,6 +43,31 @@ export class CasosDeUsoCobrancas {
     )
   }
 
+  /** O mês de cada cliente, em ordem alfabética. As cobranças canceladas ficam de fora. */
+  async doMes(ator: Usuario, competencia: string): Promise<ContratoDoMes[]> {
+    exigirPermissao(ator, 'cobrancas')
+    const [aCobrar, cobrancas, leituras] = await Promise.all([
+      this.cobrancas.contratosACobrar(competencia),
+      this.cobrancas.validasDoMes(competencia),
+      this.leituras.doMes(competencia),
+    ])
+    const leituraDe = new Map(leituras.map((l) => [l.instalacaoId, l]))
+    const cobrancasDe = Map.groupBy(cobrancas, (c) => c.contratoId)
+    const contratos = aCobrar.map((contrato) => ({
+      contratoId: contrato.id,
+      contratoNumero: contrato.numero,
+      clienteNome: contrato.clienteNome,
+      impressoras: calcularCobranca(contrato, competencia).map((i) => ({
+        ...i,
+        leitura: leituraDe.get(i.instalacaoIds.at(-1)!) ?? null,
+      })),
+      cobrancas: cobrancasDe.get(contrato.id) ?? [],
+    }))
+    return contratos.toSorted(
+      (a, b) => a.clienteNome.localeCompare(b.clienteNome, 'pt-BR') || a.contratoNumero - b.contratoNumero,
+    )
+  }
+
   async buscar(ator: Usuario, id: string): Promise<CobrancaDetalhada> {
     exigirPermissao(ator, 'cobrancas')
     const cobranca = await this.cobrancas.buscar(id)
@@ -49,15 +81,13 @@ export class CasosDeUsoCobrancas {
     if (competencia > competenciaDe(this.hoje()))
       throw new ErroAplicacao('invalido', 'Este mês ainda não começou')
     const novas: NovaCobranca[] = []
-    const pendencias: ResultadoGeracao['pendencias'] = []
     for (const contrato of await this.cobrancas.contratosACobrar(competencia)) {
-      const { itens, instalacaoIds, pendencias: doContrato } = calcularCobranca(contrato, competencia)
-      const { id: contratoId, numero: contratoNumero, clienteNome } = contrato
-      pendencias.push(...doContrato.map((p) => ({ ...p, contratoId, contratoNumero, clienteNome })))
+      const prontas = calcularCobranca(contrato, competencia).filter((i) => !i.motivo)
+      const itens = prontas.flatMap((i) => i.itens)
       if (itens.length)
         novas.push({
           id: this.novoId(),
-          contratoId,
+          contratoId: contrato.id,
           competencia,
           vencimento: vencimentoDe(competencia, contrato.diaVencimento),
           totalCentavos: somar(itens),
@@ -65,7 +95,7 @@ export class CasosDeUsoCobrancas {
           pagamento: null,
           motivoCancelamento: null,
           itens,
-          instalacaoIds,
+          instalacaoIds: prontas.flatMap((i) => i.instalacaoIds),
         })
     }
     if (novas.length)
@@ -76,7 +106,7 @@ export class CasosDeUsoCobrancas {
         entidadeId: null,
         dados: { competencia, ids: novas.map((c) => c.id) },
       })
-    return { geradas: novas.length, pendencias }
+    return { geradas: novas.length }
   }
 
   async receber(ator: Usuario, id: string, pagamento: Pagamento): Promise<CobrancaDetalhada> {

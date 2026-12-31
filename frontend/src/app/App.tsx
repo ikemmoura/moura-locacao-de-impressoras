@@ -18,7 +18,8 @@ export function App() {
       </TelaDeEntrada>
     )
 
-  const permitida = (p: { area?: Area }) => !p.area || podeEditar(usuario.papel, p.area)
+  const permitida = ({ area, incluidaEm }: { area?: Area; incluidaEm?: Area }) =>
+    (!area || podeEditar(usuario.papel, area)) && !(incluidaEm && podeEditar(usuario.papel, incluidaEm))
   const paginas = PAGINAS.filter(permitida)
   return (
     <ContextoUsuario value={usuario}>
