@@ -119,7 +119,6 @@ erDiagram
   CONTRATO_IMPRESSORAS ||--o{ COBRANCA_IMPRESSORAS : "uma vez por mês"
   DESPESAS_FIXAS |o--o{ CONTAS : lança
   PRODUTOS ||--o{ MOVIMENTOS_ESTOQUE : movimenta
-  IMPRESSORAS |o--o{ MOVIMENTOS_ESTOQUE : "recebe toner"
   USUARIOS ||--o{ LOG_AUDITORIA : gera
   CONTRATOS {
     int numero UK
@@ -157,14 +156,12 @@ erDiagram
   PRODUTOS {
     text nome UK
     int saldo
-    int custo_centavos
     int avisar_em
   }
   MOVIMENTOS_ESTOQUE {
     text tipo
     int quantidade
-    int custo_centavos
-    text devolucao_de UK
+    text data
   }
   MODELOS {
     text chave UK
@@ -178,7 +175,7 @@ erDiagram
 
 O próprio banco impede o que mais daria prejuízo: a mesma impressora em dois contratos, o mesmo mês cobrado duas vezes (cobrança ou despesa fixa) e estoque negativo.
 
-**Modelo e máquina:** o cadastro é do modelo, com a quantidade. Uma linha em `impressoras` é uma máquina com número de série e nasce na primeira instalação em um contrato, ou em "Informar número de série", na página do modelo. Só ela pode ter leituras e toner. As máquinas sem número contam como disponíveis. Um número novo é recusado quando toda a quantidade já tem número. Um número conhecido reaproveita a máquina, com o histórico. A regra está em `shared/dominio/modelo.ts`.
+**Modelo e máquina:** o cadastro é do modelo, com a quantidade. Uma linha em `impressoras` é uma máquina com número de série e nasce na primeira instalação em um contrato, ou em "Informar número de série", na página do modelo. Só ela pode ter leituras. As máquinas sem número contam como disponíveis. Um número novo é recusado quando toda a quantidade já tem número. Um número conhecido reaproveita a máquina, com o histórico. A regra está em `shared/dominio/modelo.ts`.
 
 ## 6. Do contrato ao recebimento
 
@@ -234,19 +231,18 @@ As regras, em `shared/dominio/despesa.ts`:
 ## 8. Estoque
 
 ```mermaid
-flowchart TB
-  compra["Compra"] -->|"soma e refaz<br/>o custo médio"| saldo[("Saldo do produto")]
-  contagem["Contagem da prateleira"] -->|acerta a diferença| saldo
-  saldo -->|toner ou peça| saida["Saída para<br/>uma impressora"]
+flowchart LR
+  entrou["Entrou"] -->|soma| saldo[("Quantidade<br/>do produto")]
+  saiu["Saiu"] -->|tira| saldo
+  editar["Editar"] -->|corrige a diferença| saldo
   saldo -->|chegou no mínimo| aviso["Aviso no Painel<br/>e na lista"]
-  saida -->|devolver| saldo
 ```
 
-As regras, em `shared/dominio/estoque.ts`:
+As regras, em `shared/dominio/estoque.ts` e `backend/aplicacao/estoque.ts`:
 
-- **Saldo:** só muda por movimento, nunca digitado. Corrigir é contar a prateleira ou devolver a saída, e tudo fica no histórico.
-- **Custo:** é a média das compras. Cada saída guarda o custo do dia, então uma compra mais cara não altera o passado.
-- **Compra não lança despesa:** a nota do fornecedor é cadastrada em Despesas.
+- **Só quantidades:** o estoque não guarda custo. O dinheiro das compras é lançado só em Despesas.
+- **Toda mudança vira movimento**, inclusive a correção feita ao editar. A janela do produto mostra os últimos.
+- **Duas pessoas ao mesmo tempo:** o banco soma a diferença e recusa quantidade negativa.
 
 ## 9. Testes
 

@@ -1,75 +1,68 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import {
-  CATEGORIAS_PRODUTO,
-  NOME_CATEGORIA_PRODUTO,
-  type CategoriaProduto,
-  type Produto,
-} from '../../../../shared/dominio/estoque'
+import type { Produto } from '../../../../shared/dominio/estoque'
 import { lerInteiro } from '../../../../shared/dominio/numero'
 import { api } from '../../compartilhado/api'
 import { lerCampo } from '../../compartilhado/numeros'
-import { Campo, JanelaFormulario, Marcador, Selecao, Texto } from '../../compartilhado/ui'
+import { Campo, JanelaFormulario } from '../../compartilhado/ui'
+import { ExcluirProduto } from './ExcluirProduto'
+import { UltimosMovimentos } from './UltimosMovimentos'
 
-export const OPCOES_CATEGORIA = CATEGORIAS_PRODUTO.map((c) => [c, NOME_CATEGORIA_PRODUTO[c]] as const)
-
-type Props = { produto?: Produto; fechar: () => void; aoCriar?: (id: string) => void }
-
-export function FormularioProduto({ produto, fechar, aoCriar }: Props) {
+export function FormularioProduto({ produto, fechar }: { produto?: Produto; fechar: () => void }) {
   const cache = useQueryClient()
+  const saldoAtual = String(produto?.saldo ?? '')
   const [digitado, setDigitado] = useState({
     nome: produto?.nome ?? '',
-    categoria: produto?.categoria ?? ('toner' as CategoriaProduto),
-    serveEm: produto?.serveEm ?? '',
+    saldo: saldoAtual,
     avisarEm: String(produto?.avisarEm || ''),
-    observacoes: produto?.observacoes ?? '',
-    ativo: produto?.ativo ?? true,
   })
-  const campo = (nome: 'nome' | 'serveEm' | 'avisarEm' | 'observacoes') => ({
+  const campo = (nome: keyof typeof digitado) => ({
     nome,
     value: digitado[nome],
     mudar: (v: string) => setDigitado({ ...digitado, [nome]: v }),
   })
+  const lerQuantidade = (nome: 'saldo' | 'avisarEm') =>
+    digitado[nome].trim() ? lerCampo(digitado[nome], lerInteiro, nome, 'A quantidade deve ter só números') : 0
 
-  async function salvar() {
-    const avisarEm = digitado.avisarEm.trim()
-      ? lerCampo(digitado.avisarEm, lerInteiro, 'avisarEm', 'A quantidade deve ter só números')
-      : 0
-    const dados = { ...digitado, avisarEm }
-    const { id } = produto
-      ? await api<Produto>(`/estoque/${produto.id}`, 'PUT', dados)
-      : await api<Produto>('/estoque', 'POST', dados)
-    void cache.invalidateQueries()
+  function concluir() {
+    // Só a lista e o Painel: os movimentos de um produto excluído já não existem.
+    void cache.invalidateQueries({ queryKey: ['estoque', 'lista'] })
+    void cache.invalidateQueries({ queryKey: ['painel'] })
     fechar()
-    aoCriar?.(id)
+  }
+  async function salvar() {
+    const dados = {
+      nome: digitado.nome,
+      avisarEm: lerQuantidade('avisarEm'),
+      // Sem mudança, não vai: outra pessoa pode ter mexido no estoque enquanto a janela estava aberta.
+      saldo: digitado.saldo === saldoAtual ? undefined : lerQuantidade('saldo'),
+    }
+    await (produto ? api(`/estoque/${produto.id}`, 'PUT', dados) : api('/estoque', 'POST', dados))
+    concluir()
   }
   return (
     <JanelaFormulario titulo={produto ? 'Editar produto' : 'Novo produto'} fechar={fechar} salvar={salvar}>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Campo rotulo="Nome" placeholder="Toner 26A" {...campo('nome')} />
-        <Selecao
-          rotulo="Categoria"
-          nome="categoria"
-          valor={digitado.categoria}
-          opcoes={OPCOES_CATEGORIA}
-          mudar={(categoria) => setDigitado({ ...digitado, categoria })}
+        <Campo rotulo="Nome" largura="sm:col-span-2" placeholder="Toner 26A (HP M402)" {...campo('nome')} />
+        <Campo
+          rotulo="Quantidade"
+          inputMode="numeric"
+          dica={produto ? 'Mude só para corrigir' : 'O que você tem agora'}
+          {...campo('saldo')}
         />
-        <Campo rotulo="Serve em" placeholder="HP M402, M426" {...campo('serveEm')} />
         <Campo
           rotulo="Avisar quando chegar a"
           inputMode="numeric"
           dica="Em branco, não avisa"
           {...campo('avisarEm')}
         />
-        <Texto rotulo="Observações" largura="sm:col-span-2" {...campo('observacoes')} />
-        {produto && (
-          <Marcador
-            rotulo="Produto em uso"
-            valor={digitado.ativo}
-            mudar={(ativo) => setDigitado({ ...digitado, ativo })}
-          />
-        )}
       </div>
+      {produto && (
+        <>
+          <UltimosMovimentos produtoId={produto.id} />
+          <ExcluirProduto produtoId={produto.id} aoExcluir={concluir} />
+        </>
+      )}
     </JanelaFormulario>
   )
 }

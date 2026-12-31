@@ -52,7 +52,7 @@ beforeEach(() => {
     cobrancas: new CasosDeUsoCobrancas(cobrancas, idsEmSequencia(), hoje),
     contas: new CasosDeUsoContas(contas, idsEmSequencia(), hoje),
     despesasFixas: new CasosDeUsoDespesasFixas(new DespesasFixasEmMemoria(contas), idsEmSequencia(), hoje),
-    estoque: new CasosDeUsoEstoque(produtos, impressoras, idsEmSequencia(), hoje),
+    estoque: new CasosDeUsoEstoque(produtos, idsEmSequencia(), hoje),
     painel: new CasosDeUsoPainel(clientes, impressoras, cobrancas, contas, produtos, hoje),
     autenticar: async (r) => r.headers.get('email') ?? 'admin@x.com',
   })
@@ -154,16 +154,14 @@ test('despesas: situação desconhecida vira "pendentes" e os dados são validad
     expect(await (await enviar({ ...luz, ...parte })).json()).toMatchObject({ campo })
 })
 
-test('estoque: filtros desconhecidos caem no padrão e os dados são validados', async () => {
-  for (const q of ['', '?situacao=xyz', '?situacao=acabando&categoria=peca', '?categoria=xyz'])
-    await app.request(`/api/estoque${q}`)
-  expect(produtos.filtros).toMatchObject([
-    { situacao: 'ativos' },
-    { situacao: 'ativos' },
-    { situacao: 'acabando', categoria: 'peca' },
-    { categoria: undefined },
-  ])
-  const compra = { quantidade: 0, custoCentavos: 1, data: '2026-05-01' }
-  const resposta = await enviar('/estoque/x/compras', JSON.stringify(compra))
-  expect(await resposta.json()).toEqual({ erro: 'Informe a quantidade', campo: 'quantidade' })
+test('estoque: o filtro desconhecido é ignorado e os dados são validados', async () => {
+  for (const q of ['', '?situacao=xyz', '?situacao=acabando']) await app.request(`/api/estoque${q}`)
+  expect(produtos.filtros).toMatchObject([{ soAcabando: false }, { soAcabando: false }, { soAcabando: true }])
+  const mover = async (corpo: object) => (await enviar('/estoque/x/movimentos', JSON.stringify(corpo))).json()
+  expect(await mover({ tipo: 'saida', quantidade: 0 })).toEqual({
+    erro: 'Informe a quantidade',
+    campo: 'quantidade',
+  })
+  // A correção só se faz editando o produto.
+  expect(await mover({ tipo: 'contagem', quantidade: 1 })).toMatchObject({ campo: 'tipo' })
 })

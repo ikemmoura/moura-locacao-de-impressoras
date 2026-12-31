@@ -1,82 +1,60 @@
 import { beforeEach, expect, test } from 'vitest'
-import type { DadosProduto } from '../../shared/dominio/estoque'
-import type { Impressora } from '../../shared/dominio/impressora'
-import { EstoqueEmMemoria, idsEmSequencia, ImpressorasEmMemoria, usuarioCom } from './dubles'
+import { EstoqueEmMemoria, idsEmSequencia, usuarioCom } from './dubles'
 import { CasosDeUsoEstoque } from './estoque'
 
 const HOJE = '2026-05-15'
 const tecnico = usuarioCom('tecnico')
-const toner: DadosProduto = {
-  nome: 'Toner 26A',
-  categoria: 'toner',
-  serveEm: 'HP M402',
-  avisarEm: 2,
-  observacoes: null,
-  ativo: true,
-}
-const naData = { data: HOJE, observacao: null }
+const toner = { nome: 'Toner 26A', avisarEm: 2 }
 
 let repositorio: EstoqueEmMemoria
 let casos: CasosDeUsoEstoque
 let id: string
 beforeEach(async () => {
   repositorio = new EstoqueEmMemoria()
-  const impressoras = new ImpressorasEmMemoria([{ id: 'i1', status: 'locada' } as Impressora])
-  casos = new CasosDeUsoEstoque(repositorio, impressoras, idsEmSequencia(), () => HOJE)
-  id = (await casos.cadastrar(tecnico, toner)).id
+  casos = new CasosDeUsoEstoque(repositorio, idsEmSequencia(), () => HOJE)
+  id = (await casos.cadastrar(tecnico, { ...toner, saldo: 3 })).id
 })
-const comprar = (quantidade: number, custoCentavos = 10_000) =>
-  casos.comprar(tecnico, id, { quantidade, custoCentavos, ...naData })
-const retirar = (quantidade: number, impressoraId: string | null = null) =>
-  casos.retirar(tecnico, id, { quantidade, impressoraId, ...naData })
+const mover = (tipo: 'entrada' | 'saida', quantidade: number) =>
+  casos.movimentar(tecnico, id, { tipo, quantidade })
 
-test('produto começa zerado, e editar não mexe em saldo nem custo', async () => {
-  expect(await casos.buscar(tecnico, id)).toMatchObject({ saldo: 0, custoCentavos: 0 })
-  await comprar(3)
-  const editado = await casos.alterar(tecnico, id, { ...toner, nome: 'Toner CF226A' })
-  expect(editado).toMatchObject({ nome: 'Toner CF226A', saldo: 3, custoCentavos: 10_000 })
-})
-test('saída guarda a impressora e o custo do momento', async () => {
-  await comprar(2, 10_000)
-  await comprar(2, 14_000)
-  expect(await retirar(1, 'i1')).toMatchObject({ saldo: 3, custoCentavos: 12_000 })
-  expect(repositorio.registrados.at(-1)).toMatchObject({
-    tipo: 'saida',
-    quantidade: -1,
-    custoCentavos: 12_000,
-    impressoraId: 'i1',
-  })
-  expect(repositorio.auditorias.at(-1)).toMatchObject({ acao: 'movimentar', entidade: 'produto' })
-})
-test('recusa saída maior que o saldo, impressora inexistente e data futura', async () => {
-  await comprar(1)
-  await expect(retirar(2)).rejects.toMatchObject({ message: 'Só há 1 em estoque', campo: 'quantidade' })
-  await expect(retirar(1, 'x')).rejects.toMatchObject({ campo: 'impressoraId' })
-  const amanha = { quantidade: 1, custoCentavos: 1, data: '2026-05-16', observacao: null }
-  await expect(casos.comprar(tecnico, id, amanha)).rejects.toMatchObject({ campo: 'data' })
+test('cadastra já com a quantidade que existe, ou zerado', async () => {
+  expect(repositorio.registrados).toMatchObject([
+    { produtoId: id, tipo: 'contagem', quantidade: 3, data: HOJE },
+  ])
+  expect(await casos.cadastrar(tecnico, { nome: 'Papel', avisarEm: 0 })).toMatchObject({ saldo: 0 })
   expect(repositorio.registrados).toHaveLength(1)
 })
-test('contagem grava só a diferença', async () => {
-  await comprar(5)
-  const contar = (contado: number) => casos.contar(tecnico, id, { contado, ...naData })
-  expect((await contar(3)).saldo).toBe(3)
+test('entrou e saiu mudam a quantidade, com auditoria', async () => {
+  expect((await mover('entrada', 5)).saldo).toBe(8)
+  expect((await mover('saida', 2)).saldo).toBe(6)
+  expect(repositorio.itens[0]!.saldo).toBe(6)
+  expect((await casos.ultimosMovimentos(tecnico, id)).map((m) => m.quantidade)).toEqual([-2, 5, 3])
+  expect(repositorio.auditorias.at(-1)).toMatchObject({ acao: 'movimentar', entidade: 'produto' })
+})
+test('não deixa sair mais do que há', async () => {
+  await expect(mover('saida', 4)).rejects.toMatchObject({
+    message: 'Só há 3 em estoque',
+    campo: 'quantidade',
+  })
+  expect(repositorio.itens[0]!.saldo).toBe(3)
+})
+test('editar corrige a quantidade só quando ela é informada', async () => {
+  expect(await casos.alterar(tecnico, id, { nome: 'Toner CF226A', avisarEm: 1 })).toMatchObject({
+    nome: 'Toner CF226A',
+    saldo: 3,
+  })
+  expect(repositorio.registrados).toHaveLength(1)
+  expect((await casos.alterar(tecnico, id, { ...toner, saldo: 1 })).saldo).toBe(1)
   expect(repositorio.registrados.at(-1)).toMatchObject({ tipo: 'contagem', quantidade: -2 })
-  await expect(contar(3)).rejects.toMatchObject({ campo: 'contado' })
 })
-test('devolver desfaz a saída, mas compra não se devolve', async () => {
-  await comprar(3)
-  const [compra] = repositorio.registrados
-  await retirar(2)
-  const saida = repositorio.registrados.at(-1)!
-  expect(await casos.devolver(tecnico, saida.id)).toMatchObject({ saldo: 3 })
-  expect(repositorio.registrados.at(-1)).toMatchObject({ tipo: 'devolucao', devolucaoDe: saida.id })
-  await expect(casos.devolver(tecnico, compra!.id)).rejects.toMatchObject({ tipo: 'nao-encontrado' })
+test('exclui o produto, deixando o registro na auditoria', async () => {
+  await casos.excluir(tecnico, id)
+  expect(repositorio.itens).toEqual([])
+  expect(repositorio.auditorias.at(-1)).toMatchObject({ acao: 'excluir', dados: { nome: 'Toner 26A' } })
+  await expect(casos.excluir(tecnico, id)).rejects.toMatchObject({ tipo: 'nao-encontrado' })
 })
-test('lista, histórico e produto inexistente', async () => {
-  await comprar(1)
-  const lista = await casos.listar(tecnico, { situacao: 'acabando', busca: 'toner', pagina: 2 })
+test('lista com busca, filtro e página', async () => {
+  const lista = await casos.listar(tecnico, { soAcabando: true, busca: 'toner', pagina: 2 })
   expect(lista).toMatchObject({ total: 1, pagina: 2 })
-  expect(repositorio.filtros).toMatchObject([{ situacao: 'acabando', busca: 'toner', pular: 50 }])
-  expect((await casos.movimentos(tecnico, id, 1)).total).toBe(1)
-  await expect(casos.movimentos(tecnico, 'x', 1)).rejects.toMatchObject({ tipo: 'nao-encontrado' })
+  expect(repositorio.filtros).toMatchObject([{ soAcabando: true, busca: 'toner', pular: 50 }])
 })

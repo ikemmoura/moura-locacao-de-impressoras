@@ -20,7 +20,6 @@ import { PaginaContratos } from '../funcionalidades/contratos/PaginaContratos'
 import { PaginaDespesas } from '../funcionalidades/despesas/PaginaDespesas'
 import { PaginaDespesasFixas } from '../funcionalidades/despesas/PaginaDespesasFixas'
 import { PaginaEstoque } from '../funcionalidades/estoque/PaginaEstoque'
-import { PaginaProduto } from '../funcionalidades/estoque/PaginaProduto'
 import { PaginaImportacao } from '../funcionalidades/importacao/PaginaImportacao'
 import { PaginaImpressoras } from '../funcionalidades/impressoras/PaginaImpressoras'
 import { PaginaModelo } from '../funcionalidades/impressoras/PaginaModelo'
@@ -64,6 +63,5 @@ export const PAGINAS: PaginaDoSistema[] = [
 export const PAGINAS_INTERNAS: Pick<PaginaDoSistema, 'rota' | 'Pagina' | 'area'>[] = [
   { rota: '/impressoras/:id', Pagina: PaginaModelo },
   { rota: '/contratos/:id', Pagina: PaginaContrato, area: 'contratos' },
-  { rota: '/estoque/:id', Pagina: PaginaProduto, area: 'estoque' },
   { rota: '/despesas/fixas', Pagina: PaginaDespesasFixas, area: 'despesas' },
 ]

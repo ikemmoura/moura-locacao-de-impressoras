@@ -1,13 +1,6 @@
 import { Hono } from 'hono'
-import {
-  esquemaCompra,
-  esquemaContagem,
-  esquemaProduto,
-  esquemaSaida,
-} from '../../../shared/contratos/estoque'
-import { CATEGORIAS_PRODUTO } from '../../../shared/dominio/estoque'
+import { esquemaMovimento, esquemaProduto } from '../../../shared/contratos/estoque'
 import type { CasosDeUsoEstoque } from '../../aplicacao/estoque'
-import { FILTROS_SITUACAO_PRODUTO } from '../../aplicacao/portas'
 import { lerCorpo, lerPagina } from '../entrada'
 import type { AmbienteHttp } from '../tipos'
 
@@ -17,15 +10,13 @@ export function rotasEstoque(estoque: CasosDeUsoEstoque) {
       c.json(
         await estoque.listar(c.get('usuario'), {
           busca: c.req.query('q'),
-          situacao: FILTROS_SITUACAO_PRODUTO.find((s) => s === c.req.query('situacao')) ?? 'ativos',
-          categoria: CATEGORIAS_PRODUTO.find((s) => s === c.req.query('categoria')),
+          soAcabando: c.req.query('situacao') === 'acabando',
           pagina: lerPagina(c.req),
         }),
       ),
     )
-    .get('/:id', async (c) => c.json(await estoque.buscar(c.get('usuario'), c.req.param('id'))))
     .get('/:id/movimentos', async (c) =>
-      c.json(await estoque.movimentos(c.get('usuario'), c.req.param('id'), lerPagina(c.req))),
+      c.json(await estoque.ultimosMovimentos(c.get('usuario'), c.req.param('id'))),
     )
     .post('/', async (c) =>
       c.json(await estoque.cadastrar(c.get('usuario'), await lerCorpo(c.req, esquemaProduto)), 201),
@@ -34,19 +25,9 @@ export function rotasEstoque(estoque: CasosDeUsoEstoque) {
       const dados = await lerCorpo(c.req, esquemaProduto)
       return c.json(await estoque.alterar(c.get('usuario'), c.req.param('id'), dados))
     })
-    .post('/:id/compras', async (c) => {
-      const dados = await lerCorpo(c.req, esquemaCompra)
-      return c.json(await estoque.comprar(c.get('usuario'), c.req.param('id'), dados), 201)
+    .post('/:id/movimentos', async (c) => {
+      const dados = await lerCorpo(c.req, esquemaMovimento)
+      return c.json(await estoque.movimentar(c.get('usuario'), c.req.param('id'), dados), 201)
     })
-    .post('/:id/saidas', async (c) => {
-      const dados = await lerCorpo(c.req, esquemaSaida)
-      return c.json(await estoque.retirar(c.get('usuario'), c.req.param('id'), dados), 201)
-    })
-    .post('/:id/contagens', async (c) => {
-      const dados = await lerCorpo(c.req, esquemaContagem)
-      return c.json(await estoque.contar(c.get('usuario'), c.req.param('id'), dados), 201)
-    })
-    .post('/movimentos/:id/devolucao', async (c) =>
-      c.json(await estoque.devolver(c.get('usuario'), c.req.param('id')), 201),
-    )
+    .post('/:id/exclusao', async (c) => c.json(await estoque.excluir(c.get('usuario'), c.req.param('id'))))
 }

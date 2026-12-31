@@ -1,42 +1,22 @@
-import { and, count, desc, eq, gt, lte, sql, type SQL } from 'drizzle-orm'
-import { alias } from 'drizzle-orm/sqlite-core'
+import { and, count, desc, eq, gt, lte, sql } from 'drizzle-orm'
 import type { Movimento, Produto } from '../../../shared/dominio/estoque'
 import { ErroAplicacao } from '../../aplicacao/erros'
-import type {
-  FiltroProdutos,
-  FiltroSituacaoProduto,
-  Recorte,
-  RegistroAuditoria,
-  RepositorioEstoque,
-} from '../../aplicacao/portas'
+import type { Recorte, RegistroAuditoria, RepositorioEstoque } from '../../aplicacao/portas'
 import type { Banco } from './banco'
 import { filtroDeBusca, textoDeBusca } from './busca'
-import { impressoras, modelos, movimentosEstoque, produtos } from './tabelas'
+import { movimentosEstoque, produtos } from './tabelas'
 
+const MAX_MOVIMENTOS = 10
 const NOME_REPETIDO = new ErroAplicacao('conflito', 'Já existe um produto com este nome', 'nome')
-const JA_DEVOLVIDA = new ErroAplicacao('conflito', 'Esta saída já foi devolvida')
 
-const acabando = and(
-  eq(produtos.ativo, true),
-  gt(produtos.avisarEm, 0),
-  lte(produtos.saldo, produtos.avisarEm),
-)
-const FILTRO_DE_SITUACAO: Record<FiltroSituacaoProduto, SQL | undefined> = {
-  ativos: eq(produtos.ativo, true),
-  acabando,
-  inativos: eq(produtos.ativo, false),
-}
+const acabando = and(gt(produtos.avisarEm, 0), lte(produtos.saldo, produtos.avisarEm))
 
 export class RepositorioEstoqueD1 implements RepositorioEstoque {
   constructor(private readonly banco: Banco) {}
 
-  async listar({ busca, situacao, categoria, limite, pular }: Recorte & FiltroProdutos) {
+  async listar({ busca, soAcabando, limite, pular }: Recorte & { soAcabando: boolean }) {
     const db = this.banco.consultas
-    const onde = and(
-      filtroDeBusca(produtos.busca, busca),
-      FILTRO_DE_SITUACAO[situacao],
-      categoria && eq(produtos.categoria, categoria),
-    )
+    const onde = and(filtroDeBusca(produtos.chave, busca), soAcabando ? acabando : undefined)
     const [linhas, totais] = await db.batch([
       db
         .select()
@@ -60,88 +40,65 @@ export class RepositorioEstoqueD1 implements RepositorioEstoque {
     return linha!.total
   }
 
-  async inserir(produto: Produto, auditoria: RegistroAuditoria) {
-    const linha = { ...produto, ...buscaDe(produto) }
-    await this.banco.gravar([this.banco.consultas.insert(produtos).values(linha)], auditoria, NOME_REPETIDO)
-  }
-
-  /** Saldo e custo ficam de fora: só `movimentar` os altera. */
-  async alterar(
-    { id, saldo: _saldo, custoCentavos: _custo, ...dados }: Produto,
-    auditoria: RegistroAuditoria,
-  ) {
-    const atualizar = this.banco.consultas
-      .update(produtos)
-      .set({ ...dados, ...buscaDe(dados) })
-      .where(eq(produtos.id, id))
-    await this.banco.gravar([atualizar], auditoria, NOME_REPETIDO)
-  }
-
-  async movimentos(produtoId: string, { limite, pular }: Recorte) {
-    const db = this.banco.consultas
-    const devolucao = alias(movimentosEstoque, 'devolucao')
-    const onde = eq(movimentosEstoque.produtoId, produtoId)
-    const [linhas, totais] = await db.batch([
-      db
-        .select({
-          movimento: movimentosEstoque,
-          impressora: sql<string | null>`${modelos.marca} || ' ' || ${modelos.modelo}
-            || ', série ' || ${impressoras.numeroSerie}`.as('impressora'),
-          devolucaoId: sql<string | null>`${devolucao.id}`.as('devolucao_id'),
-        })
-        .from(movimentosEstoque)
-        .leftJoin(impressoras, eq(impressoras.id, movimentosEstoque.impressoraId))
-        .leftJoin(modelos, eq(modelos.id, impressoras.modeloId))
-        .leftJoin(devolucao, eq(devolucao.devolucaoDe, movimentosEstoque.id))
-        .where(onde)
-        .orderBy(desc(movimentosEstoque.data), desc(movimentosEstoque.ordem))
-        .limit(limite)
-        .offset(pular),
-      db.select({ total: count() }).from(movimentosEstoque).where(onde),
-    ])
-    const itens = linhas.map(({ movimento, impressora, devolucaoId }) => ({
-      ...paraMovimento(movimento),
-      impressora,
-      devolvido: devolucaoId !== null,
-    }))
-    return { itens, total: totais[0]!.total }
-  }
-
-  async buscarMovimento(id: string) {
-    const linha = await this.banco.consultas
+  async ultimosMovimentos(produtoId: string) {
+    const linhas = await this.banco.consultas
       .select()
       .from(movimentosEstoque)
-      .where(eq(movimentosEstoque.id, id))
-      .get()
-    return linha && paraMovimento(linha)
+      .where(eq(movimentosEstoque.produtoId, produtoId))
+      .orderBy(desc(movimentosEstoque.data), desc(movimentosEstoque.ordem))
+      .limit(MAX_MOVIMENTOS)
+    return linhas.map(({ ordem: _ordem, ...movimento }) => movimento)
   }
 
-  async movimentar(movimento: Movimento, novoCusto: number, auditoria: RegistroAuditoria) {
-    const db = this.banco.consultas
-    const inserir = db.insert(movimentosEstoque).values({
-      ...movimento,
-      ordem: sql`(SELECT coalesce(max(ordem), 0) + 1 FROM movimentos_estoque)`,
-    })
-    // Soma no próprio banco: dois movimentos ao mesmo tempo não se perdem.
-    const atualizar = db
+  async inserir(produto: Produto, inicial: Movimento | null, auditoria: RegistroAuditoria) {
+    // Nasce zerado: é o movimento inicial que põe a quantidade.
+    const linha = { ...produto, saldo: 0, chave: textoDeBusca(produto.nome) }
+    const inserir = this.banco.consultas.insert(produtos).values(linha)
+    await this.banco.gravar([inserir, ...this.aplicar(inicial)], auditoria, NOME_REPETIDO)
+  }
+
+  async alterar({ id, nome, avisarEm }: Produto, correcao: Movimento | null, auditoria: RegistroAuditoria) {
+    const atualizar = this.banco.consultas
       .update(produtos)
-      .set({ saldo: sql`${produtos.saldo} + ${movimento.quantidade}`, custoCentavos: novoCusto })
-      .where(eq(produtos.id, movimento.produtoId))
-    await this.banco.gravar([inserir, atualizar], auditoria, JA_DEVOLVIDA)
+      .set({ nome, avisarEm, chave: textoDeBusca(nome) })
+      .where(eq(produtos.id, id))
+    await this.banco.gravar([atualizar, ...this.aplicar(correcao)], auditoria, NOME_REPETIDO)
+  }
+
+  async movimentar(movimento: Movimento, auditoria: RegistroAuditoria) {
+    await this.banco.gravar(this.aplicar(movimento), auditoria, NOME_REPETIDO)
+  }
+
+  async excluir(id: string, auditoria: RegistroAuditoria) {
+    const db = this.banco.consultas
+    const apagar = [
+      db.delete(movimentosEstoque).where(eq(movimentosEstoque.produtoId, id)),
+      db.delete(produtos).where(eq(produtos.id, id)),
+    ]
+    await this.banco.gravar(apagar, auditoria, NOME_REPETIDO)
+  }
+
+  /** Soma no próprio banco: dois movimentos ao mesmo tempo não se perdem. */
+  private aplicar(movimento: Movimento | null) {
+    if (!movimento) return []
+    const db = this.banco.consultas
+    return [
+      db.insert(movimentosEstoque).values({
+        ...movimento,
+        ordem: sql`(SELECT coalesce(max(ordem), 0) + 1 FROM movimentos_estoque)`,
+      }),
+      db
+        .update(produtos)
+        .set({ saldo: sql`${produtos.saldo} + ${movimento.quantidade}` })
+        .where(eq(produtos.id, movimento.produtoId)),
+    ]
   }
 }
 
-const buscaDe = ({ nome, serveEm }: Pick<Produto, 'nome' | 'serveEm'>) => ({
-  busca: textoDeBusca(nome, serveEm),
-  chave: textoDeBusca(nome),
-})
-
-function paraProduto(linha: typeof produtos.$inferSelect): Produto {
-  const { busca: _busca, chave: _chave, criadoEm: _criado, ...produto } = linha
+function paraProduto({
+  chave: _chave,
+  criadoEm: _criado,
+  ...produto
+}: typeof produtos.$inferSelect): Produto {
   return produto
-}
-
-function paraMovimento(linha: typeof movimentosEstoque.$inferSelect): Movimento {
-  const { ordem: _ordem, ...movimento } = linha
-  return movimento
 }

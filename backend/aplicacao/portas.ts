@@ -17,7 +17,7 @@ import type {
   ResumoConta,
   TotaisContas,
 } from '../../shared/dominio/despesa'
-import type { CategoriaProduto, Movimento, MovimentoDetalhado, Produto } from '../../shared/dominio/estoque'
+import type { Movimento, Produto } from '../../shared/dominio/estoque'
 import type { Leitura, LeituraDoMes } from '../../shared/dominio/leitura'
 import type { Modelo, ModeloCadastrado } from '../../shared/dominio/modelo'
 import type { Usuario } from '../../shared/dominio/usuario'
@@ -40,6 +40,7 @@ export type RegistroAuditoria = {
     | 'reabrir'
     | 'cancelar'
     | 'movimentar'
+    | 'excluir'
   entidade:
     | 'cliente'
     | 'impressora'
@@ -168,21 +169,18 @@ export interface RepositorioContas {
   alterar(conta: Conta, auditoria: RegistroAuditoria): Promise<void>
 }
 
-export const FILTROS_SITUACAO_PRODUTO = ['ativos', 'acabando', 'inativos'] as const
-export type FiltroSituacaoProduto = (typeof FILTROS_SITUACAO_PRODUTO)[number]
-export type FiltroProdutos = { situacao: FiltroSituacaoProduto; categoria?: CategoriaProduto }
-
+/** O saldo muda junto com o movimento, e o banco recusa saldo negativo. */
 export interface RepositorioEstoque {
-  listar(filtro: Recorte & FiltroProdutos): Promise<Listagem<Produto>>
+  listar(filtro: Recorte & { soAcabando: boolean }): Promise<Listagem<Produto>>
   buscar(id: string): Promise<Produto | undefined>
   contarAcabando(): Promise<number>
-  inserir(produto: Produto, auditoria: RegistroAuditoria): Promise<void>
-  /** Não altera saldo nem custo. */
-  alterar(produto: Produto, auditoria: RegistroAuditoria): Promise<void>
-  movimentos(produtoId: string, recorte: Recorte): Promise<Listagem<MovimentoDetalhado>>
-  buscarMovimento(id: string): Promise<Movimento | undefined>
-  /** Grava o movimento e atualiza o produto. Recusa saldo negativo e devolver duas vezes. */
-  movimentar(movimento: Movimento, novoCusto: number, auditoria: RegistroAuditoria): Promise<void>
+  /** Do mais novo para o mais antigo. */
+  ultimosMovimentos(produtoId: string): Promise<Movimento[]>
+  inserir(produto: Produto, inicial: Movimento | null, auditoria: RegistroAuditoria): Promise<void>
+  alterar(produto: Produto, correcao: Movimento | null, auditoria: RegistroAuditoria): Promise<void>
+  movimentar(movimento: Movimento, auditoria: RegistroAuditoria): Promise<void>
+  /** Apaga também os movimentos. */
+  excluir(id: string, auditoria: RegistroAuditoria): Promise<void>
 }
 
 export type MensagemDeEmail = { para: string; assunto: string; texto: string }

@@ -3,7 +3,7 @@ import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex } fro
 import { type ItemCobranca } from '../../../shared/dominio/cobranca'
 import { FORMAS_PAGAMENTO, STATUS_PAGAMENTO } from '../../../shared/dominio/pagamento'
 import { CATEGORIAS_DESPESA } from '../../../shared/dominio/despesa'
-import { CATEGORIAS_PRODUTO, TIPOS_MOVIMENTO } from '../../../shared/dominio/estoque'
+import { TIPOS_MOVIMENTO } from '../../../shared/dominio/estoque'
 import { STATUS_IMPRESSORA } from '../../../shared/dominio/impressora'
 import { PAPEIS } from '../../../shared/dominio/usuario'
 
@@ -269,16 +269,10 @@ export const produtos = sqliteTable(
   {
     id: id(),
     nome: text().notNull(),
-    /** Nome normalizado: impede cadastrar "Toner X" e "toner x". */
+    /** Nome normalizado: serve para a busca e impede cadastrar "Toner X" e "toner x". */
     chave: text().notNull().unique(),
-    categoria: text({ enum: CATEGORIAS_PRODUTO }).notNull(),
-    serveEm: text('serve_em'),
     avisarEm: integer('avisar_em').notNull(),
     saldo: integer().notNull(),
-    custoCentavos: integer('custo_centavos').notNull(),
-    observacoes: text(),
-    ativo: integer({ mode: 'boolean' }).notNull(),
-    busca: text().notNull(),
     criadoEm: criadoEm(),
   },
   () => [check('produtos_saldo', sql`saldo >= 0`)],
@@ -295,17 +289,11 @@ export const movimentosEstoque = sqliteTable(
       .references(() => produtos.id),
     tipo: text({ enum: TIPOS_MOVIMENTO }).notNull(),
     quantidade: integer().notNull(),
-    custoCentavos: integer('custo_centavos').notNull(),
     data: text().notNull(),
-    impressoraId: text('impressora_id').references(() => impressoras.id),
-    /** Uma saída só pode ser devolvida uma vez. */
-    devolucaoDe: text('devolucao_de').unique(),
-    observacao: text(),
   },
   (t) => [
     index('movimentos_estoque_produto').on(t.produtoId, t.data),
     index('movimentos_estoque_ordem').on(t.ordem),
-    index('movimentos_estoque_impressora').on(t.impressoraId),
   ],
 )
 

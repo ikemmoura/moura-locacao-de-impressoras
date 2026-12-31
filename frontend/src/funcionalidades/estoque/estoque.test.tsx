@@ -1,123 +1,93 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Route, Routes } from 'react-router'
 import { expect, test } from 'vitest'
-import { hojeNoBrasil } from '../../../../shared/dominio/data'
 import { pagina, renderizar, simularApi } from '../../compartilhado/testes'
 import { PaginaEstoque } from './PaginaEstoque'
-import { PaginaProduto } from './PaginaProduto'
 
-const HOJE = hojeNoBrasil()
-const toner = {
-  id: 't1',
-  nome: 'Toner 26A',
-  categoria: 'toner',
-  serveEm: 'HP M402',
-  avisarEm: 2,
-  observacoes: null,
-  ativo: true,
-  saldo: 2,
-  custoCentavos: 12_000,
-}
-const saida = {
-  id: 'm1',
-  produtoId: 't1',
-  tipo: 'saida',
-  quantidade: -1,
-  custoCentavos: 12_000,
-  data: '2026-05-10',
-  impressoraId: 'i1',
-  devolucaoDe: null,
-  observacao: null,
-  impressora: 'HP M402, série S1',
-  devolvido: false,
-}
-const hp = { id: 'i1', marca: 'HP', modelo: 'M402', numeroSerie: 'S1' }
+const toner = { id: 't1', nome: 'Toner 26A', avisarEm: 2, saldo: 2 }
+const papel = { id: 't2', nome: 'Papel A4', avisarEm: 0, saldo: 0 }
 
-const clicar = async (nome: string | RegExp) =>
-  userEvent.click(await screen.findByRole('button', { name: nome }))
-const escrever = (rotulo: string, texto: string) => userEvent.type(screen.getByLabelText(rotulo), texto)
+const clicar = async (nome: string) => userEvent.click(await screen.findByRole('button', { name: nome }))
+const digitar = async (rotulo: string, texto: string) => {
+  await userEvent.clear(screen.getByLabelText(rotulo))
+  await userEvent.type(screen.getByLabelText(rotulo), texto)
+}
 const janelaFechou = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+const linhaDe = async (nome: string) => within((await screen.findByText(nome)).closest('li')!)
 
-function abrirProduto(rotas = {}, movimentos: object[] = []) {
+function abrirEstoque(rotas = {}, itens: object[] = [toner]) {
   const chamadas = simularApi({
-    'GET /estoque/t1': toner,
-    'GET /estoque/t1/movimentos': pagina(movimentos),
+    'GET /estoque': pagina(itens),
+    'GET /estoque/t1/movimentos': [{ id: 'm1', tipo: 'saida', quantidade: -1, data: '2026-05-10' }],
     ...rotas,
   })
-  renderizar(
-    <Routes>
-      <Route path="/estoque/:id" element={<PaginaProduto />} />
-    </Routes>,
-    { rota: '/estoque/t1' },
-  )
-  return chamadas
+  renderizar(<PaginaEstoque />)
+  return Object.assign(() => chamadas.find((c) => c.metodo !== 'GET'), { chamadas })
 }
 
-test('a lista marca o que está acabando', async () => {
-  simularApi({ 'GET /estoque': pagina([toner, { ...toner, id: 't2', nome: 'Papel A4', saldo: 30 }]) })
-  renderizar(<PaginaEstoque />)
-  const linha = (await screen.findByText('Toner 26A')).closest('tr')!
-  expect(within(linha).getByText('Acabando')).toBeTruthy()
-  expect(within(screen.getByText('Papel A4').closest('tr')!).queryByText('Acabando')).toBeNull()
+test('cada linha mostra a quantidade e o que está acabando; zerado não tem saída', async () => {
+  abrirEstoque({}, [toner, papel])
+  const [doToner, doPapel] = [await linhaDe('Toner 26A'), await linhaDe('Papel A4')]
+  expect(doToner.getByText('Acabando')).toBeTruthy()
+  expect(doPapel.queryByText('Acabando')).toBeNull()
+  expect(doPapel.getByRole('button', { name: 'Saiu' })).toHaveProperty('disabled', true)
 })
-test('cadastra um produto, com o aviso opcional', async () => {
-  const chamadas = simularApi({ 'GET /estoque': pagina([]), 'POST /estoque': toner })
-  renderizar(<PaginaEstoque />)
+test('saída já vem com uma unidade', async () => {
+  const gravacao = abrirEstoque({ 'POST /estoque/t1/movimentos': toner })
+  await clicar('Saiu')
+  await clicar('Salvar')
+  await janelaFechou()
+  expect(gravacao()!.corpo).toEqual({ tipo: 'saida', quantidade: 1 })
+})
+test('entrada pede a quantidade e mostra a recusa da API', async () => {
+  const recusa = { status: 400, corpo: { erro: 'Quantidade: valor alto demais', campo: 'quantidade' } }
+  const gravacao = abrirEstoque({ 'POST /estoque/t1/movimentos': recusa })
+  await clicar('Entrou')
+  await clicar('Salvar')
+  expect((await screen.findByRole('alert')).textContent).toMatch('Informe a quantidade')
+  await digitar('Quantas entraram?', '10')
+  await clicar('Salvar')
+  expect(await screen.findByText('Quantidade: valor alto demais')).toBeTruthy()
+  expect(gravacao()!.corpo).toEqual({ tipo: 'entrada', quantidade: 10 })
+})
+test('cadastra com o nome e a quantidade; o aviso é opcional', async () => {
+  const gravacao = abrirEstoque({ 'POST /estoque': toner }, [])
   await clicar('Novo produto')
-  await escrever('Nome', 'Toner 26A')
-  await escrever('Avisar quando chegar a', 'dois')
+  await digitar('Nome', 'Toner 26A')
+  await digitar('Quantidade', 'dois')
   await clicar('Salvar')
   expect((await screen.findByRole('alert')).textContent).toMatch('só números')
-  await userEvent.clear(screen.getByLabelText('Avisar quando chegar a'))
+  await digitar('Quantidade', '2')
   await clicar('Salvar')
   await janelaFechou()
-  expect(chamadas.find((c) => c.metodo === 'POST')?.corpo).toMatchObject({ nome: 'Toner 26A', avisarEm: 0 })
+  expect(gravacao()!.corpo).toEqual({ nome: 'Toner 26A', saldo: 2, avisarEm: 0 })
 })
-test('registra a compra com o custo de cada unidade', async () => {
-  const chamadas = abrirProduto({ 'POST /estoque/t1/compras': toner })
-  await clicar('Compra')
-  await escrever('Quantidade comprada', '10')
-  await escrever('Custo de cada unidade (R$)', '119,90')
+test('editar mostra os movimentos e só envia a quantidade se ela mudou', async () => {
+  const semMudar = abrirEstoque({ 'PUT /estoque/t1': toner })
+  await clicar('Editar')
+  expect(await screen.findByText('em 10/05/2026')).toBeTruthy()
+  await digitar('Nome', 'Toner CF226A')
   await clicar('Salvar')
   await janelaFechou()
-  expect(chamadas.find((c) => c.metodo === 'POST')?.corpo).toEqual({
-    quantidade: 10,
-    custoCentavos: 11_990,
-    data: HOJE,
-    observacao: '',
-  })
+  expect(semMudar()!.corpo).toEqual({ nome: 'Toner CF226A', avisarEm: 2 })
 })
-test('registra a saída para uma impressora', async () => {
-  const chamadas = abrirProduto({ 'POST /estoque/t1/saidas': toner, 'GET /impressoras': pagina([hp]) })
-  await clicar('Saída')
-  await escrever('Quantidade retirada', '1')
-  await clicar('HP M402, série S1')
+test('editar corrige a quantidade', async () => {
+  const gravacao = abrirEstoque({ 'PUT /estoque/t1': toner })
+  await clicar('Editar')
+  await digitar('Quantidade', '7')
   await clicar('Salvar')
   await janelaFechou()
-  expect(chamadas.find((c) => c.metodo === 'POST')?.corpo).toMatchObject({
-    quantidade: 1,
-    impressoraId: 'i1',
-  })
+  expect(gravacao()!.corpo).toMatchObject({ saldo: 7 })
 })
-test('a contagem envia o total da prateleira e mostra a recusa da API', async () => {
-  const recusa = { status: 400, corpo: { erro: 'O saldo já é este', campo: 'contado' } }
-  const chamadas = abrirProduto({ 'POST /estoque/t1/contagens': recusa })
-  await clicar('Contar')
-  await escrever('Quantidade contada', '2')
-  await clicar('Salvar')
-  expect(await screen.findByText('O saldo já é este')).toBeTruthy()
-  expect(screen.getByLabelText('Quantidade contada').getAttribute('aria-invalid')).toBe('true')
-  expect(chamadas.find((c) => c.metodo === 'POST')?.corpo).toMatchObject({ contado: 2 })
-})
-test('só devolve saída que ainda não voltou', async () => {
-  const chamadas = abrirProduto({ 'POST /estoque/movimentos/m1/devolucao': toner }, [
-    saida,
-    { ...saida, id: 'm2', devolvido: true },
-    { ...saida, id: 'm4', tipo: 'entrada', quantidade: 3, impressora: null },
-  ])
-  expect(await screen.findByText('+3')).toBeTruthy()
-  expect(screen.getAllByRole('button', { name: 'Devolver' })).toHaveLength(1)
-  await clicar('Devolver')
-  await waitFor(() => expect(chamadas.some((c) => c.metodo === 'POST')).toBe(true))
+test('excluir pede confirmação', async () => {
+  const gravacao = abrirEstoque({ 'POST /estoque/t1/exclusao': toner })
+  await clicar('Editar')
+  await clicar('Excluir produto')
+  expect(gravacao()).toBeUndefined()
+  await clicar('Sim, excluir')
+  await janelaFechou()
+  const rotas = gravacao.chamadas.map((c) => c.rota)
+  expect(rotas).toContain('/estoque/t1/exclusao')
+  // Não busca de novo os movimentos do produto que acabou de apagar.
+  expect(rotas.filter((r) => r === '/estoque/t1/movimentos')).toHaveLength(1)
 })

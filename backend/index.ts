@@ -52,7 +52,6 @@ export function montarSistema(env: Ambiente) {
   const contas = new RepositorioContasD1(banco)
   const despesasFixas = new RepositorioDespesasFixasD1(banco)
   const produtos = new RepositorioEstoqueD1(banco)
-  const estoque = new CasosDeUsoEstoque(produtos, impressoras, novoId, hoje)
 
   return criarApp({
     clientes: new CasosDeUsoClientes(clientes, contratos, novoId),
@@ -64,7 +63,7 @@ export function montarSistema(env: Ambiente) {
     cobrancas: new CasosDeUsoCobrancas(cobrancas, novoId, hoje),
     contas: new CasosDeUsoContas(contas, novoId, hoje),
     despesasFixas: new CasosDeUsoDespesasFixas(despesasFixas, novoId, hoje),
-    estoque,
+    estoque: new CasosDeUsoEstoque(produtos, novoId, hoje),
     painel: new CasosDeUsoPainel(clientes, impressoras, cobrancas, contas, produtos, hoje),
     autenticar: (requisicao) =>
       autenticarPeloAccess(requisicao, {

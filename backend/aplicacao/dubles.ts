@@ -240,22 +240,38 @@ export const usuarioCom = (papel: Papel): Usuario => ({
   ativo: true,
 })
 
-export class EstoqueEmMemoria extends EmMemoria<Produto> implements RepositorioEstoque {
+export class EstoqueEmMemoria implements RepositorioEstoque {
+  itens: Produto[] = []
   registrados: Movimento[] = []
-  listar = async (filtro: Parameters<RepositorioEstoque['listar']>[0]) => this.recortar(filtro)
+  auditorias: RegistroAuditoria[] = []
+  filtros: unknown[] = []
+  listar = async (filtro: unknown) => {
+    this.filtros.push(filtro)
+    return { itens: this.itens, total: this.itens.length }
+  }
+  buscar = async (id: string) => this.itens.find((p) => p.id === id)
   contarAcabando = async () => this.itens.filter(estaAcabando).length
-  inserir = async (produto: Produto, auditoria: RegistroAuditoria) => this.guardar([produto], auditoria)
-  movimentos = async (id: string) => {
-    const itens = this.registrados
-      .filter((m) => m.produtoId === id)
-      .map((m) => ({ ...m, impressora: null, devolvido: this.foiDevolvido(m) }))
-    return { itens, total: itens.length }
+  ultimosMovimentos = async (id: string) => this.registrados.filter((m) => m.produtoId === id).toReversed()
+  inserir = async (produto: Produto, inicial: Movimento | null, auditoria: RegistroAuditoria) => {
+    this.itens.push(produto)
+    this.registrar(inicial, auditoria)
   }
-  buscarMovimento = async (id: string) => this.registrados.find((m) => m.id === id)
-  movimentar = async (movimento: Movimento, custoCentavos: number, auditoria: RegistroAuditoria) => {
-    this.registrados.push(movimento)
-    const produto = this.itens.find((p) => p.id === movimento.produtoId)!
-    await this.alterar({ ...produto, saldo: produto.saldo + movimento.quantidade, custoCentavos }, auditoria)
+  alterar = async (produto: Produto, correcao: Movimento | null, auditoria: RegistroAuditoria) => {
+    this.itens = this.itens.map((p) => (p.id === produto.id ? produto : p))
+    this.registrar(correcao, auditoria)
   }
-  private foiDevolvido = ({ id }: Movimento) => this.registrados.some((m) => m.devolucaoDe === id)
+  movimentar = async (movimento: Movimento, auditoria: RegistroAuditoria) => {
+    this.itens = this.itens.map((p) =>
+      p.id === movimento.produtoId ? { ...p, saldo: p.saldo + movimento.quantidade } : p,
+    )
+    this.registrar(movimento, auditoria)
+  }
+  excluir = async (id: string, auditoria: RegistroAuditoria) => {
+    this.itens = this.itens.filter((p) => p.id !== id)
+    this.registrar(null, auditoria)
+  }
+  private registrar(movimento: Movimento | null, auditoria: RegistroAuditoria) {
+    if (movimento) this.registrados.push(movimento)
+    this.auditorias.push(auditoria)
+  }
 }
