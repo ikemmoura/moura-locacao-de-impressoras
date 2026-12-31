@@ -17,6 +17,8 @@ test('o menu mostra só o que o perfil pode usar', async () => {
     'Clientes',
     'Impressoras',
     'Leituras',
+    'Manutenção',
+    'Estoque',
   ])
 })
 test('rota sem permissão volta ao painel', async () => {

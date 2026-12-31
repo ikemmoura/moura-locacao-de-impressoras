@@ -4,8 +4,10 @@ import type { CasosDeUsoCobrancas } from '../aplicacao/cobrancas'
 import type { CasosDeUsoContas } from '../aplicacao/contas'
 import type { CasosDeUsoContratos } from '../aplicacao/contratos'
 import type { CasosDeUsoDespesasFixas } from '../aplicacao/despesas-fixas'
+import type { CasosDeUsoEstoque } from '../aplicacao/estoque'
 import type { CasosDeUsoImpressoras } from '../aplicacao/impressoras'
 import type { CasosDeUsoLeituras } from '../aplicacao/leituras'
+import type { CasosDeUsoManutencoes } from '../aplicacao/manutencoes'
 import type { CasosDeUsoPainel } from '../aplicacao/painel'
 import type { CasosDeUsoUsuarios } from '../aplicacao/usuarios'
 
@@ -18,6 +20,8 @@ export type Dependencias = {
   cobrancas: CasosDeUsoCobrancas
   contas: CasosDeUsoContas
   despesasFixas: CasosDeUsoDespesasFixas
+  estoque: CasosDeUsoEstoque
+  manutencoes: CasosDeUsoManutencoes
   painel: CasosDeUsoPainel
   autenticar: (requisicao: Request) => Promise<string>
 }

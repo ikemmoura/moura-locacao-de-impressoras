@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Plus } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router'
+import { Plus } from 'lucide-react'
+import { useState } from 'react'
+import { useParams } from 'react-router'
 import {
   NOME_MODALIDADE,
   proximoReajuste,
@@ -12,7 +12,7 @@ import { formatarData, hojeNoBrasil } from '../../../../shared/dominio/data'
 import { descreverContador } from '../../../../shared/dominio/leitura'
 import { descreverLugar } from '../../../../shared/dominio/setor'
 import { api } from '../../compartilhado/api'
-import { Aviso, Botao, Titulo } from '../../compartilhado/ui'
+import { Aviso, Botao, Termo, Titulo, Voltar } from '../../compartilhado/ui'
 import {
   AlterarInstalacao,
   EncerrarContrato,
@@ -42,10 +42,7 @@ export function PaginaContrato() {
   const retiradas = contrato.instalacoes.filter((i) => i.retiradaEm)
   return (
     <>
-      <Link to="/contratos" className="mb-3 inline-flex items-center gap-1 text-marca hover:underline">
-        <ArrowLeft size={18} />
-        Contratos
-      </Link>
+      <Voltar para="/contratos">Contratos</Voltar>
       <Titulo
         acoes={
           ativo && (
@@ -117,15 +114,6 @@ function Termos({ contrato }: { contrato: ContratoDetalhado }) {
       </dl>
       {contrato.observacoes && <p className="mt-4 whitespace-pre-wrap text-suave">{contrato.observacoes}</p>}
     </section>
-  )
-}
-
-function Termo({ nome, children }: { nome: string; children: ReactNode }) {
-  return (
-    <div>
-      <dt className="text-sm text-suave">{nome}</dt>
-      <dd className="font-semibold">{children}</dd>
-    </div>
   )
 }
 

@@ -34,6 +34,7 @@ export class Banco {
       )
     } catch (erro) {
       if (violou('UNIQUE', erro)) throw emConflito
+      if (violou('CHECK', erro)) throw SALDO_INSUFICIENTE
       if (violou('FOREIGN KEY', erro)) throw EM_USO
       throw erro
     }
@@ -45,6 +46,13 @@ const violou = (restricao: string, erro: unknown) =>
 const EM_USO = new ErroAplicacao(
   'conflito',
   'Um dos itens removidos está em uso, como um local com impressora em contrato, e não pode ser apagado',
+)
+
+/** A única regra CHECK do banco é a do saldo de estoque. */
+const SALDO_INSUFICIENTE = new ErroAplicacao(
+  'conflito',
+  'O estoque acabou de mudar e não há saldo suficiente. Recarregue a página.',
+  'quantidade',
 )
 
 export const agora = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z')

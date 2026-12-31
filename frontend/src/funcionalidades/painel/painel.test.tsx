@@ -61,3 +61,15 @@ test('avisa das contas perto do vencimento, mas não ao técnico', async () => {
   await screen.findByRole('heading', { name: 'Painel' })
   expect(chamadas.map((c) => c.rota)).toEqual(['/painel'])
 })
+
+test('mostra os chamados abertos e os produtos acabando', async () => {
+  const resumo = { clientesAtivos: 1, impressoras: zerado, manutencoesAbertas: 3, produtosAcabando: 2 }
+  simularApi({ 'GET /painel': resumo })
+  renderizar(<PaginaPainel />, { papel: 'tecnico' })
+  expect((await screen.findByRole('link', { name: /Chamados abertos/ })).textContent).toMatch('3')
+  const acabando = screen.getByRole('link', { name: /Produtos acabando/ })
+  expect([acabando.textContent, acabando.getAttribute('href')]).toEqual([
+    'Produtos acabando2',
+    '/estoque?situacao=acabando',
+  ])
+})

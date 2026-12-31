@@ -24,3 +24,6 @@ export type DadosImpressora = {
 export type Impressora = DadosImpressora & { id: string }
 
 export type ContagemPorStatus = Record<StatusImpressora, number>
+
+export const descreverImpressora = (i: Pick<Impressora, 'marca' | 'modelo' | 'numeroSerie'>) =>
+  `${i.marca} ${i.modelo}, série ${i.numeroSerie}`

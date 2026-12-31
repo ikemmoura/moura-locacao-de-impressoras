@@ -1,10 +1,12 @@
 import { sql } from 'drizzle-orm'
-import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { check, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { type ItemCobranca } from '../../../shared/dominio/cobranca'
 import { FORMAS_PAGAMENTO, STATUS_PAGAMENTO } from '../../../shared/dominio/pagamento'
 import { MODALIDADES } from '../../../shared/dominio/contrato'
 import { CATEGORIAS_DESPESA } from '../../../shared/dominio/despesa'
+import { CATEGORIAS_PRODUTO, TIPOS_MOVIMENTO } from '../../../shared/dominio/estoque'
 import { STATUS_IMPRESSORA } from '../../../shared/dominio/impressora'
+import { STATUS_MANUTENCAO } from '../../../shared/dominio/manutencao'
 import { PAPEIS } from '../../../shared/dominio/usuario'
 
 const id = () => text().primaryKey()
@@ -244,6 +246,80 @@ export const contas = sqliteTable(
     index('contas_vencimento').on(t.status, t.vencimento),
     // Inclui as canceladas: a rotina diária não pode relançar um mês que alguém cancelou.
     uniqueIndex('contas_despesa_competencia').on(t.despesaFixaId, t.competencia),
+  ],
+)
+
+export const produtos = sqliteTable(
+  'produtos',
+  {
+    id: id(),
+    nome: text().notNull(),
+    /** Nome normalizado: impede cadastrar "Toner X" e "toner x". */
+    chave: text().notNull().unique(),
+    categoria: text({ enum: CATEGORIAS_PRODUTO }).notNull(),
+    serveEm: text('serve_em'),
+    avisarEm: integer('avisar_em').notNull(),
+    saldo: integer().notNull(),
+    custoCentavos: integer('custo_centavos').notNull(),
+    observacoes: text(),
+    ativo: integer({ mode: 'boolean' }).notNull(),
+    busca: text().notNull(),
+    criadoEm: criadoEm(),
+  },
+  () => [check('produtos_saldo', sql`saldo >= 0`)],
+)
+
+export const manutencoes = sqliteTable(
+  'manutencoes',
+  {
+    id: id(),
+    numero: integer().notNull().unique(),
+    impressoraId: text('impressora_id')
+      .notNull()
+      .references(() => impressoras.id),
+    instalacaoId: text('instalacao_id').references(() => contratoImpressoras.id),
+    problema: text().notNull(),
+    abertaEm: text('aberta_em').notNull(),
+    status: text({ enum: STATUS_MANUTENCAO }).notNull(),
+    concluidaEm: text('concluida_em'),
+    solucao: text(),
+    custoServicoCentavos: integer('custo_servico_centavos'),
+    motivoCancelamento: text('motivo_cancelamento'),
+    criadoEm: criadoEm(),
+  },
+  (t) => [
+    index('manutencoes_impressora').on(t.impressoraId),
+    // Um chamado aberto por impressora.
+    uniqueIndex('manutencoes_aberta')
+      .on(t.impressoraId)
+      .where(sql`status = 'aberta'`),
+  ],
+)
+
+export const movimentosEstoque = sqliteTable(
+  'movimentos_estoque',
+  {
+    id: id(),
+    /** Desempata os movimentos do mesmo dia. */
+    ordem: integer().notNull(),
+    produtoId: text('produto_id')
+      .notNull()
+      .references(() => produtos.id),
+    tipo: text({ enum: TIPOS_MOVIMENTO }).notNull(),
+    quantidade: integer().notNull(),
+    custoCentavos: integer('custo_centavos').notNull(),
+    data: text().notNull(),
+    impressoraId: text('impressora_id').references(() => impressoras.id),
+    manutencaoId: text('manutencao_id').references(() => manutencoes.id),
+    /** Uma saída só pode ser devolvida uma vez. */
+    devolucaoDe: text('devolucao_de').unique(),
+    observacao: text(),
+  },
+  (t) => [
+    index('movimentos_estoque_produto').on(t.produtoId, t.data),
+    index('movimentos_estoque_ordem').on(t.ordem),
+    index('movimentos_estoque_impressora').on(t.impressoraId),
+    index('movimentos_estoque_manutencao').on(t.manutencaoId),
   ],
 )
 

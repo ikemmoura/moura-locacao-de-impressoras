@@ -3,7 +3,9 @@ import type { Cliente } from '../../shared/dominio/cliente'
 import type { ContratoDetalhado, Instalacao } from '../../shared/dominio/contrato'
 import type { Impressora, StatusImpressora } from '../../shared/dominio/impressora'
 import type { Conta, DespesaFixa, ResumoConta } from '../../shared/dominio/despesa'
+import { estaAcabando, type Movimento, type Produto } from '../../shared/dominio/estoque'
 import type { Leitura } from '../../shared/dominio/leitura'
+import { custoTotal, type Manutencao, type ManutencaoDetalhada } from '../../shared/dominio/manutencao'
 import type { Papel, Usuario } from '../../shared/dominio/usuario'
 import type {
   GeradorDeId,
@@ -13,8 +15,10 @@ import type {
   RepositorioContas,
   RepositorioContratos,
   RepositorioDespesasFixas,
+  RepositorioEstoque,
   RepositorioImpressoras,
   RepositorioLeituras,
+  RepositorioManutencoes,
   RepositorioUsuarios,
 } from './portas'
 
@@ -192,3 +196,73 @@ export const usuarioCom = (papel: Papel): Usuario => ({
   papel,
   ativo: true,
 })
+
+export class EstoqueEmMemoria extends EmMemoria<Produto> implements RepositorioEstoque {
+  registrados: Movimento[] = []
+  listar = async (filtro: Parameters<RepositorioEstoque['listar']>[0]) => this.recortar(filtro)
+  contarAcabando = async () => this.itens.filter(estaAcabando).length
+  inserir = async (produto: Produto, auditoria: RegistroAuditoria) => this.guardar([produto], auditoria)
+  movimentos = async (id: string) => {
+    const itens = this.registrados
+      .filter((m) => m.produtoId === id)
+      .map((m) => ({ ...m, impressora: null, manutencaoNumero: null, devolvido: this.foiDevolvido(m) }))
+    return { itens, total: itens.length }
+  }
+  buscarMovimento = async (id: string) => this.registrados.find((m) => m.id === id)
+  movimentar = async (movimento: Movimento, custoCentavos: number, auditoria: RegistroAuditoria) => {
+    this.registrados.push(movimento)
+    const produto = this.itens.find((p) => p.id === movimento.produtoId)!
+    await this.alterar({ ...produto, saldo: produto.saldo + movimento.quantidade, custoCentavos }, auditoria)
+  }
+  foiDevolvido = ({ id }: Movimento) => this.registrados.some((m) => m.devolucaoDe === id)
+}
+
+/** As peças vêm dos movimentos de estoque e o status vai para as impressoras, como no banco. */
+export class ManutencoesEmMemoria implements RepositorioManutencoes {
+  itens: Manutencao[] = []
+  instaladas: Record<string, string> = {}
+  auditorias: RegistroAuditoria[] = []
+  filtros: unknown[] = []
+  constructor(
+    private readonly impressoras: ImpressorasEmMemoria,
+    private readonly estoque: EstoqueEmMemoria,
+  ) {}
+  listar = async (filtro: unknown) => {
+    this.filtros.push(filtro)
+    return { itens: [], total: 0 }
+  }
+  buscar = async (id: string) => this.itens.find((m) => m.id === id)
+  detalhar = async (id: string): Promise<ManutencaoDetalhada | undefined> => {
+    const manutencao = await this.buscar(id)
+    if (!manutencao) return undefined
+    const pecas = this.estoque.registrados
+      .filter((m) => m.manutencaoId === id && m.tipo === 'saida' && !this.estoque.foiDevolvido(m))
+      .map((m) => ({ ...m, movimentoId: m.id, produto: m.produtoId, quantidade: -m.quantidade }))
+    const custoPecasCentavos = pecas.reduce((total, p) => total + p.quantidade * p.custoCentavos, 0)
+    return {
+      ...manutencao,
+      impressora: 'HP',
+      numeroSerie: 'S1',
+      clienteNome: null,
+      local: null,
+      setor: null,
+      custoPecasCentavos,
+      statusImpressora: (await this.impressoras.buscar(manutencao.impressoraId))!.status,
+      pecas,
+      custoDaImpressoraCentavos: custoTotal({ conclusao: manutencao.conclusao, custoPecasCentavos }),
+    }
+  }
+  contarAbertas = async () => this.itens.filter((m) => m.status === 'aberta').length
+  instalacaoAtual = async (impressoraId: string) => this.instaladas[impressoraId]
+  inserir: RepositorioManutencoes['inserir'] = async (nova, status, auditoria) =>
+    this.gravar({ ...nova, numero: this.itens.length + 1 }, status, auditoria)
+  alterar: RepositorioManutencoes['alterar'] = async (manutencao, status, auditoria) =>
+    this.gravar(manutencao, status, auditoria)
+  private gravar(manutencao: Manutencao, status: StatusImpressora, auditoria: RegistroAuditoria) {
+    this.itens = [...this.itens.filter((m) => m.id !== manutencao.id), manutencao]
+    this.impressoras.itens = this.impressoras.itens.map((i) =>
+      i.id === manutencao.impressoraId ? { ...i, status } : i,
+    )
+    this.auditorias.push(auditoria)
+  }
+}

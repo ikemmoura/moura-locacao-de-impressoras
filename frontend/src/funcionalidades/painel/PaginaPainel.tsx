@@ -70,15 +70,34 @@ export function PaginaPainel() {
             ))}
           </ul>
         </section>
-        <Link
-          to="/clientes"
-          className="self-start rounded-lg border border-linha bg-white p-5 hover:border-marca"
-        >
-          <span className="font-semibold">Clientes ativos</span>
-          <span className="mt-2 block text-4xl font-semibold tabular-nums">{data.clientesAtivos}</span>
-        </Link>
+        <div className="grid grid-cols-2 content-start gap-3 lg:grid-cols-1">
+          <Numero nome="Clientes ativos" rota="/clientes" valor={data.clientesAtivos} />
+          <Numero nome="Chamados abertos" rota="/manutencoes" valor={data.manutencoesAbertas} />
+          <Numero
+            nome="Produtos acabando"
+            rota="/estoque?situacao=acabando"
+            valor={data.produtosAcabando}
+            alerta
+          />
+        </div>
       </div>
     </>
+  )
+}
+
+type PropsNumero = { nome: string; rota: string; valor: number; alerta?: boolean }
+
+/** `alerta` destaca o número quando não é zero. */
+function Numero({ nome, rota, valor, alerta }: PropsNumero) {
+  return (
+    <Link to={rota} className="rounded-lg border border-linha bg-white p-4 hover:border-marca">
+      <span className="font-semibold">{nome}</span>
+      <span
+        className={`mt-1 block text-3xl font-semibold tabular-nums ${alerta && valor ? 'text-erro' : ''}`}
+      >
+        {valor}
+      </span>
+    </Link>
   )
 }
 

@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react'
 import type { ContratoDetalhado, InstalacaoDetalhada } from '../../../../shared/dominio/contrato'
 import { hojeNoBrasil } from '../../../../shared/dominio/data'
 import { lerCentavos } from '../../../../shared/dominio/dinheiro'
-import type { Impressora } from '../../../../shared/dominio/impressora'
+import { descreverImpressora, type Impressora } from '../../../../shared/dominio/impressora'
 import { api, ErroApi } from '../../compartilhado/api'
 import { lerCampo, lerContador } from '../../compartilhado/numeros'
 import { Campo, EscolhaComBusca, JanelaFormulario, Selecao } from '../../compartilhado/ui'
@@ -63,7 +63,7 @@ export function InstalarImpressora({ contrato, fechar }: Props) {
           rotulo="Impressora"
           nome="impressoraId"
           rota="/impressoras?livre=1"
-          descrever={(i) => `${i.marca} ${i.modelo}, série ${i.numeroSerie}`}
+          descrever={descreverImpressora}
           escolhido={impressora}
           escolher={escolher}
         />

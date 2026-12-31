@@ -7,6 +7,8 @@ export type ResultadoImportacao = { inseridos: number; repetidos: string[] }
 export type ResumoPainel = {
   clientesAtivos: number
   impressoras: ContagemPorStatus
+  manutencoesAbertas: number
+  produtosAcabando: number
   /** Ausente para quem não pode ver valores. */
   financeiro?: TotaisCobranca
   despesas?: TotaisContas

@@ -1,4 +1,6 @@
+import { ArrowLeft } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { Link } from 'react-router'
 
 export function Titulo({ children, acoes }: { children: ReactNode; acoes?: ReactNode }) {
   return (
@@ -23,6 +25,25 @@ export function Vazio({ children }: { children: ReactNode }) {
   return (
     <div className="rounded-lg border border-dashed border-linha bg-white px-6 py-12 text-center text-sm text-suave">
       {children}
+    </div>
+  )
+}
+
+export function Voltar({ para, children }: { para: string; children: ReactNode }) {
+  return (
+    <Link to={para} className="mb-3 inline-flex items-center gap-1 text-marca hover:underline">
+      <ArrowLeft size={18} />
+      {children}
+    </Link>
+  )
+}
+
+/** Um dado e o seu nome, dentro de um `<dl>`. */
+export function Termo({ nome, children }: { nome: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-sm text-suave">{nome}</dt>
+      <dd className="font-semibold">{children}</dd>
     </div>
   )
 }
